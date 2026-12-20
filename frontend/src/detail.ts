@@ -1170,6 +1170,9 @@ export class WatchforDetail extends LitElement {
       if (gone.length || facts !== nothing) return html`<div>${goneBlock(false)}${facts}${scope}</div>`;
       // 0.6.5: no verdict yet: why, and until when (never a bare "Unknown").
       if (item?.kind === "watches" && item.watchState === "unknown") {
+        // 0.7.2 QA: all of it held by a Zigbee coordinator away: the held line below says so, once, in the card's
+        // language (never the integration's same sentence above it as well).
+        if ((w.pending === "zigbee_away" || w.pending === "zigbee_waiting") && zigbeeHeldLine(w, lang)) return scope;
         const why = glueText(pendingSentence(w, item.name, goneStrings(lang), this.hass?.locale, now, lang), watchNames(w));
         // 0.7: not watched from outside (no home) is no "pending": a cloud, not a clock.
         const whyIcon = w.pending === "no_home" ? ICONS.cloudOff : ICONS.pending;
@@ -1281,7 +1284,7 @@ export class WatchforDetail extends LitElement {
     </div>`;
   }
 
-  /** 0.7.2: a Zigbee coordinator away holds its verdicts: one muted line ("…, last known state shown"). */
+  /** 0.7.2: a Zigbee coordinator away holds its verdicts: one muted line ("…: 5 devices not checked"). */
   private _zigbeeHeld(w: WfWatch, lang: string): TemplateResult | typeof nothing {
     const line = zigbeeHeldLine(w, lang);
     return line ? html`<div class="note zigbee-held" role="note">${icon(ICONS.pending, "icon sm")}<span>${line}</span></div>` : nothing;
@@ -1383,13 +1386,19 @@ export class WatchforDetail extends LitElement {
         ? html`<ul class="items">${rows.map((x) => {
             // Its own check's incident carries the watch's name: what happened leads. 0.7.2: its "(since 22:16)" in the
             // user's time format (display only).
-            const reason = profileTimes(x.reason, this.hass?.locale);
+            const reason = profileTimes(x.reason, this.hass?.locale, this._keep(x));
             const title = glueText(reason && (!x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
             return this._incRow(x, title, null, !x.resolved_at);
           })}</ul>`
         : html`<div class="note">${r.error ? t.loadError : g.noIncidents30d}</div>`}
       ${all ? html`<a class="all-inc" href=${all} target="_blank" rel="noopener noreferrer">${g.allIncidents}${r.total > rows.length ? ` (${r.total})` : ""}${icon(ICONS.open)}</a>` : nothing}
     </div>`;
+  }
+
+  /** 0.7.2 review (round 2): names an incident's reason may hold ("Timer 07:00"), kept as written. */
+  private _keep(x: { title?: string | null; rule_name?: string | null }): string[] {
+    const item = this._item;
+    return [x.title ?? "", x.rule_name ?? "", item?.name ?? "", ...(item?.kind === "watches" ? watchNames(item.w) : [])];
   }
 
   private _incidents(lang: string): TemplateResult | typeof nothing {
@@ -1399,7 +1408,7 @@ export class WatchforDetail extends LitElement {
     if (!h) return nothing;
     const list = (h.recent_incidents ?? []).slice(0, 5);
     if (list.length) {
-      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(profileTimes(x.reason, this.hass?.locale))))}</ul></div>`;
+      return html`<div><h3>${t.recentIncidents}</h3><ul class="items">${list.map((x) => this._incRow(x, x.title || t.incident, glueText(profileTimes(x.reason, this.hass?.locale, this._keep(x)))))}</ul></div>`;
     }
     const days = (historyDays(h, Date.now()) ?? []).filter((d) => (d.downtime_ms ?? 0) > 0).slice(-5).reverse();
     return html`<div><h3>${t.recentIncidents}</h3>${days.length

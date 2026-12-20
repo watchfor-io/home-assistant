@@ -1,6 +1,6 @@
 /* Pure helpers for the v2 dashboard: monitor families, watch icons + details, expiries, "since" labels. */
 
-import { relativeTime, toMillis } from "./format";
+import { dayIn, relativeTime, serverWallClock, shownZone, timeGlue, toMillis } from "./format";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { NBSP } from "./nbsp";
 import type { Strings } from "./i18n";
@@ -350,19 +350,15 @@ function kindFromLabel(label: string): DetailKind {
   return "problem";
 }
 
-/** "20:49" (today) or "2026-12-11 20:49" (local time) → epoch ms. */
+/** "20:49" (today) or "2026-12-11 20:49" (Home Assistant's time, 0.7.2 QA: in its zone) → epoch ms. */
 export function parseLocalTime(text: string, now: number): number | null {
   const full = /(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/.exec(text);
   if (full) {
     const [, y, mo, d, h, mi] = full;
-    return new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi)).getTime();
+    return serverWallClock(Number(h), Number(mi), now, [Number(y), Number(mo), Number(d)]);
   }
   const hm = /(?:^|\D)(\d{1,2}):(\d{2})(?!\d)/.exec(text);
-  if (hm) {
-    const d = new Date(now);
-    d.setHours(Number(hm[1]), Number(hm[2]), 0, 0);
-    return d.getTime();
-  }
+  if (hm) return serverWallClock(Number(hm[1]), Number(hm[2]), now);
   return null;
 }
 
@@ -536,7 +532,7 @@ export function detailSummaryShort(d: WatchDetails, t: Strings, offlineShort: (n
 
 const timeFmtCache = new Map<string, Intl.DateTimeFormat>();
 function fmt(lang: string, opts: Intl.DateTimeFormatOptions, key: string): Intl.DateTimeFormat {
-  const k = `${lang}|${key}`;
+  const k = `${lang}|${key}|${opts.timeZone ?? ""}`;
   let f = timeFmtCache.get(k);
   if (!f) {
     try {
@@ -549,20 +545,19 @@ function fmt(lang: string, opts: Intl.DateTimeFormatOptions, key: string): Intl.
   return f;
 }
 
+/** "since 20:49", "since yesterday 20:49": in the profile's time zone (0.7.2 QA), its days too. */
 export function sinceLabel(ms: number | null, now: number, t: Strings, lang = "en", hour12?: boolean): string | null {
   if (ms === null || !Number.isFinite(ms)) return null;
   const d = new Date(ms);
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const day = new Date(ms);
-  day.setHours(0, 0, 0, 0);
-  const days = Math.round((today.getTime() - day.getTime()) / 86_400_000);
+  const zone = shownZone();
+  const days = Math.round((Date.parse(dayIn(now, zone)) - Date.parse(dayIn(ms, zone))) / 86_400_000);
   const h12 = hour12 === undefined ? {} : { hour12 };
-  const time = fmt(lang, { hour: "2-digit", minute: "2-digit", ...h12 }, `t${hour12}`).format(d);
+  const tz = zone ? { timeZone: zone } : {};
+  const time = timeGlue(fmt(lang, { hour: "2-digit", minute: "2-digit", ...h12, ...tz }, `t${hour12}`).format(d));
   if (days <= 0) return t.sinceToday(time);
   if (days === 1) return t.sinceYesterday(time);
-  if (days < 7) return t.sinceDay(fmt(lang, { weekday: "short" }, "wd").format(d), time);
-  return t.sinceDate(fmt(lang, { month: "short", day: "numeric" }, "md").format(d));
+  if (days < 7) return t.sinceDay(fmt(lang, { weekday: "short", ...tz }, "wd").format(d), time);
+  return t.sinceDate(fmt(lang, { month: "short", day: "numeric", ...tz }, "md").format(d));
 }
 
 /* ------------------------------------------------------------------ */

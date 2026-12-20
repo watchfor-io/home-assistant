@@ -237,7 +237,7 @@ for (const lang of ["en", "lt", "de"]) {
 {
   const pg = await open("zh072=1");
   const row = card(pg, 2).locator(".att-row", { hasText: "Device health" }).first();
-  const line = "Zigbee2MQTT Bridge offline: 5 devices not checked, last known state shown";
+  const line = "Zigbee2MQTT Bridge offline: 5 devices not checked";
   check("Needs attention: Device health's row says its verdict is held, muted, under its summary", (await text(row.locator(".att-held"))) === line, await text(row.locator(".att-held")));
   const colors = await row.evaluate((el) => {
     const held = el.querySelector(".att-held");
@@ -261,6 +261,59 @@ for (const lang of ["en", "lt", "de"]) {
   await pg.waitForTimeout(500);
   const twelve = await text(inc.locator(".inc-why"));
   check("12-hour profile: 'since 10:16 PM'", /^Garage bridge offline \(since 10:16\sPM\)$/u.test(twelve), twelve);
+  // 0.7.2 QA: the time and its AM/PM never part where the line wraps (a no-break space), at any width.
+  // Read in the page: Playwright's textContent() hands a no-break space back as a plain one.
+  const raw = await inc.locator(".inc-why").evaluate((el) => el.textContent ?? "");
+  check("…the time and its PM joined by a no-break space", raw.includes("10:16\u00a0PM"), JSON.stringify(raw));
+  for (const width of [390, 320]) {
+    await pg.setViewportSize({ width, height: 1000 });
+    await pg.waitForTimeout(300);
+    const oneLine = await inc.locator(".inc-why").evaluate((el) => {
+      const node = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.includes("10:16"));
+      if (!node) return false;
+      const at = node.textContent.indexOf("10:16");
+      const r = document.createRange();
+      r.setStart(node, at);
+      r.setEnd(node, at + "10:16\u00a0PM".length);
+      return r.getClientRects().length === 1;
+    });
+    check(`${width}: "10:16 PM" on one line`, oneLine);
+  }
+  await pg.close();
+}
+// 0.7.2 QA: a watch otherwise fine while some of it is held: never a green "OK ✓".
+{
+  const pg = await open("zh072=partly");
+  const tile = card(pg, 2).locator('button.wtile[data-watch="device_health"]').first();
+  const ws = tile.locator(".ws");
+  check("Device health partly held: 'Not checked: 5 of 7 (Zigbee2MQTT Bridge offline)'", (await text(ws)) === "Not checked: 5 of 7 (Zigbee2MQTT Bridge offline)", await text(ws));
+  check("…grey, without the green tick", (await ws.evaluate((el) => el.classList.contains("pend"))) && (await ws.locator("svg, .ok-mark").count()) === 0);
+  await pg.close();
+}
+// 0.7.2 QA: a sensor that can't report because its integration isn't running: the cause named, no "Replace…" (the
+// sensor isn't the problem); one whose cause isn't known keeps "Replace…".
+for (const [variant, cause] of [["cantcheck-cause", true], ["cantcheck", false]]) {
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  pg.on("pageerror", (e) => check(`no page errors (${variant})`, false, e.message));
+  await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=${variant}`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(700);
+  await card(pg, 2).locator("button.wtile", { hasText: "Freezer too warm" }).first().click();
+  await pg.waitForTimeout(600);
+  const box = card(pg, 2).locator("watchfor-detail watchfor-gone .box", { hasText: "Garage freezer temperature" }).first();
+  const note = await text(box.locator(".note").first());
+  const replace = await box.locator("button", { hasText: /^Replace/u }).count();
+  if (cause) check("can't report, its integration down: named, no 'Replace…'", /^Garage freezer temperature is unavailable since .+: Zigbee2MQTT isn't running$/u.test(note) && replace === 0, `${note} · replace ${replace}`);
+  else check("…cause not known: 'Replace…' stays", !note.includes("isn't running") && replace === 1, `${note} · replace ${replace}`);
+  await pg.close();
+}
+// 0.7.2 QA: the Zigbee coordinator watch with every coordinator left out: says so, settled, no incident.
+{
+  const pg = await open("zh072=none");
+  const tile = card(pg, 2).locator('button.wtile[data-watch="zigbee"]').first();
+  const word = await text(tile.locator(".ws"));
+  check("Zigbee watch, nothing selected: 'No coordinator selected'", word === "No coordinator selected", word);
+  check("…never 'Checking' nor 'No Zigbee coordinator found'", !/Checking|found/u.test(await text(tile)), await text(tile));
   await pg.close();
 }
 // QA (0.7.2): the Zigbee dialog's grey advice line says its time in the profile's format too, as the line above it.
@@ -278,7 +331,7 @@ for (const lang of ["en", "lt", "de"]) {
   const pg = await open("zh072=1&lang=lt");
   const row = card(pg, 2).locator(".att-row", { hasText: /Prietaisų būklė|Device health/ }).first();
   const held = await text(row.locator(".att-held"));
-  check("LT: the held line in Lithuanian", held === "Zigbee2MQTT Bridge – nėra ryšio: 5 prietaisai netikrinami, rodoma paskutinė žinoma būsena", held);
+  check("LT: the held line in Lithuanian", held === "Zigbee2MQTT Bridge – nėra ryšio: 5 prietaisai netikrinami", held);
   const inc = await text(card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first().locator(".inc-why"));
   check("LT, 24 hours: 'nuo 22:16' stays", inc === "Garage bridge – nėra ryšio (nuo 22:16)", inc);
   for (const width of [1280, 390]) {

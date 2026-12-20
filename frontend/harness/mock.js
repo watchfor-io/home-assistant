@@ -955,6 +955,9 @@ export function ownerEntries(variant = "") {
       if (w.id === "water") return { ...base, ...unavailable, check_keys: ["water"], cant_check: listed([["binary_sensor.bathroom_leak_water_leak", "Bathroom leak sensor", 9, 2]]) };
       // Still holding what WatchFor was told last ("OK"): it can't check all the same.
       if (w.id === "door") return { ...base, reason: "Can't report right now (2): Front door, Back door", cant_check: listed([["binary_sensor.front_door_contact", "Front door", 7], ["binary_sensor.back_door_contact", "Back door", 8]]) };
+      // -cause (0.7.2 QA): its sensor's integration isn't running (cant_check.py names it): said, and no "Replace…".
+      if (w.id === "freezer" && variant === "cantcheck-cause")
+        return { ...base, ...unavailable, cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]).map((x) => ({ ...x, cause: "Zigbee2MQTT" })) };
       if (w.id === "freezer") return { ...base, ...unavailable, cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]) };
       return base;
     });
@@ -1651,6 +1654,19 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         ...(e.incidents ?? []),
         { id: 7202, title: "Garage bridge", monitor_id: "not-shown-z", monitor_name: "Garage bridge", rule_name: "Down", check_key: null, severity: "warning", acknowledged: false, started_at: new Date(Date.now() - 30 * 60_000).toISOString(), reason: lt ? "Garage bridge – nėra ryšio (nuo 22:16)" : "Garage bridge offline (since 22:16)", url: "https://watchfor.io/dashboard/organization/incidents/7202" },
       ];
+    }
+    // 0.7.2 QA: ?zh072=partly, Device health otherwise fine while 5 of its 7 devices are behind the bridge that is
+    // away (never a green "OK ✓"); ?zh072=none, the Zigbee coordinator watch with every coordinator left out (as
+    // watches.py's ZigbeeEvaluator sends it: unknown, settled, no incident).
+    if (qs.get("zh072") === "partly") {
+      const dh = (e.watches ?? []).find((w) => w.id === "device_health");
+      if (dh) Object.assign(dh, { state: "ok", problems: 0, items: [], zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }], zigbee_total: 7 });
+    }
+    if (qs.get("zh072") === "none") {
+      const zw = { state: "unknown", severity: "warning", reason: language === "lt" ? "Šiame stebėjime nepasirinktas nė vienas Zigbee koordinatorius" : "No Zigbee coordinator selected in this watch", pending: "none_selected", problems: 0, items: [] };
+      const have = (e.watches ?? []).find((w) => w.id === "zigbee");
+      if (have) Object.assign(have, zw);
+      else e.watches = [...(e.watches ?? []), { id: "zigbee", name: words.zigbee ?? "Zigbee coordinator", kind: "preset", check_names: [words.zigbee ?? "Zigbee coordinator"], ...zw, entity_id: "binary_sensor.watchfor_zigbee", device_id: "dev-org", last_ping_at: new Date(Date.now() - 4 * 60_000).toISOString(), ping_every_s: 600, alert_after_s: null }];
     }
     if (qs.get("bignums") === "1") {
       const dh = (e.watches ?? []).find((w) => w.id === "device_health");

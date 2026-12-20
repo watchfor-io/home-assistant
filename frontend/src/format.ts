@@ -159,7 +159,70 @@ export function hour12Of(locale: Pick<HassLocale, "time_format"> | undefined): b
   return undefined;
 }
 
-/** Absolute date-time for tooltips, honouring HA's 12/24 h preference. */
+/*
+ * 0.7.2 QA: the profile's time zone, as Home Assistant reads it: "server" shows every time in Home Assistant's own zone,
+ * "local" (the default) in the browser's. The integration writes the times in its texts in Home Assistant's zone. The
+ * cards note both whenever Home Assistant hands them `hass` (one page, one profile).
+ */
+let zones: { server?: string; shown?: string } = {};
+
+export function noteTimeZones(hass: { locale?: Pick<HassLocale, "time_zone">; config?: { time_zone?: string } } | undefined): void {
+  const server = hass?.config?.time_zone || undefined;
+  zones = { server, shown: hass?.locale?.time_zone === "server" ? server : undefined };
+}
+
+/** The zone times are shown in: Home Assistant's for a "server" profile, else undefined (the browser's). */
+export function shownZone(): string | undefined {
+  return zones.shown;
+}
+
+/** "2026-12-19": the day of an instant in a zone (undefined: the browser's). */
+export function dayIn(ms: number, zone: string | undefined): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: zone }).format(new Date(ms));
+  } catch {
+    return new Date(ms).toDateString();
+  }
+}
+
+/** How far a zone's wall clock is ahead of UTC at an instant (ms). */
+function zoneOffset(ms: number, zone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(ms));
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second")) - Math.floor(ms / 1000) * 1000;
+}
+
+/**
+ * The instant a wall-clock time in Home Assistant's zone stands for (as the integration writes it): with no day given,
+ * today there. Without Home Assistant's zone known, the browser's.
+ */
+export function serverWallClock(hour: number, minute: number, now: number, day?: [number, number, number]): number {
+  const zone = zones.server;
+  if (!zone) {
+    const d = day ? new Date(day[0], day[1] - 1, day[2]) : new Date(now);
+    d.setHours(hour, minute, 0, 0);
+    return d.getTime();
+  }
+  try {
+    const [y, mo, d] = day ?? (dayIn(now, zone).split("-").map(Number) as [number, number, number]);
+    const guess = Date.UTC(y, mo - 1, d, hour, minute);
+    const first = guess - zoneOffset(guess, zone);
+    return guess - zoneOffset(first, zone);
+  } catch {
+    return Date.UTC(2000, 0, 1, hour, minute);
+  }
+}
+
+/** Absolute date-time for tooltips, honouring HA's 12/24 h preference and the profile's time zone. */
 export function absoluteTime(
   value: string | number | null | undefined,
   locale: HassLocale | undefined,
@@ -169,8 +232,9 @@ export function absoluteTime(
   const opts: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
   const h12 = hour12Of(locale);
   if (h12 !== undefined) opts.hour12 = h12;
+  if (zones.shown) opts.timeZone = zones.shown;
   try {
-    return new Intl.DateTimeFormat(locale?.language || undefined, opts).format(new Date(ms));
+    return timeGlue(new Intl.DateTimeFormat(locale?.language || undefined, opts).format(new Date(ms)));
   } catch {
     return new Date(ms).toISOString();
   }
@@ -191,19 +255,23 @@ export function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase() + text.slice(1);
 }
 
-/** "19:42" (today), else "Dec 19, 19:42": a time in the user's time format (0.6.5: when a watch is judged). */
+/**
+ * "19:42" (today), else "Dec 19, 19:42": a time in the user's time format (0.6.5: when a watch is judged), in the
+ * profile's time zone (0.7.2 QA).
+ */
 export function clockTime(value: string | number | null | undefined, locale: HassLocale | undefined, now = Date.now()): string | null {
   const ms = toMillis(value);
   if (ms === null) return null;
   const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
   const h12 = hour12Of(locale);
   if (h12 !== undefined) opts.hour12 = h12;
-  if (new Date(ms).toDateString() !== new Date(now).toDateString()) {
+  if (zones.shown) opts.timeZone = zones.shown;
+  if (dayIn(ms, zones.shown) !== dayIn(now, zones.shown)) {
     opts.month = "short";
     opts.day = "numeric";
   }
   try {
-    return new Intl.DateTimeFormat(locale?.language || undefined, opts).format(new Date(ms));
+    return timeGlue(new Intl.DateTimeFormat(locale?.language || undefined, opts).format(new Date(ms)));
   } catch {
     return new Date(ms).toISOString().slice(11, 16);
   }
@@ -212,14 +280,40 @@ export function clockTime(value: string | number | null | undefined, locale: Has
 /*
  * 0.7.2 (QA): the integration words a time in 24 hours ("(since 22:16)", "nuo 2026-12-18 22:16", "judged from 22:31"),
  * and WatchFor keeps that text as an incident's reason. The card shows each such time in the user's time format,
- * display only: what WatchFor stores is never changed. 0.7.2 review: every time in the text, not only after "since"
- * (a 24/12 mix otherwise); never one already in 12 hours, nor part of a longer number ("12:30:45", "1.12:30").
+ * display only: what WatchFor stores is never changed. 0.7.2 review: every time the integration wrote, not only after
+ * "since" (a 24/12 mix otherwise); never one already in 12 hours, nor part of a longer number ("12:30:45", "1.12:30").
+ * Round 2: only a time as the integration writes it, after its own words for one ("since", "nuo", "from", "(", …: the
+ * words describe.py puts before a time, test_v072_profile_time_cues.py keeps them in step) or with its date; never
+ * "Score 10:10" nor "16:10 display". A range ("12:00-13:00", "12:30/14:00") changes on both sides or on neither.
  */
-const TIME_24 = /(?<![\p{L}\p{N}:./-])(?:(\d{4})-(\d{2})-(\d{2}) )?([01]\d|2[0-3]):([0-5]\d)(?![\p{N}:]|[.,]\d|\s?[AaPp]\.?\s?[Mm](?![\p{L}]))/gu;
+const T24 = "([01]\\d|2[0-3]):([0-5]\\d)";
+const TIME_24 = new RegExp(
+  `(?<![\\p{L}\\p{N}:./-])(?:(\\d{4})-(\\d{2})-(\\d{2}) )?${T24}(?:(\\s?[-–/]\\s?)${T24})?(?![\\p{N}:]|[.,]\\d|\\s?[AaPp]\\.?\\s?[Mm](?![\\p{L}]))`,
+  "gu",
+);
+
+/** The words the integration puts right before a time it writes (describe.py), in its 9 languages. */
+export const TIME_CUES: readonly string[] = [
+  "ab", "al", "at", "até", "avant", "backup", "back-up", "bem-sucedida", "bem-sucedido", "bis", "by", "correcta",
+  "das", "de", "depuis", "desde", "do", "durante", "for", "from", "há", "iki", "jau", "kopija", "las", "nuo", "o",
+  "od", "om", "seit", "since", "sinds", "um", "vanaf", "vóór", "vėliausiai", "zapasowa", "à", "às", "aconteceu",
+  "arrivé", "gebeurd", "happened", "nastąpiło", "ocurrió", "passiert", "įvyko", "réussie",
+];
+// The word, a colon after it if any (French puts a space before it), a space; or "(".
+const CUED = new RegExp(`(?:(?:^|[\\s(])(?:${TIME_CUES.join("|")})\\s?:?\\s|\\()$`, "iu");
+
+/**
+ * "1:58 AM" stays on one line: the time and its AM/PM never part (Chrome formats them with a plain space). A no-break
+ * space, as wide as the plain one Home Assistant shows.
+ */
+export function timeGlue(text: string): string {
+  return text.replace(/(\d{1,2}[:.]\d{2})[ \u202f](?=\p{L})/gu, "$1\u00a0");
+}
 
 /**
  * "Kitchen plug offline (since 22:16)" → "Kitchen plug offline (since 10:16 PM)" with a 12-hour profile. `keep`: names
- * in the text (a sensor called "Timer 07:00") stay as written.
+ * in the text (a sensor called "Timer 07:00") stay as written. 0.7.2 QA: in the profile's time zone too, as the
+ * card's own times are (Home Assistant's 23:58 in London is 01:58 for a "local" profile in Vilnius, the next day).
  */
 export function profileTimes(text: string, locale: HassLocale | undefined, keep?: readonly string[]): string;
 export function profileTimes(text: string | null | undefined, locale: HassLocale | undefined, keep?: readonly string[]): string | null;
@@ -231,22 +325,52 @@ export function profileTimes(text: string | null | undefined, locale: HassLocale
     for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + name.length)) kept.push([at, at + name.length]);
   }
   const h12 = hour12Of(locale);
-  return text.replace(TIME_24, (whole: string, y: string | undefined, mo: string | undefined, d: string | undefined, h: string, mi: string, offset: number) => {
-    if (kept.some(([from, to]) => offset < to && offset + whole.length > from)) return whole;
-    // A wall-clock time as the integration wrote it (Home Assistant's time zone): formatted as such, never moved.
+  const now = Date.now();
+  // Shown where it was written: Home Assistant's zone ("server", or the browser in the same zone), else moved.
+  const moved = zones.server !== undefined && zones.shown === undefined && zones.server !== browserZone();
+  const one = (h: string, mi: string, y?: string, mo?: string, d?: string): string | null => {
     const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", timeZone: "UTC" };
     if (h12 !== undefined) opts.hour12 = h12;
-    if (y) {
+    let at = new Date(Date.UTC(y ? Number(y) : 2000, y ? Number(mo) - 1 : 0, y ? Number(d) : 1, Number(h), Number(mi)));
+    let dated = Boolean(y);
+    if (moved) {
+      // The instant it stands for, in the browser's zone: dated when given one, or when it lands on another day.
+      const day: [number, number, number] | undefined = y ? [Number(y), Number(mo), Number(d)] : undefined;
+      at = new Date(serverWallClock(Number(h), Number(mi), now, day));
+      opts.timeZone = undefined;
+      dated ||= dayIn(at.getTime(), undefined) !== dayIn(now, undefined);
+    }
+    if (dated) {
       opts.month = "short";
       opts.day = "numeric";
     }
-    const at = new Date(Date.UTC(y ? Number(y) : 2000, y ? Number(mo) - 1 : 0, y ? Number(d) : 1, Number(h), Number(mi)));
     try {
-      return new Intl.DateTimeFormat(locale?.language || undefined, opts).format(at);
+      return timeGlue(new Intl.DateTimeFormat(locale?.language || undefined, opts).format(at));
     } catch {
-      return whole;
+      return null;
     }
-  });
+  };
+  return text.replace(
+    TIME_24,
+    (whole: string, y: string | undefined, mo: string | undefined, d: string | undefined, h: string, mi: string, sep: string | undefined, h2: string | undefined, mi2: string | undefined, offset: number) => {
+      if (kept.some(([from, to]) => offset < to && offset + whole.length > from)) return whole;
+      if (!y && !CUED.test(text.slice(Math.max(0, offset - 24), offset))) return whole;
+      const first = one(h, mi, y, mo, d);
+      if (first === null) return whole;
+      if (sep === undefined || h2 === undefined || mi2 === undefined) return first;
+      const second = one(h2, mi2, y, mo, d);
+      return second === null ? whole : `${first}${sep}${second}`;
+    },
+  );
+}
+
+/** The browser's own time zone ("Europe/Vilnius"). */
+function browserZone(): string | undefined {
+  try {
+    return new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A short date label ("Dec 11") for uptime-bar tooltips. */

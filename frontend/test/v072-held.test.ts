@@ -1,35 +1,39 @@
-import { describe, expect, it } from "vitest";
-import { hour12Of, profileTimes } from "../src/format";
-import { LANGS } from "../src/i18n";
-import type { WfZigbeeHeld } from "../src/types";
-import { ZIGBEE_HELD_LANGS, zigbeeHeldLine } from "../src/zigbee-held";
+import { afterEach, describe, expect, it } from "vitest";
+import { absoluteTime, clockTime, hour12Of, noteTimeZones, profileTimes, shownZone, TIME_CUES, timeGlue } from "../src/format";
+import { goneStrings } from "../src/gone-i18n";
+import { watchStateWord } from "../src/pending";
+import { parseLocalTime, sinceLabel } from "../src/groups";
+import { hassSignature } from "../src/ha";
+import { LANGS, strings } from "../src/i18n";
+import type { HomeAssistant, WfZigbeeHeld } from "../src/types";
+import { ZIGBEE_HELD_LANGS, zigbeeHeldLine, zigbeeHeldState } from "../src/zigbee-held";
 
 /*
  * 0.7.2 QA: (1) while a Zigbee bridge is away, what it hides keeps its last verdict, and one muted line says so in the
- * card's language ("Zigbee2MQTT Bridge offline: 5 devices not checked, last known state shown"); (2) an incident's
+ * card's language ("Zigbee2MQTT Bridge offline: 5 devices not checked"); (2) an incident's
  * "(since 22:16)" (the integration's 24-hour time, kept by WatchFor) reads in the user's time format, display only.
  */
 const BRIDGE = "Zigbee2MQTT Bridge";
 const held = (count: number, unit: WfZigbeeHeld["unit"] = "devices", name = BRIDGE) => ({ zigbee_held: [{ name, count, unit }] });
 
-describe("0.7.2: the muted 'last known state shown' line", () => {
+describe("0.7.2: the muted 'not checked' line (0.7.2 QA: no 'last known state shown')", () => {
   it("EN: devices and sensors, one and many", () => {
-    expect(zigbeeHeldLine(held(5), "en")).toBe("Zigbee2MQTT Bridge offline: 5 devices not checked, last known state shown");
-    expect(zigbeeHeldLine(held(1, "sensors"), "en")).toBe("Zigbee2MQTT Bridge offline: 1 sensor not checked, last known state shown");
+    expect(zigbeeHeldLine(held(5), "en")).toBe("Zigbee2MQTT Bridge offline: 5 devices not checked");
+    expect(zigbeeHeldLine(held(1, "sensors"), "en")).toBe("Zigbee2MQTT Bridge offline: 1 sensor not checked");
     // The count and its noun never part where the line wraps.
     expect(zigbeeHeldLine(held(5), "en")).toContain("5 devices");
   });
 
   it("LT: its three forms agree with the count", () => {
-    expect(zigbeeHeldLine(held(1), "lt")).toBe("Zigbee2MQTT Bridge – nėra ryšio: 1 prietaisas netikrinamas, rodoma paskutinė žinoma būsena");
-    expect(zigbeeHeldLine(held(5), "lt")).toBe("Zigbee2MQTT Bridge – nėra ryšio: 5 prietaisai netikrinami, rodoma paskutinė žinoma būsena");
-    expect(zigbeeHeldLine(held(12, "sensors"), "lt")).toBe("Zigbee2MQTT Bridge – nėra ryšio: 12 jutiklių netikrinama, rodoma paskutinė žinoma būsena");
+    expect(zigbeeHeldLine(held(1), "lt")).toBe("Zigbee2MQTT Bridge – nėra ryšio: 1 prietaisas netikrinamas");
+    expect(zigbeeHeldLine(held(5), "lt")).toBe("Zigbee2MQTT Bridge – nėra ryšio: 5 prietaisai netikrinami");
+    expect(zigbeeHeldLine(held(12, "sensors"), "lt")).toBe("Zigbee2MQTT Bridge – nėra ryšio: 12 jutiklių netikrinama");
   });
 
   it("DE and PL", () => {
-    expect(zigbeeHeldLine(held(2, "sensors"), "de")).toBe("Zigbee2MQTT Bridge offline: 2 Sensoren nicht geprüft, letzter bekannter Stand angezeigt");
-    expect(zigbeeHeldLine(held(5), "pl")).toBe("Zigbee2MQTT Bridge offline: 5 urządzeń niesprawdzonych, pokazano ostatni znany stan");
-    expect(zigbeeHeldLine(held(3), "pl")).toBe("Zigbee2MQTT Bridge offline: 3 urządzenia niesprawdzone, pokazano ostatni znany stan");
+    expect(zigbeeHeldLine(held(2, "sensors"), "de")).toBe("Zigbee2MQTT Bridge offline: 2 Sensoren nicht geprüft");
+    expect(zigbeeHeldLine(held(5), "pl")).toBe("Zigbee2MQTT Bridge offline: 5 urządzeń niesprawdzonych");
+    expect(zigbeeHeldLine(held(3), "pl")).toBe("Zigbee2MQTT Bridge offline: 3 urządzenia niesprawdzone");
   });
 
   it("has its words in every language the card speaks, each naming the bridge and the count", () => {
@@ -40,19 +44,20 @@ describe("0.7.2: the muted 'last known state shown' line", () => {
         expect(line, `${lang} ${unit}`).toContain(BRIDGE);
         expect(line, `${lang} ${unit}`).toContain("7");
         expect(line, `${lang} ${unit}`).not.toContain("{n}");
-        // Never the English words in another language.
-        if (lang !== "en") expect(line, `${lang} ${unit}`).not.toContain("last known state");
+        // Never the English words in another language; 0.7.2 QA: never the promise of a value it doesn't show.
+        if (lang !== "en") expect(line, `${lang} ${unit}`).not.toContain("not checked");
+        expect(line, `${lang} ${unit}`).not.toMatch(/last known|paskutinė|letzter|laatst|dernier|ostatni|último/u);
       }
     }
     // A language the card doesn't know: English.
     expect(zigbeeHeldLine(held(2), "xx")).toBe(zigbeeHeldLine(held(2), "en"));
-    expect(zigbeeHeldLine(held(2), "pt-BR")).toContain("exibido");
+    expect(zigbeeHeldLine(held(2), "pt-BR")).toContain("não verificados");
   });
 
   it("one per bridge, joined; nothing held: no line", () => {
     const two = { zigbee_held: [{ name: BRIDGE, count: 2, unit: "devices" as const }, { name: "Garage bridge", count: 1, unit: "devices" as const }] };
     expect(zigbeeHeldLine(two, "en")).toBe(
-      "Zigbee2MQTT Bridge offline: 2 devices not checked, last known state shown · Garage bridge offline: 1 device not checked, last known state shown",
+      "Zigbee2MQTT Bridge offline: 2 devices not checked · Garage bridge offline: 1 device not checked",
     );
     expect(zigbeeHeldLine({ zigbee_held: [] }, "en")).toBeNull();
     expect(zigbeeHeldLine({}, "en")).toBeNull();
@@ -106,7 +111,7 @@ describe("0.7.2: an incident's '(since 22:16)' in the user's time format", () =>
     expect(profileTimes("Fridge: -2 °C when last seen · offline since 21:05. Checked at 22:31.", en12)).toMatch(
       /offline since 09:05\sPM\. Checked at 10:31\sPM\.$/u,
     );
-    expect(profileTimes("Šaldytuvas: įvertinta 22:31", { language: "lt", time_format: "12" })).not.toContain("22:31");
+    expect(profileTimes("Prietaisų būklė bus įvertinta, kai grįš visi, vėliausiai 22:31", { language: "lt", time_format: "12" })).not.toContain("22:31");
   });
 
   it("0.7.2 review: names in the text stay as written", () => {
@@ -114,8 +119,8 @@ describe("0.7.2: an incident's '(since 22:16)' in the user's time format", () =>
       /^Room 22:16 sensor: offline \(since 10:16\sPM\)$/u,
     );
     expect(profileTimes("Godot 22:16", en12, ["Godot 22:16", ""])).toBe("Godot 22:16");
-    // Without its name, a time like any other.
-    expect(profileTimes("Godot 22:16", en12)).toMatch(/^Godot 10:16\sPM$/u);
+    // Round 2: not after the integration's words for a time, so not one of its times, its name or not.
+    expect(profileTimes("Godot 22:16", en12)).toBe("Godot 22:16");
   });
 
   it("0.7.2 review: the language's format, the browser's ('system'), and midnight", () => {
@@ -139,5 +144,120 @@ describe("0.7.2: an incident's '(since 22:16)' in the user's time format", () =>
     expect(profileTimes("since 00:05", en12)).toMatch(/^since 12:05\sAM$/u);
     expect(profileTimes("since 12:00", en12)).toMatch(/^since 12:00\sPM$/u);
     expect(profileTimes("since 00:05", { language: "en", time_format: "24" })).toBe("since 00:05");
+  });
+});
+
+describe("0.7.2 QA: one clock in the card: the profile's time zone, as Home Assistant does", () => {
+  const en24 = { language: "en", time_format: "24" };
+  // 23:58 on Dec 19 in London (UTC in winter); 13:58 on Dec 20 on Kiritimati (UTC+14, never a test machine's zone).
+  const at = Date.UTC(2026, 11, 19, 23, 58);
+  const later = Date.UTC(2026, 11, 22, 9, 0);
+  afterEach(() => noteTimeZones(undefined));
+
+  it("'server': Home Assistant's zone, for the card's own times and the integration's alike", () => {
+    noteTimeZones({ locale: { time_zone: "server" }, config: { time_zone: "Europe/London" } });
+    expect(shownZone()).toBe("Europe/London");
+    expect(clockTime(at, en24, later)).toBe("Dec 19, 23:58");
+    expect(profileTimes("Front door offline (since 2026-12-19 23:58)", en24)).toBe(`Front door offline (since ${clockTime(at, en24, later)})`);
+    expect(clockTime(at, en24, Date.UTC(2026, 11, 20, 0, 30))).toBe("Dec 19, 23:58");
+    expect(sinceLabel(at, Date.UTC(2026, 11, 20, 0, 30), strings("en"), "en", false)).toBe("since yesterday 23:58");
+    expect(absoluteTime(at, en24)).toBe(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", hour12: false, timeZone: "Europe/London" }).format(at));
+    // The integration's "since 23:58" (Home Assistant's time) is read as that.
+    expect(parseLocalTime("2026-12-19 23:58", later)).toBe(at);
+  });
+
+  it("'local': the browser's zone for both; the integration's time moved there", () => {
+    noteTimeZones({ locale: { time_zone: "local" }, config: { time_zone: "Pacific/Kiritimati" } });
+    expect(shownZone()).toBeUndefined();
+    const browser = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+    expect(clockTime(at, en24, later)).toBe(browser);
+    expect(profileTimes("Front door offline (since 2026-12-20 13:58)", en24)).toBe(`Front door offline (since ${browser})`);
+    expect(parseLocalTime("since 2026-12-20 13:58", later)).toBe(at);
+    // No day in the text: today there, shown as the card shows that moment (dated when it is another day here).
+    const today = parseLocalTime("since 13:58", Date.now());
+    expect(today).not.toBeNull();
+    expect(profileTimes("since 13:58", en24)).toBe(`since ${clockTime(today, en24)}`);
+  });
+
+  it("'local' in Home Assistant's own zone, or no zone known: as written", () => {
+    const here = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    noteTimeZones({ locale: { time_zone: "local" }, config: { time_zone: here } });
+    expect(profileTimes("since 2026-12-19 23:58", en24)).toBe("since Dec 19, 23:58");
+    expect(profileTimes("since 23:58", en24)).toBe("since 23:58");
+    noteTimeZones({ locale: { time_zone: "server" } });
+    expect(shownZone()).toBeUndefined();
+    expect(profileTimes("since 23:58", en24)).toBe("since 23:58");
+  });
+
+  it("a change of zone re-renders the cards", () => {
+    const base = { connection: {}, states: {}, locale: { language: "en", time_zone: "local" }, config: { time_zone: "Europe/London" } };
+    const sig = (h: object) => hassSignature(h as unknown as HomeAssistant);
+    expect(sig(base)).not.toBe(sig({ ...base, locale: { language: "en", time_zone: "server" } }));
+    expect(sig(base)).not.toBe(sig({ ...base, config: { time_zone: "Europe/Vilnius" } }));
+  });
+});
+
+describe("0.7.2 review round 2: only the integration's own times change", () => {
+  const en12 = { language: "en", time_format: "12" };
+  it("never a value or a name that looks like a time", () => {
+    for (const text of ["16:10 display", "Score 10:10", "Timer 07:00", "Aspect 4:3 or 16:10"]) expect(profileTimes(text, en12)).toBe(text);
+  });
+  it("after its words for a time, in any of its languages, or with its date", () => {
+    expect(profileTimes("Front door offline (since 22:16)", en12)).toMatch(/\(since 10:16\sPM\)$/u);
+    expect(profileTimes("Water leak (22:16)", en12)).toMatch(/\(10:16\sPM\)$/u);
+    expect(profileTimes("Durų jutiklis – nėra ryšio (nuo 22:16)", en12)).toMatch(/nuo 10:16\sPM\)$/u);
+    expect(profileTimes("Letzte erfolgreiche Sicherung seit 2026-12-18 22:16", en12)).toMatch(/seit Dec 18, 10:16\sPM$/u);
+    expect(profileTimes("Front door 2026-12-18 22:16", en12)).toMatch(/Dec 18, 10:16\sPM$/u);
+  });
+  it("a range changes on both sides or on neither", () => {
+    expect(profileTimes("Quiet from 12:00-13:00", en12)).toMatch(/^Quiet from 12:00\sPM-01:00\sPM$/u);
+    expect(profileTimes("Quiet from 12:30/14:00", en12)).toMatch(/^Quiet from 12:30\sPM\/02:00\sPM$/u);
+    expect(profileTimes("Window 12:00-13:00", en12)).toBe("Window 12:00-13:00");
+    expect(profileTimes("Window 12:30/14:00", en12)).toBe("Window 12:30/14:00");
+  });
+  it("the time and its AM/PM stay on one line", () => {
+    expect(profileTimes("since 01:58", en12)).toBe("since 01:58\u00a0AM");
+    expect(profileTimes("Zigbee2MQTT Bridge offline (since 01:58)", en12)).toBe("Zigbee2MQTT Bridge offline (since 01:58\u00a0AM)");
+    expect(timeGlue("01:58 AM")).toBe("01:58\u00a0AM");
+    expect(timeGlue("01:58\u202fAM")).toBe("01:58\u00a0AM");
+    expect(timeGlue("Dec 19, 2026, 1:58 PM")).toBe("Dec 19, 2026, 1:58\u00a0PM");
+    expect(timeGlue("22:16")).toBe("22:16");
+    expect(clockTime(Date.UTC(2026, 11, 19, 1, 58), en12, Date.UTC(2026, 11, 25))).toMatch(/\d\u00a0[AP]M$/u);
+  });
+  it("every word the integration puts before a time is a cue (kept in step with describe.py by pytest)", () => {
+    expect(TIME_CUES).toContain("since");
+    expect(TIME_CUES).toContain("nuo");
+    expect(new Set(TIME_CUES).size).toBe(TIME_CUES.length);
+  });
+});
+
+describe("0.7.2 QA: a watch otherwise OK, some of it held: never a green OK", () => {
+  const w = { zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 6, unit: "devices" as const }], zigbee_total: 7 };
+  it("says how many of all aren't checked, and why, in the card's language", () => {
+    expect(zigbeeHeldState(w, "en")).toBe("Not checked: 6 of 7 (Zigbee2MQTT Bridge offline)");
+    expect(zigbeeHeldState(w, "lt")).toBe("Netikrinama: 6 iš 7 (Zigbee2MQTT Bridge – nėra ryšio)");
+    for (const lang of LANGS) expect(zigbeeHeldState(w, lang), lang).toMatch(/6.*7.*Zigbee2MQTT Bridge/u);
+    const t = strings("en");
+    expect(watchStateWord(w, "ok", t, goneStrings("en"))).toBe("Not checked: 6 of 7 (Zigbee2MQTT Bridge offline)");
+    expect(watchStateWord({}, "ok", t, goneStrings("en"))).toBe(t.watchState.ok);
+  });
+  it("nothing held, or no total (an older integration): as before", () => {
+    expect(zigbeeHeldState({ zigbee_held: [] , zigbee_total: 7 }, "en")).toBeNull();
+    expect(zigbeeHeldState({ zigbee_held: w.zigbee_held }, "en")).toBeNull();
+    expect(zigbeeHeldState({ zigbee_held: w.zigbee_held, zigbee_total: 3 }, "en")).toBeNull();
+  });
+});
+
+describe("0.7.2 QA: the Zigbee watch leaving every coordinator out", () => {
+  it("says no coordinator is selected, in every language, and is settled (never 'Checking')", () => {
+    for (const lang of LANGS) expect(goneStrings(lang).pendShort.none_selected, lang).toBeTruthy();
+    expect(goneStrings("en").pendShort.none_selected).toBe("No coordinator selected");
+    expect(watchStateWord({ pending: "none_selected" }, "unknown", strings("en"), goneStrings("en"))).toBe("No coordinator selected");
+  });
+});
+
+describe("0.7.2 review round 2: French puts a space before the colon", () => {
+  it("'Dernière sauvegarde réussie : 22:16' changes", () => {
+    expect(profileTimes("Dernière sauvegarde réussie : 22:16", { language: "fr", time_format: "12" })).not.toContain("22:16");
   });
 });

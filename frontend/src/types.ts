@@ -179,10 +179,12 @@ export interface WfWatch {
   back_unit?: string | null;
   /**
    * 0.7.2: what a Zigbee coordinator away past its grace hides from it (Zigbee2MQTT Bridge offline), per coordinator:
-   * its name, how many, and what ("devices" for Device health, "sensors" for a watch). The card says their last known
-   * state is shown.
+   * its name, how many, and what ("devices" for Device health, "sensors" for a watch). The card says they aren't
+   * checked.
    */
   zigbee_held?: WfZigbeeHeld[] | null;
+  /** 0.7.2 QA: with `zigbee_held`, how many it watches in all (held ones too): "Not checked: 6 of 7". */
+  zigbee_total?: number | null;
   /**
    * 0.7.1 QA (pending "grace"): bad, but not alerting yet by design (the Zigbee bridge's 2 min, a watch's "for 10
    * minutes"): what it waits on, how it reads now (null: private, or not the same for all), when WatchFor alerts.
@@ -197,7 +199,8 @@ export interface WfWatch {
   /** 0.7+: a Safety watch (leak, smoke, a door): the card nudges about it first. */
   safety?: boolean | null;
   /** 0.7+: every sensor it checks can't report (outside a start or a planned outage), each since when and how many watches check it. */
-  cant_check?: { entity_id: string; name: string; since?: string | null; watches?: number | null }[] | null;
+  /** 0.7.2 QA: `cause`, the integration that keeps it from reporting ("Zigbee2MQTT"), when that is known. */
+  cant_check?: { entity_id: string; name: string; since?: string | null; watches?: number | null; cause?: string | null }[] | null;
   /**
    * 0.7 (contract v3.2): sensors whose last reading was the alarm and that can't report now. The watch stays failing
    * (its alarm stands); the card adds "sensor offline since …" beside it, never "can't check".
@@ -498,6 +501,8 @@ export interface HassLocale {
   language?: string;
   number_format?: string;
   time_format?: string;
+  /** "local" (the browser's zone) or "server" (Home Assistant's). */
+  time_zone?: string;
 }
 
 /** 0.7: a sensor whose alarm stands while it can't report: its word then ("wet", Home Assistant's language). */
@@ -536,6 +541,8 @@ export interface HomeAssistant {
   user?: { is_admin?: boolean; name?: string } | null;
   locale?: HassLocale;
   language?: string;
+  /** Home Assistant's own settings: its time zone ("Europe/London"). */
+  config?: { time_zone?: string };
   states: Record<string, HassEntityLike>;
   /** Home Assistant's entity registry (for display): a new object whenever it changes. */
   entities?: Record<string, unknown>;

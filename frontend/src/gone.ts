@@ -216,9 +216,11 @@ export class WatchforGone extends LitElement {
       ${(w.cant_check ?? []).map((x) => {
         // 0.7: a sensor that can't report while the watch can't check: since when, and another sensor in its place.
         const time = clockTime(x.since ?? null, this.hass?.locale) ?? "";
+        const cs = cantCheckStrings(languageOf(this.hass));
+        // 0.7.2 QA: its integration keeps it from reporting (Zigbee2MQTT not running): named, and no "Replace…".
         return html`<div class="box tone-${w.safety ? "warning" : "neutral"}">${icon("mdi:access-point-network-off")}<div class="grow">
-          <div class="note">${cantCheckStrings(languageOf(this.hass)).sensorSince(x.name, time)}</div>
-          ${this._admin
+          <div class="note">${x.cause ? cs.sensorSinceCause(x.name, time, x.cause) : cs.sensorSince(x.name, time)}</div>
+          ${this._admin && !x.cause
             ? html`<div class="acts"><button class="btn outline sm" ?disabled=${!!this._busy} aria-expanded=${this._picking === x.entity_id ? "true" : "false"}
                 @click=${() => (this._picking === x.entity_id ? (this._picking = "") : this._pick(x.entity_id))}>${g.replace}</button></div>
                 ${this._picking === x.entity_id ? this._picker(x.entity_id, x.name) : nothing}`

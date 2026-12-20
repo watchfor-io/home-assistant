@@ -108,17 +108,38 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   says how many of all it checks: "1 of 2 watched, all OK".
 - While a Zigbee2MQTT bridge or ZHA is away, the dashboard adds a muted
   line where the held verdicts show (the dialog and the Needs attention
-  row): "Zigbee2MQTT Bridge offline: 5 devices not checked, last known
-  state shown". It appears on Device health and on held watches, in your
-  language.
+  row): "Zigbee2MQTT Bridge offline: 5 devices not checked". It appears on
+  Device health and on held watches, in your language, once: the dialog no
+  longer repeats it under its reason.
+- A watch that is otherwise fine while some of what it checks is held no
+  longer shows a green "OK ✓": "Not checked: 6 of 7 (Zigbee2MQTT Bridge
+  offline)", in grey, on its tile and on the status card.
+- The Zigbee coordinator watch with every coordinator left out says "No
+  coordinator selected" and tells WatchFor all is well, instead of "No
+  Zigbee coordinator found" and a failing incident.
+- In a sensor's first 15 minutes after its coordinator went (nothing
+  holding the watch), the watch's dialog names the cause ("Zigbee2MQTT
+  isn't running") and doesn't offer "Replace…": the sensor isn't the
+  problem.
+- "Last backup failed · since …" says when the backup failed, not when the
+  last good one ran.
 - An incident's "(since 22:16)" now uses your profile's time format on the
   dashboard ("since 10:16 PM" with a 12-hour clock), and so does a watch's
   own reason in its dialog (the Zigbee coordinator's "is the Zigbee radio
-  plugged in? (since 10:18 PM)"). Every time in those texts follows it
-  ("judged from 10:31 PM"), never only the one after "since"; names stay as
-  written. "Use system settings" follows your device's clock, as Home
-  Assistant does. Only the display changes: what WatchFor stores stays the
-  same.
+  plugged in? (since 10:18 PM)"). Every time Home Assistant wrote in those
+  texts follows it ("judged from 10:31 PM"), never only the one after
+  "since", and a range changes on both sides ("12:00 PM-01:00 PM"); a
+  reading that only looks like a time ("Score 10:10", "16:10 display") and
+  your watches' and sensors' names stay as written. "Use system settings"
+  follows your device's clock, as Home Assistant does. Only the display
+  changes: what WatchFor stores stays the same.
+- Every time on the dashboard follows your profile's time zone the way Home
+  Assistant does: "Use server time zone" shows Home Assistant's, "Use your
+  local time zone" your device's. Before, a dialog could show two clocks
+  at once (an incident's "(since 23:58)" in Home Assistant's zone beside
+  "01:58" in the browser's).
+- A 12-hour time never wraps between the time and its AM/PM (Recent
+  incidents split "01:58 AM" over two lines).
 - A watch's Recent incidents no longer says "No incidents in the last 30
   days" beside an open one after you rename the watch or switch Home
   Assistant's language. Its incidents are matched by the check they belong

@@ -11,6 +11,7 @@ import {
   compactDuration,
   formatPercent,
   formatUptime,
+  noteTimeZones,
   numberLocale,
   prettyTarget,
   relativeTime,
@@ -22,6 +23,7 @@ import { glueText } from "./nbsp";
 import { okMark } from "./status-words";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { ensureHaForm, fire, hassSignature, languageOf, moreInfo, openUrl, safeUrl, toast } from "./ha";
+import { zigbeeHeldState } from "./zigbee-held";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, logomark, monitorTypeIcon, severityIcon } from "./icons";
 import {
@@ -151,6 +153,7 @@ export class WatchforStatusCard extends LitElement {
     const sig = hassSignature(hass);
     if (sig !== this._sig) {
       this._sig = sig;
+      noteTimeZones(hass);
       this._t = strings(languageOf(hass));
     }
     if (first && this.isConnected) this._attach();
@@ -609,7 +612,9 @@ export class WatchforStatusCard extends LitElement {
       return html`<span class="lead">${this._statusLabel(i)}</span>${i.w.reason ? html` · ${glueText(i.w.reason, watchNames(i.w))}` : nothing}`;
     }
     const kind = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
-    return html`${i.severity === "ok" ? html`${okMark()}${this._statusLabel(i)} · ${kind}` : html`<span class="lead">${this._statusLabel(i)}</span> · ${kind}`}`;
+    // 0.7.2 QA: some of it held by a Zigbee coordinator away: "Not checked: 6 of 7 (…)", never with a green tick.
+    const ok = i.severity === "ok" && zigbeeHeldState(i.w, t.lang) === null;
+    return html`${ok ? html`${okMark()}${this._statusLabel(i)} · ${kind}` : html`<span class="lead">${this._statusLabel(i)}</span> · ${kind}`}`;
   }
 
   /** A held alarm in words ("Wet when last seen · offline since 07:07"), mid-sentence in lower case; null otherwise. */

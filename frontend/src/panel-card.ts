@@ -10,7 +10,7 @@ import { statusSource, type SourceSnapshot } from "./data";
 import type { WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings, watchSettingsSection, type SettingsSection, type WatchforSettings, type WatchRow } from "./settings";
 import type { WatchforDetail } from "./detail";
-import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, longDate, toMillis } from "./format";
+import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, hour12Of, longDate, noteTimeZones, numberLocale, prettyTarget, profileTimes, relativeTime, toMillis } from "./format";
 import { expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
 import { batteryRowWord, rowName } from "./row-words";
 import {
@@ -73,7 +73,7 @@ import { confirmIn } from "./confirm";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
 import { checkingWord, graceLine, pendingTileNote, startingIncidentLines, startingLine, watchStateWord } from "./pending";
-import { zigbeeHeldLine } from "./zigbee-held";
+import { zigbeeHeldLine, zigbeeHeldState } from "./zigbee-held";
 import { hostPhrase, itemPhrase, namedPhrase, phraseOn, watchNames, type ItemPhrase } from "./item-phrase";
 import { glueText } from "./nbsp";
 import { certsHeader } from "./certs-header";
@@ -341,6 +341,7 @@ export class WatchforPanelCard extends LitElement {
     const sig = hassSignature(hass);
     if (sig !== this._sig) {
       this._sig = sig;
+      noteTimeZones(hass);
       this._t = strings(languageOf(hass));
     }
     if (first && this.isConnected) this._attach();
@@ -965,7 +966,7 @@ export class WatchforPanelCard extends LitElement {
         const others = [...attention.map((x) => this._phrase(b, x)), ...(hostNews ? [hs.title] : [])];
         const rest = otherIncidents(incidents, attention.slice(0, 3).map((x) => x.key), t, [crit.key]);
         return {
-          text: incidentHead({ ...crit, reason: profileTimes(crit.reason, this._hass?.locale) }, t, heroWords(this._lang)),
+          text: incidentHead({ ...crit, reason: profileTimes(crit.reason, this._hass?.locale, [crit.title ?? "", ...this._names(b)]) }, t, heroWords(this._lang)),
           sub: [t.alsoAttention(others.slice(0, 3).join(" · ") + (others.length > 3 ? ` ${t.andMore(others.length - 3)}` : "")), rest].filter(Boolean).join(" · "),
         };
       }
@@ -1019,7 +1020,7 @@ export class WatchforPanelCard extends LitElement {
     if (incidents.length === 1) {
       const r = incidents[0]!;
       // 0.7.2: its "(since 22:16)" in the user's time format (display only).
-      return { text: t.headIncidentNamed(r.title, r.acknowledged), sub: [glueText(profileTimes(r.reason, this._hass?.locale)) || "", soon ? soon.line : ""].filter(Boolean).join(" · ") };
+      return { text: t.headIncidentNamed(r.title, r.acknowledged), sub: [glueText(profileTimes(r.reason, this._hass?.locale, [r.title ?? "", ...this._names(b)])) || "", soon ? soon.line : ""].filter(Boolean).join(" · ") };
     }
     if (incidents.length) {
       const titles = incidents.slice(0, 3).map((r) => r.title).join(", ") + (incidents.length > 3 ? ` ${t.andMore(incidents.length - 3)}` : "");
@@ -1558,7 +1559,7 @@ export class WatchforPanelCard extends LitElement {
       ${rows.length
         ? html`<ul class="incs">${rows.map((row) => {
             // 0.7.2: the reason's "(since 22:16)" in the user's time format (display only, never sent anywhere).
-            const r = { ...row, reason: profileTimes(row.reason, this._hass?.locale) };
+            const r = { ...row, reason: profileTimes(row.reason, this._hass?.locale, [row.title ?? "", ...this._names(b)]) };
             const since = sinceLabel(toMillis(r.startedAt), this._now, t, this._lang, this._h12);
             // 0.7.1 QA batch 9: its watch held after a restart: the incident keeps its own text, the hold is its own grey
             // line under it in the tile's words ("Checking after restart · 0 of 5 devices back").
@@ -2012,6 +2013,11 @@ export class WatchforPanelCard extends LitElement {
     return this._xrow(ICONS.ok, "success", text, t.resolvedAgo(ago), item ? () => this._detail(item) : null, r.url, when);
   }
 
+  /** 0.7.2 review (round 2): every name on the dashboard an incident's reason may hold ("Timer 07:00"), kept as written. */
+  private _names(b: Base): string[] {
+    return b.items.flatMap((i) => (i.kind === "watches" ? watchNames(i.w) : [i.name]));
+  }
+
   /** The one tip (admins), unless closed just now on this device while the integration saves it. */
   private _tipShown(b: Base): TipId | null {
     const ctx = tipContext(this._hass, b.entries, b.items);
@@ -2197,7 +2203,9 @@ export class WatchforPanelCard extends LitElement {
         ? html`<ul class="wgrid ${only ? "one" : ""}">${watches.map((i, n) => {
             const inc = itemIncidents(b, i);
             const cannot = cantCheck(i.w, this._now);
-            const tone = i.watchState === "failing" ? (i.severity === "problem" ? "error" : "warning") : inc ? "warning" : cannot ? (i.w.safety ? "warning" : "neutral") : i.watchState === "ok" ? "success" : "neutral";
+            // 0.7.2 QA: OK on what it checks, some of it held by a Zigbee coordinator away: neutral, never green.
+            const partly = i.watchState === "ok" && zigbeeHeldState(i.w, this._lang) !== null;
+            const tone = i.watchState === "failing" ? (i.severity === "problem" ? "error" : "warning") : inc ? "warning" : cannot ? (i.w.safety ? "warning" : "neutral") : i.watchState === "ok" && !partly ? "success" : "neutral";
             // The host's tile among them, by its rank (a problem first).
             const before = hostTile && this._wRank(i) > hostRank && (n === 0 || this._wRank(watches[n - 1]!) <= hostRank) ? hostTile : nothing;
             const d = b.details.get(i.key);
@@ -2236,7 +2244,7 @@ export class WatchforPanelCard extends LitElement {
             const batteries = i.w.id === "device_health" && Array.isArray(i.w.batteries) ? i.w.batteries.length : 0;
             return html`${before}<li class=${batteries ? "wcell has-link" : ""}><button class="wtile tone-${tone}" data-watch=${i.w.id} @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(WATCH_ICONS[watchIconKey(i.w)])}</span>
-              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot ? "pend" : ""}" title=${off ? `${state} · ${off}` : state}>${tone === "success" ? okMark() : nothing}${state}${off ? html`<span class="woff"> · ${off}</span>` : nothing}</span></span>
+              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot || partly ? "pend" : ""}" title=${off ? `${state} · ${off}` : state}>${tone === "success" ? okMark() : nothing}${state}${off ? html`<span class="woff"> · ${off}</span>` : nothing}</span></span>
               ${inc ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title, true, inc.critical)}</span>` : nothing}
             </button>${batteries
               ? html`<button class="wlink tone-${tone}" data-batteries @click=${() => this._batOpen()}>${wholeParts(batteryStrings(this._lang).seeAll(batteries))}</button>`
