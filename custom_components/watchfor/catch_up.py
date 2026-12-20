@@ -6,7 +6,10 @@ show the watch OK with its incident still open (amber). So once a watch's
 verdict turns OK, the coordinator refreshes about 25 seconds later: one
 refresh however many watches turned OK meanwhile. 0.7.2 QA: the same once a
 watch turns failing (WatchFor opens its incident), so Open incidents never
-says "None" while the watch's dialog already lists it.
+says "None" while the watch's dialog already lists it; 0.7.2 QA final: and
+once any check turns into a problem WatchFor is told of (can't check, a
+sensor gone, a Zigbee outage), from whatever it was before (also "not
+checked"), except its first verdict since the start.
 """
 
 from __future__ import annotations

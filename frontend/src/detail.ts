@@ -32,10 +32,15 @@ import { accessNote, accessOf } from "./access";
 import { editorStrings } from "./watch-editor-i18n";
 import { markResolved, pinned, togglePin } from "./viewstate";
 import { heldWordFor } from "./watch-names";
-import { zigbeeHeldLine } from "./zigbee-held";
+import { zigbeeHeldLine, zigbeeHeldState } from "./zigbee-held";
 import { alertsOffStrings, renderAlertsOffNote, showsAlertsOff } from "./alerts-off";
 import { okMark, statusWords } from "./status-words";
 import { showDialog } from "./open-dialogs";
+
+/** 0.7.2 QA final: a watch OK on the rest with some of it held by a Zigbee coordinator away ("Not checked: 6 of 7"). */
+function partlyHeld(i: Item, lang: string): boolean {
+  return i.kind === "watches" && i.watchState === "ok" && zigbeeHeldState(i.w, lang) !== null;
+}
 
 /** `watchfor/watch/incidents` (0.6.6): a home watch's own incidents of the last 30 days, newest first. */
 export interface WatchIncidents {
@@ -923,7 +928,11 @@ export class WatchforDetail extends LitElement {
     const lang = languageOf(hass);
     const numLoc = numberLocale(hass?.locale, lang);
     const now = Date.now();
-    const tone = severityTone(i.severity);
+    // 0.7.2 QA final: as its tile: a watch that can't check amber (any watch), one OK on the rest with some of it held
+    // by a Zigbee coordinator away neutral (never green, no tick); `sevTone` keeps its incidents' colour.
+    const sevTone = severityTone(i.severity);
+    const calmWatch = i.kind === "watches" && i.watchState !== "failing" && i.severity !== "warning" && i.severity !== "problem";
+    const tone = calmWatch && cantCheck(i.w, now) ? "warning" : calmWatch && partlyHeld(i, lang) ? "neutral" : sevTone;
     const admin = !!hass?.user?.is_admin;
     const url = safeUrl(i.url);
     const inc = itemIncident(i);
@@ -980,13 +989,13 @@ export class WatchforDetail extends LitElement {
         <button class="icon-btn" @click=${() => this.close()} aria-label=${t.close} title=${t.close}>${icon(ICONS.close)}</button>
       </header>
       <div class="body" tabindex="0" role="region" aria-labelledby="wf-d-title">
-        ${this._stats(i, statusText, numLoc, lang, now)}
+        ${this._stats(i, statusText, tone, numLoc, lang, now)}
         ${i.kind === "monitors" && i.m.last_check_failed && !open.length
           ? html`<div class="note blip">${icon(ICONS.unknown, "icon sm")}<span>${t.lastCheckFailed}</span></div>`
           : nothing}
         ${i.kind === "monitors" ? this._latestSection(now, lang, numLoc) : nothing}
         ${open.map(
-          (x) => html`<div class="incident tone-${x.acknowledged ? "work" : tone === "success" ? "warning" : tone}">
+          (x) => html`<div class="incident tone-${x.acknowledged ? "work" : sevTone === "success" ? "warning" : sevTone}">
             ${icon(ICONS.incident)}
             <span class="grow">${x.title || t.incident}${x.startedAt ? html` · <span class="note">${compactDuration(x.startedAt, now, t.durUnits)}</span>` : nothing}</span>
             <span class="inc-acts">${x.acknowledged
@@ -1002,7 +1011,7 @@ export class WatchforDetail extends LitElement {
           </div>`,
         )}
         ${i.kind === "watches" ? this._watchItems(i.w, now, lang) : nothing}
-        ${i.kind === "watches" ? this._zigbeeHeld(i.w, lang) : nothing}
+        ${i.kind === "watches" && !partlyHeld(i, lang) ? this._zigbeeHeld(i.w, lang) : nothing}
         ${i.kind === "watches" && showsAlertsOff(i) ? renderAlertsOffNote(this.hass?.user?.is_admin ? this._alertingUrl : null, alertsOffStrings(lang)) : nothing}
         ${i.kind === "hosts"
           ? html`<watchfor-server-charts .hass=${hass} .item=${i} .session=${this._opened}>${this._hostBars(i, numLoc, lang)}</watchfor-server-charts>`
@@ -1081,9 +1090,9 @@ export class WatchforDetail extends LitElement {
     }}>${icon(ICONS.settings)}${t.editThisWatch}</button>`;
   }
 
-  private _stats(i: Item, statusText: string, numLoc: string | undefined, lang: string, now: number): TemplateResult {
+  private _stats(i: Item, statusText: string, statusTone: string, numLoc: string | undefined, lang: string, now: number): TemplateResult {
     const t = this.t;
-    const stats: [string, string, string][] = [[severityTone(i.severity), t.statusTitle, statusText]];
+    const stats: [string, string, string][] = [[statusTone, t.statusTitle, statusText]];
     if (i.kind === "monitors") {
       const m = i.m;
       const rt = hasResponseTime(m) ? formatResponseTime(m.response_time_ms, numLoc) : null;
@@ -1182,7 +1191,10 @@ export class WatchforDetail extends LitElement {
       const heading = item?.kind === "watches" && item.watchState === "failing" ? t.whatsWrong : goneStrings(lang).whatsChecked;
       // QA batch 10: a reading in the integration's words keeps its unit ("-5 °C"), display only.
       // 0.7.2 QA: its "(since 01:18)" in the profile's time format, as an incident's (display only).
-      return w.reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(profileTimes(w.reason, this.hass?.locale, watchNames(w)), watchNames(w))}</div>${scope}</div>` : scope;
+      // 0.7.2 QA final: OK on the rest, some of it held: its status says what isn't checked ("Not checked: 6 of 7 (…)"),
+      // so here only what it checked ("1 device online, no low batteries"), and no held line below.
+      const reason = item && partlyHeld(item, lang) && typeof w.reason_checked === "string" ? w.reason_checked : w.reason;
+      return reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(profileTimes(reason, this.hass?.locale, watchNames(w)), watchNames(w))}</div>${scope}</div>` : scope;
     }
     const h12 = hour12Of(this.hass?.locale);
     const kindIcon = (k: DetailItem["kind"]) => (k === "battery" ? ICONS.battery : k === "offline" ? ICONS.devices : ICONS.warning);

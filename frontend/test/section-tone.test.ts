@@ -66,9 +66,10 @@ describe("Home health: the worst of its tiles", () => {
   it("red: a critical watch failing", () => {
     expect(health([w("a"), w("b", { state: "failing", severity: "critical" }), w("c", { state: "failing", severity: "warning" })])).toBe("error");
   });
-  it("grey: nothing to judge (not checked yet, held after a start) and a watch that can't check but isn't Safety (0.7: calm)", () => {
+  it("grey: nothing to judge (not checked yet, held after a start); 0.7.2 QA final: any watch that can't check amber", () => {
     expect(health([w("a", { state: "unknown" }), w("b", { state: "unknown", pending: "starting" })])).toBe("neutral");
-    expect(health([w("a"), w("freezer", cant(false))])).toBe("neutral");
+    expect(health([w("a"), w("freezer", cant(false))])).toBe("warning");
+    expect(health([w("a"), w("leak", cant(true))])).toBe("warning");
   });
   it("the Home health tile above says the same", () => {
     const items = [w("a"), w("b", { state: "failing", severity: "warning" })];
@@ -108,9 +109,9 @@ describe("Needs attention", () => {
     expect(attentionTone({ problems: 0, warnings: 2, cant: [] })).toBe("warning");
     expect(attentionTone({ problems: 1, warnings: 2, cant: cantList(true) })).toBe("error");
   });
-  it("watches that can't check only: amber with a Safety one, else grey (as their line)", () => {
+  it("watches that can't check only: amber, Safety or not (0.7.2 QA final; as their line)", () => {
     expect(attentionTone({ problems: 0, warnings: 0, cant: cantList(true) })).toBe("warning");
-    expect(attentionTone({ problems: 0, warnings: 0, cant: cantList(false) })).toBe("neutral");
+    expect(attentionTone({ problems: 0, warnings: 0, cant: cantList(false) })).toBe("warning");
     expect(attentionTone({ problems: 0, warnings: 1, cant: cantList(false) })).toBe("warning");
   });
   it("QA 0.7.1: grey while Home health is still checking (never a green \"All clear\"); worse still wins", () => {

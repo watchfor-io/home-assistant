@@ -32,7 +32,7 @@ from homeassistant.const import (
     EVENT_HOMEASSISTANT_STARTED,
 )
 from homeassistant.core import CoreState, HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.watchfor.const import CONF_PRESETS, CONF_WATCHES
@@ -619,4 +619,78 @@ async def test_device_health_tells_the_card_what_is_held(
     ]
     # 0.7.2 QA: of how many in all (all of them here).
     assert health()["zigbee_total"] == 2
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_device_health_partly_held_says_the_rest_once(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    z2m: SimpleZ2M,
+    make_entry: Any,
+) -> None:
+    """0.7.2 QA final: OK on a device outside Zigbee, the rest held: the card gets what it checked alone.
+
+    Its status says "Not checked: 2 of 3 (Zigbee2MQTT Bridge offline)"; the
+    reason without that part ("reason_checked") keeps the dialog from saying
+    it three times.
+    """
+    shelly = make_entry("shelly")
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=shelly.entry_id,
+        identifiers={("shelly", "plug")},
+        name="Shelly plug",
+    )
+    plug = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "switch", "shelly", "plug", device_id=device.id, config_entry=shelly
+        )
+        .entity_id
+    )
+    hass.states.async_set(plug, "on")
+    battery = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "sensor",
+            "shelly",
+            "plug_battery",
+            device_id=device.id,
+            config_entry=shelly,
+            original_device_class="battery",
+        )
+        .entity_id
+    )
+    hass.states.async_set(
+        battery, "90", {"device_class": "battery", "unit_of_measurement": "%"}
+    )
+    devices_online(hass, z2m, "80")
+    manager = await start(hass, freezer, zigbee_entry(mock_client))
+    entry = manager.entry
+
+    def health() -> dict[str, Any]:
+        rows = entry.runtime_data.heartbeats.watches_payload()
+        return next(r for r in rows if r["id"] == "device_health")
+
+    assert "reason_checked" not in health()
+    freezer.move_to(NOW + timedelta(minutes=2))
+    for entity_id in (BRIDGE_ENTITY, *z2m.devices.values(), z2m.battery):
+        hass.states.async_set(entity_id, "unavailable")
+    await at(hass, freezer, NOW + timedelta(minutes=5))
+    row = health()
+    assert (row["state"], row["zigbee_total"]) == ("ok", 3)
+    assert row["reason_checked"] == "1 device online, no low batteries"
+    assert row["reason"] == (
+        "1 device online, no low batteries. "
+        "While Zigbee2MQTT Bridge is offline, devices not checked: 2"
+    )
+    # The plug offline too: failing, its problems said; not this.
+    hass.states.async_set(plug, "unavailable")
+    hass.states.async_set(battery, "unavailable")
+    for minutes in (30, 90, 150):
+        await at(hass, freezer, NOW + timedelta(minutes=minutes))
+    assert health()["state"] == "failing"
+    assert "reason_checked" not in health()
     await hass.config_entries.async_unload(entry.entry_id)

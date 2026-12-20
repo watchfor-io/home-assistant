@@ -1672,7 +1672,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     // watches.py's ZigbeeEvaluator sends it: unknown, settled, no incident).
     if (qs.get("zh072") === "partly") {
       const dh = (e.watches ?? []).find((w) => w.id === "device_health");
-      if (dh) Object.assign(dh, { state: "ok", problems: 0, items: [], zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }], zigbee_total: 7 });
+      // 0.7.2 QA final: its reason as the integration writes it, and what it checked alone (`reason_checked`).
+      if (dh) Object.assign(dh, { state: "ok", problems: 0, items: [], zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }], zigbee_total: 7, reason: "2 devices online, no low batteries. While Zigbee2MQTT Bridge is offline, devices not checked: 5", reason_checked: "2 devices online, no low batteries" });
     }
     if (qs.get("zh072") === "none") {
       const zw = { state: "unknown", severity: "warning", reason: language === "lt" ? "Šiame stebėjime nepasirinktas nė vienas Zigbee koordinatorius" : "No Zigbee coordinator selected in this watch", pending: "none_selected", problems: 0, items: [] };

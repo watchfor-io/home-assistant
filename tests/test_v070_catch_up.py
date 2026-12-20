@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.watchfor.catch_up import CATCH_UP_SECONDS, IncidentCatchUp
@@ -120,3 +121,43 @@ async def test_a_watch_turning_failing_reads_watchfor_again(
     hass.states.async_set(leak, "on", {"note": "still wet"})
     await wait(hass, freezer, CATCH_UP_SECONDS + 1)
     assert coordinator.async_request_refresh.await_count == 1
+
+
+async def test_a_watch_that_cant_check_reads_watchfor_again(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """0.7.2 QA final: "not checked" turning "can't check" reads WatchFor again soon.
+
+    The watch is "unknown" before and after (never OK, never failing), yet
+    WatchFor opens its "sensors gone" incident: Open incidents said "None"
+    for a whole poll. Its first verdict at the start: no extra read.
+    """
+    leak = zha_leak(hass)
+    hass.states.async_set(leak, "unavailable")
+    entry = await start(hass, watch(leak))
+    coordinator = entry.runtime_data.coordinator
+    coordinator.async_request_refresh = AsyncMock()
+    heartbeats = entry.runtime_data.heartbeats
+    home = heartbeats.home
+    await tick(hass, freezer, 1)
+    (runner,) = heartbeats.runners.values()
+    assert runner.shown_ok is None
+    await wait(hass, freezer, CATCH_UP_SECONDS + 1)
+    coordinator.async_request_refresh.assert_not_called()
+
+    for _ in range(20):
+        await tick(hass, freezer, 1)
+        if any(c.status == "problem" for c in home.current_checks(dt_util.utcnow())):
+            break
+    assert runner.shown_ok is False
+    assert heartbeats._card_state(runner) == "unknown"
+    await wait(hass, freezer, CATCH_UP_SECONDS)
+    reads = coordinator.async_request_refresh.await_count
+    assert reads == 1
+
+    # Can't check and staying so: nothing more.
+    await tick(hass, freezer, 3)
+    assert coordinator.async_request_refresh.await_count == reads

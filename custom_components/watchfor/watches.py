@@ -546,6 +546,10 @@ class Evaluator(ABC):
         # 0.7.2 QA: how many it watches in all, held ones too (the card: "Not
         # checked: 6 of 7" on a watch otherwise OK).
         self.zigbee_total = 0
+        # 0.7.2 QA final: OK on what it checks with some of it held, its
+        # reason without the held part ("1 device online, no low batteries"):
+        # the card's status says that part, once. None: not that case.
+        self.zigbee_checked: str | None = None
 
     def reported(self, state: State | None) -> bool:
         """A real reading reported since Home Assistant started (0.7.1).
@@ -2751,6 +2755,7 @@ class DeviceHealthEvaluator(Evaluator):
         self.zigbee_total = len(per_device) + sum(
             len(group) for _, (_, _, group) in coordinators
         )
+        self.zigbee_checked = None
         for key, (coordinator_name, since, group) in coordinators:
             note = describe.text(
                 self.lang, "devices_skipped", name=coordinator_name, count=len(group)
@@ -2932,6 +2937,8 @@ class DeviceHealthEvaluator(Evaluator):
         reason = ". ".join([*counted, *notes]) or describe.text(
             self.lang, "nothing_to_check"
         )
+        if notes:
+            self.zigbee_checked = ". ".join(counted)
         return WatchResult(True, reason, 0, tuple(items))
 
 

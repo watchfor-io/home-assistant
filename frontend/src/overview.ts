@@ -310,7 +310,7 @@ export interface HeroFacts {
 }
 
 /**
- * The hero's dot: the dashboard's pulse, then amber for a crossed host limit, a Safety watch that can't check, or a
+ * The hero's dot: the dashboard's pulse, then amber for a crossed host limit, a watch that can't check, or a
  * home WatchFor isn't watching (never a green "All good" then).
  */
 export function heroDot(base: Base, f: HeroFacts): { state: PulseState; ping: boolean } {

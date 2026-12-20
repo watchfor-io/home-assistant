@@ -416,3 +416,39 @@ async def test_leaving_out_every_coordinator_closes_its_incident(
     await at(hass, freezer, NOW + timedelta(minutes=25))
     assert zigbee_checks(home_ping)[-1]["status"] == "ok"
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_a_zigbee_outage_reads_watchfor_again(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,  # noqa: F811
+    freezer: FrozenDateTimeFactory,
+    z2m: SimpleZ2M,
+) -> None:
+    """0.7.2 QA final: the bridge offline past its grace (WatchFor opens the incident): read WatchFor again soon.
+
+    "Checking … waiting 2 min" on the card, then failing: one read about
+    25 s after WatchFor is told, never only the next poll.
+    """
+    leak, fridge = sensors(hass, z2m)
+    online(hass, z2m, leak, fridge)
+    manager = await start(
+        hass,
+        freezer,
+        hold_entry(mock_client, leak, fridge, {"alive": True, "zigbee": True}),
+    )
+    entry = manager.entry
+    refresh = AsyncMock()
+    entry.runtime_data.coordinator.async_request_refresh = refresh
+    freezer.move_to(NOW + timedelta(minutes=2))
+    away(hass, z2m, leak, fridge)
+    minute = 2
+    while not any(c["status"] == "problem" for c in zigbee_checks(home_ping)):
+        minute += 1
+        assert minute < 30
+        await at(hass, freezer, NOW + timedelta(minutes=minute))
+    told = refresh.await_count
+    await at(hass, freezer, NOW + timedelta(minutes=minute, seconds=30))
+    assert refresh.await_count == told + 1
+    await hass.config_entries.async_unload(entry.entry_id)

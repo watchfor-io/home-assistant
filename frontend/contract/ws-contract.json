@@ -172,6 +172,7 @@
       "back_unit?": "'devices'|'sensors'",
       "zigbee_held?": { "$array": true, "name": "string", "count": "integer", "unit": "'devices'|'sensors'" },
       "zigbee_total?": "integer",
+      "reason_checked?": "string",
       "last_ping_at": "string|null",
       "ping_every_s": "integer|null",
       "alert_after_s": "integer|null",

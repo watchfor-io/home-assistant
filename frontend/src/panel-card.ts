@@ -97,7 +97,7 @@ import { heroWords, incidentHead, otherIncidents, unnamedCritical, withoutRepeat
 import { homeWatch, homeWatchStrings, renderWaitingRow } from "./home-watch";
 import { otherHomesStyles, renderOtherHomes } from "./other-homes";
 import { ERRORS_ICON, isSystemKind, systemStrings } from "./system-i18n";
-import { CANT_CHECK_ICON, cantCheck, cantCheckItems, cantCheckSince, cantCheckStyles, cantCompare, cantGhosts, cantIgnoreCaption, cantIgnoreItem, keepTogether, ownGhosts, cantNames, cantTone, renderCantCheckRow } from "./cant-check";
+import { CANT_CHECK_ICON, cantCheck, cantCheckItems, cantCheckSince, cantCheckStyles, cantCompare, cantGhosts, cantIgnoreCaption, cantIgnoreItem, keepTogether, ownGhosts, cantNames, renderCantCheckRow } from "./cant-check";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { openHostDialog, type WatchforHostDialog } from "./host-dialog";
 import { hostStrings } from "./host-i18n";
@@ -1648,7 +1648,8 @@ export class WatchforPanelCard extends LitElement {
           ghost: (x) => ghostLine(this, this._hass, x, t),
         })
       : null;
-    const cantFirst = cant.length > 0 && cantTone(cant) === "warning";
+    // One order everywhere: a Safety watch that can't check before the warnings (0.7.2 QA final: every one is amber).
+    const cantFirst = cant.some((i) => i.w.safety);
     const hw = homeWatch(b.entries);
     const slotRow = renderWaitingRow(hw, homeWatchStrings(this._lang));
     // QA: the badge counts what the hero and Home health count: each thing (every watch that can't check), not lines.
@@ -1659,7 +1660,7 @@ export class WatchforPanelCard extends LitElement {
     // The first problem with a device list opens by itself when only a few things need attention.
     const firstExpandable = rows.find((r) => r.kind === "watches" && (this._base?.details.get(r.key)?.items.length ?? 0) > 0);
     // 0.7.1: the header and its badge in one colour: red for anything critical, amber for warnings, green when all is
-    // clear; only watches that can't check: as calm as their line (amber for Safety, else grey).
+    // clear; only watches that can't check: as their line (amber, 0.7.2 QA final: Safety or not).
     // QA 0.7.1: while Home health is still checking (a fresh install, the start's hold), as the hero: grey, "Checking"
     // with what Home health waits for, never a green "All clear".
     const health = homeHealth(b.items, { now: this._now, host: hostCheckOf(b.entries) });
@@ -2205,7 +2206,9 @@ export class WatchforPanelCard extends LitElement {
             const cannot = cantCheck(i.w, this._now);
             // 0.7.2 QA: OK on what it checks, some of it held by a Zigbee coordinator away: neutral, never green.
             const partly = i.watchState === "ok" && zigbeeHeldState(i.w, this._lang) !== null;
-            const tone = i.watchState === "failing" ? (i.severity === "problem" ? "error" : "warning") : inc ? "warning" : cannot ? (i.w.safety ? "warning" : "neutral") : i.watchState === "ok" && !partly ? "success" : "neutral";
+            // 0.7.2 QA final: a watch that can't check is amber on every tile (WatchFor opens its "sensors gone" incident
+            // at once, whatever the watch's own severity), never grey until that incident shows.
+            const tone = i.watchState === "failing" ? (i.severity === "problem" ? "error" : "warning") : inc || cannot ? "warning" : i.watchState === "ok" && !partly ? "success" : "neutral";
             // The host's tile among them, by its rank (a problem first).
             const before = hostTile && this._wRank(i) > hostRank && (n === 0 || this._wRank(watches[n - 1]!) <= hostRank) ? hostTile : nothing;
             const d = b.details.get(i.key);

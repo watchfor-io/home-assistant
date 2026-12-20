@@ -451,7 +451,8 @@ itself and keeps itself up to date.
   live status pulse in WatchFor's colours: red = something critical is wrong
   (a monitor down, Home Assistant offline, a Safety watch such as a leak, a critical
   incident) and nobody acknowledged it, amber = a warning (a low battery, a
-  door left open, backups) or a certificate/domain expiring within 30 days,
+  door left open, backups, a watch that can't check) or a
+  certificate/domain expiring within 30 days,
   blue = every open incident is acknowledged, green = all clear (also while
   WatchFor closes an incident after Home Assistant reported OK: *Recovering*),
   grey = no data. After you resolve an incident that Home Assistant still

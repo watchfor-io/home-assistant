@@ -2492,8 +2492,23 @@ class HomeChannel:
         """A verdict (a watch's, or one judged outside them): a change soon."""
         now = now or dt_util.utcnow()
         check = self._held_at_start(check, now)
+        judged = check.key in self._latest
+        track = self._tracks.get(check.key)
+        was = (track.status, track.cause) if track is not None else None
         tracked = self._track(check, now)
         self._latest[check.key] = tracked
+        if (
+            judged
+            and check.status == STATUS_PROBLEM
+            and (was is None or was != (STATUS_PROBLEM, check.cause))
+        ):
+            # 0.7.2 QA final: a problem WatchFor is told of now (a watch
+            # failing, one that can't check, a sensor gone, a Zigbee outage;
+            # or the same check with another cause): it opens an incident,
+            # so read WatchFor again soon (one refresh for all of them). Not
+            # its first verdict since the start: what was open then is read
+            # on the first poll.
+            self.manager.catch_up.watch_failing()
         sent = self._sent_fp if self._sending_fp is None else self._sending_fp
         if self._fingerprint(tracked) != sent.get(check.key):
             self.request_change()

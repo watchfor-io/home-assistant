@@ -185,6 +185,8 @@ export interface WfWatch {
   zigbee_held?: WfZigbeeHeld[] | null;
   /** 0.7.2 QA: with `zigbee_held`, how many it watches in all (held ones too): "Not checked: 6 of 7". */
   zigbee_total?: number | null;
+  /** 0.7.2 QA final: OK on the rest, some of it held: its reason without the held part (the status says that). */
+  reason_checked?: string | null;
   /**
    * 0.7.1 QA (pending "grace"): bad, but not alerting yet by design (the Zigbee bridge's 2 min, a watch's "for 10
    * minutes"): what it waits on, how it reads now (null: private, or not the same for all), when WatchFor alerts.

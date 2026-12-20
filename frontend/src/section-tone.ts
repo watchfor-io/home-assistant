@@ -3,11 +3,11 @@
  * Monitors, Servers, Open incidents) read it from the same model, so a header never disagrees with its tile.
  *
  * - red: anything critical or down;
- * - amber: anything that needs a look (a warning, a Safety watch that can't check, watches not sent, a server over a limit);
+ * - amber: anything that needs a look (a warning, a watch that can't check, watches not sent, a server over a limit);
  * - green: everything judged is OK;
  * - grey: nothing to judge (empty, all paused, not checked yet), Home health while it is still checking (a fresh
- *   install, held after a start: QA 0.7.1, as the hero's dot), and a watch that can't check but isn't a Safety one
- *   (0.7: calm, grey on its tile, its line and the tile above).
+ *   install, held after a start: QA 0.7.1, as the hero's dot), and the host that can't read. 0.7.2 QA final: a watch
+ *   that can't check is amber whether or not it is a Safety one (WatchFor opens its "sensors gone" incident at once).
  */
 import { cantTone } from "./cant-check";
 import type { Expiry } from "./groups";
@@ -35,17 +35,17 @@ export function sectionTone(n: SectionCounts): SectionTone {
 }
 
 /**
- * Home health: its watches and the host check (as WatchFor counts them), the watches that can't check (Safety ones
- * amber, the rest grey), watches over the home's limit (not sent: amber) and a watch OK at home that still needs a
+ * Home health: its watches and the host check (as WatchFor counts them), the watches that can't check (amber, 0.7.2
+ * QA final: Safety or not), watches over the home's limit (not sent: amber) and a watch OK at home that still needs a
  * look (its incident still open, a sensor gone: amber). QA 0.7.1: while it is still checking (a fresh install, the
  * start's hold, the host's first reading) grey, as the hero's dot: never green beside a grey "checking" hero.
  */
 export function healthTone(h: HomeHealth, extra: { notSent?: number; look?: number } = {}): SectionTone {
   return sectionTone({
     critical: h.critical,
-    warning: h.failing - h.critical + h.cantSafety + (extra.notSent ?? 0) + (extra.look ?? 0),
+    warning: h.failing - h.critical + h.cantCheck.length + (extra.notSent ?? 0) + (extra.look ?? 0),
     // QA 0.7.1: the host that can't read can't check (a system check: grey, never green).
-    calm: h.cantCheck.length - h.cantSafety + checkingCount(h) + (hostCantRead(h) ? 1 : 0),
+    calm: checkingCount(h) + (hostCantRead(h) ? 1 : 0),
     ok: h.ok,
   });
 }

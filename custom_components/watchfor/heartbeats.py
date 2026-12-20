@@ -1508,6 +1508,15 @@ class HeartbeatManager:
             ],
             # 0.7.2 QA: of how many in all (held ones too).
             "zigbee_total": evaluator.zigbee_total,
+            # 0.7.2 QA final: OK on the rest, what it checked without the
+            # held part (the card's status says that, once).
+            **(
+                {"reason_checked": evaluator.zigbee_checked}
+                if evaluator.zigbee_checked is not None
+                and runner.result is not None
+                and runner.result.ok is True
+                else {}
+            ),
         }
 
     @staticmethod

@@ -310,6 +310,40 @@ for (const lang of ["en", "lt", "de"]) {
   const ws = tile.locator(".ws");
   check("Device health partly held: 'Not checked: 5 of 7 (Zigbee2MQTT Bridge offline)'", (await text(ws)) === "Not checked: 5 of 7 (Zigbee2MQTT Bridge offline)", await text(ws));
   check("…grey, without the green tick", (await ws.evaluate((el) => el.classList.contains("pend"))) && (await ws.locator("svg, .ok-mark").count()) === 0);
+  // 0.7.2 QA final: its dialog the same (neutral, no tick), and it says what isn't checked once: in Status.
+  await tile.click();
+  await pg.waitForTimeout(600);
+  const dlg = card(pg, 2).locator("watchfor-detail");
+  const status = dlg.locator(".stat").first();
+  const said = await dlg.evaluate((el) => {
+    const root = el.shadowRoot ?? el;
+    const wrap = root.querySelector(".wrap");
+    const body = root.querySelector(".body")?.textContent ?? "";
+    return { wrap: wrap?.className ?? "", text: body.replace(/\s+/gu, " "), held: root.querySelectorAll(".zigbee-held").length, reason: root.querySelector(".note.reason")?.textContent?.trim() ?? "" };
+  });
+  check("Device health dialog: Status 'Not checked: 5 of 7 (…)', grey, no tick", (await text(status.locator(".v"))) === "Not checked: 5 of 7 (Zigbee2MQTT Bridge offline)" && ((await status.getAttribute("class")) ?? "").includes("tone-neutral") && (await status.locator(".ok-mark, svg").count()) === 0, `${await text(status.locator(".v"))} · ${await status.getAttribute("class")}`);
+  check("…the dialog's colour neutral, as its tile", said.wrap.includes("tone-neutral"), said.wrap);
+  check("…What's checked: only what it checked", said.reason === "2 devices online, no low batteries", said.reason);
+  check("…'not checked' said once (no held line, nothing in the reason)", said.held === 0 && (said.text.match(/not checked/giu) ?? []).length === 1, said.text);
+  await pg.close();
+}
+// 0.7.2 QA final: a watch that can't check is amber on every tile and in its dialog, whatever its own severity.
+{
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  pg.on("pageerror", (e) => check("no page errors (cantcheck)", false, e.message));
+  await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=cantcheck`);
+  await pg.waitForFunction(() => window.__wf?.ready === true);
+  await pg.waitForTimeout(700);
+  const tones = await card(pg, 2).locator("button.wtile").evaluateAll((els) =>
+    els.filter((el) => /^Can't check/u.test(el.querySelector(".ws")?.textContent?.trim() ?? "")).map((el) => [el.querySelector(".wn")?.textContent?.trim(), (el.className.match(/tone-(\w+)/u) ?? [])[1]]),
+  );
+  check("every can't-check tile amber (Freezer as Door and Leak)", tones.length >= 3 && tones.every(([, tone]) => tone === "warning"), JSON.stringify(tones));
+  await card(pg, 2).locator("button.wtile", { hasText: "Freezer too warm" }).first().click();
+  await pg.waitForTimeout(600);
+  const dlg = card(pg, 2).locator("watchfor-detail");
+  const tone = await dlg.evaluate((el) => (el.shadowRoot ?? el).querySelector(".wrap")?.className ?? "");
+  const box = await dlg.locator("watchfor-gone .box").first().getAttribute("class");
+  check("…its dialog amber, its sensor's box amber", tone.includes("tone-warning") && (box ?? "").includes("tone-warning"), `${tone} · ${box}`);
   await pg.close();
 }
 // 0.7.2 QA: a sensor that can't report because its integration isn't running: the cause named, no "Replace…" (the

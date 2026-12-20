@@ -149,9 +149,12 @@ export function cantNames(list: readonly WatchItem[], shown = 2): string {
   return list.length > shown ? `${names} +${list.length - shown}` : names;
 }
 
-/** Amber when a Safety watch can't check (leak, smoke, a door), grey otherwise. */
+/**
+ * Amber when a watch can't check. 0.7.2 QA final: any watch, as WatchFor opens its "sensors gone" incident at once
+ * whatever the watch's own severity (0.7 kept only a Safety one amber: grey until that incident showed, then amber).
+ */
 export function cantTone(list: readonly WatchItem[]): "warning" | "neutral" {
-  return list.some((i) => i.w.safety) ? "warning" : "neutral";
+  return list.length ? "warning" : "neutral";
 }
 
 export interface CantRowContext {
