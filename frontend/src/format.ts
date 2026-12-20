@@ -326,6 +326,10 @@ export const TIME_CUES: readonly string[] = [
   "uiterlijk om", "wird ab",
 ];
 const cuePattern = (cue: string) => cue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+// 0.7.2 review (round 6): cues whose last word only takes a clock time (an article or "at": es "antes de las", pt "até
+// às", "a partir das", fr "avant", "à", de "um", nl "om", pl "o"): a date there reads wrong ("antes de las 19 dic,
+// 07:00"), so the time after them stays without one (the incident's row says the day it opened).
+const CLOCK_ONLY = /(?:^|[\s(])(?:las|às|as|das|à|avant|um|om|o)\s?:?\s$/iu;
 // The cue, a colon after it if any (French puts a space before it), a space; or "(".
 const CUED = new RegExp(`(?:(?:^|[\\s(])(?:${TIME_CUES.map(cuePattern).join("|")})\\s?:?\\s|\\()$`, "iu");
 
@@ -368,7 +372,7 @@ export function profileTimes(
   const now = Date.now();
   // Shown where it was written: Home Assistant's zone ("server", or the browser in the same zone), else moved.
   const moved = zones.server !== undefined && zones.shown === undefined && zones.server !== browserZone();
-  const one = (h: string, mi: string, y?: string, mo?: string, d?: string): string | null => {
+  const one = (h: string, mi: string, y?: string, mo?: string, d?: string, clockOnly = false): string | null => {
     const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", timeZone: "UTC" };
     if (h12 !== undefined) opts.hour12 = h12;
     let at = new Date(Date.UTC(y ? Number(y) : 2000, y ? Number(mo) - 1 : 0, y ? Number(d) : 1, Number(h), Number(mi)));
@@ -382,7 +386,7 @@ export function profileTimes(
       const wrote = written.length ? (toMillis(written[0]) ?? now) : null;
       at = new Date(day || wrote === null ? serverWallClock(Number(h), Number(mi), now, day) : writtenWallClock(Number(h), Number(mi), wrote, now));
       opts.timeZone = zones.shown;
-      dated ||= dayIn(at.getTime(), zones.shown) !== dayIn(now, zones.shown);
+      dated ||= !clockOnly && dayIn(at.getTime(), zones.shown) !== dayIn(now, zones.shown);
     }
     if (dated) {
       opts.month = "short";
@@ -398,11 +402,13 @@ export function profileTimes(
     TIME_24,
     (whole: string, y: string | undefined, mo: string | undefined, d: string | undefined, h: string, mi: string, sep: string | undefined, h2: string | undefined, mi2: string | undefined, offset: number) => {
       if (kept.some(([from, to]) => offset < to && offset + whole.length > from)) return whole;
-      if (!y && !CUED.test(text.slice(Math.max(0, offset - 24), offset))) return whole;
-      const first = one(h, mi, y, mo, d);
+      const before = text.slice(Math.max(0, offset - 24), offset);
+      if (!y && !CUED.test(before)) return whole;
+      const clockOnly = CLOCK_ONLY.test(before);
+      const first = one(h, mi, y, mo, d, clockOnly);
       if (first === null) return whole;
       if (sep === undefined || h2 === undefined || mi2 === undefined) return first;
-      const second = one(h2, mi2, y, mo, d);
+      const second = one(h2, mi2, y, mo, d, clockOnly);
       return second === null ? whole : `${first}${sep}${second}`;
     },
   );

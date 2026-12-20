@@ -190,10 +190,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   is shown on the day it was written, never a later one; when its start
   isn't known, the latest such time before now. When that day isn't today
   it says the date ("since Dec 19, 11:01 PM"), also with "Use server time
-  zone". Another day reads the same everywhere on the card, as a date
-  ("since Dec 19, 11:01 PM"), never "yesterday" beside "Dec 19". An Open
-  incidents row says when the incident opened ("opened 11:18 PM") beside
-  its own "(since …)", never two "since" times in a row; a Needs
+  zone"; after words that only take a clock time (Spanish "antes de las",
+  Portuguese "até às", French "avant"), the time stays as it is. Another
+  day reads the same everywhere on the card, as its date and time ("since
+  Dec 19, 11:01 PM"), also weeks back, never "yesterday" beside "Dec 19".
+  An Open incidents row says when the incident opened ("opened 11:18 PM")
+  beside its own "(since …)", never two "since" times in a row; a Needs
   attention row says its time once.
 - A 12-hour time never wraps between the time and its AM/PM (Recent
   incidents split "01:58 AM" over two lines).

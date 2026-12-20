@@ -2601,8 +2601,8 @@ export class WatchforPanelCard extends LitElement {
     const t = this._t;
     const counts = batteryCounts(all);
     const rows = filterBatteries(all, this._batFilter, this._batQuery, s);
-    // "14:12", "yesterday 14:12", "Mon 14:12", "12 Dec": the panel's own wording without "since".
-    const when = { ...t, sinceToday: (x: string) => x, sinceYesterday: (x: string) => s.yesterday(x), sinceDay: (wd: string, x: string) => `${wd} ${x}`, sinceDate: (d: string) => d } as Strings;
+    // "14:12", "Dec 11, 14:12": the panel's own wording without "since" (0.7.2: another day is its date).
+    const when = { ...t, sinceToday: (x: string) => x, sinceDate: (d: string) => d } as Strings;
     const keys = new Set(all.map((r) => r.watchKey));
     const lines = new Set(all.map((r) => lineKey({ deviceId: r.device_id ?? null, entityId: r.entity_id, name: r.name, entryId: null })));
     const ghosts = [...keys].flatMap((k) => ghostsOf(k)).filter((x) => lines.has(x.line));

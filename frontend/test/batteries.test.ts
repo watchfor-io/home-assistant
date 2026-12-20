@@ -105,7 +105,6 @@ describe("the Batteries view (0.7.1)", () => {
       expect(s.summary(42, 3), lang).toContain("3");
       expect(s.summary(42, 0), lang).not.toContain("·");
       expect(s.openDevice("Lock"), lang).toContain("Lock");
-      expect(s.yesterday("07:07"), lang).toContain("07:07");
       // The action column's header (read out): neutral, never "Stop ignoring" over a column of Ignore buttons.
       expect(s.colActions, lang).toBeTruthy();
       expect(s.colActions, lang).not.toBe(s.stopIgnoring);

@@ -547,8 +547,8 @@ function fmt(lang: string, opts: Intl.DateTimeFormatOptions, key: string): Intl.
 
 /**
  * "since 20:49", "since Dec 11, 20:49": in the profile's time zone (0.7.2 QA), its days too. 0.7.2 QA final: one day
- * style on the card: another day is its date, as every other time says it (clockTime, an incident's own "(since …)"),
- * never "yesterday" beside "Dec 19" on one screen.
+ * style on the card: another day is its date and time, as every other time says it (clockTime, "opened …", an
+ * incident's own "(since …)"), never "yesterday" beside "Dec 19" on one screen; round 6: also weeks back.
  */
 export function sinceLabel(ms: number | null, now: number, t: Strings, lang = "en", hour12?: boolean): string | null {
   if (ms === null || !Number.isFinite(ms)) return null;
@@ -559,8 +559,7 @@ export function sinceLabel(ms: number | null, now: number, t: Strings, lang = "e
   const tz = zone ? { timeZone: zone } : {};
   const time = timeGlue(fmt(lang, { hour: "2-digit", minute: "2-digit", ...h12, ...tz }, `t${hour12}`).format(d));
   if (days <= 0) return t.sinceToday(time);
-  if (days < 7) return t.sinceDate(timeGlue(fmt(lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", ...h12, ...tz }, `mdt${hour12}`).format(d)));
-  return t.sinceDate(fmt(lang, { month: "short", day: "numeric", ...tz }, "md").format(d));
+  return t.sinceDate(timeGlue(fmt(lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", ...h12, ...tz }, `mdt${hour12}`).format(d)));
 }
 
 /* ------------------------------------------------------------------ */
