@@ -205,13 +205,17 @@ def zha_ran(hass: HomeAssistant, coordinator: ZigbeeCoordinator) -> bool:
 
 @callback
 def zha_still_down(hass: HomeAssistant, key: str) -> bool:
-    """A ZHA coordinator (by key) still in Home Assistant and not running (0.7.2 review, round 6)."""
+    """A ZHA coordinator (by key) still in Home Assistant and not running (0.7.2 review, round 6).
+
+    Round 8: only a ZHA entry (Device health asks about every failing entry).
+    """
     kind, _, entry_id = key.partition(":")
     if kind != KIND_ZHA:
         return False
     entry = hass.config_entries.async_get_entry(entry_id)
     return (
         entry is not None
+        and entry.domain == ZHA_DOMAIN
         and entry.disabled_by is None
         and entry.state is not ConfigEntryState.LOADED
     )
