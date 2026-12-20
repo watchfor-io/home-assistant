@@ -333,7 +333,9 @@ for (const lang of ["en", "lt", "de"]) {
 // 0.7.2 QA final: no Zigbee watch, Device health alone reports the bridge away. Counting down to its line: "Checking
 // Zigbee2MQTT Bridge — offline, waiting …", grey; the hero and Home health never "All good" / "All OK". Past its time:
 // its problem, amber, named by the hero.
-for (const [q, want] of [["zh072=alone", "grace"], ["zh072=alone-over", "problem"]]) {
+// 0.7.2 review (round 4): also when all it checks is behind the bridge (alone-held); the Needs attention line says
+// "Checking" once.
+for (const [q, want] of [["zh072=alone", "grace"], ["zh072=alone-held", "grace"], ["zh072=alone-over", "problem"]]) {
   const pg = await open(q);
   const head = await text(card(pg, 0).locator(".headline"));
   const pulse = (await card(pg, 0).locator(".pulse").first().getAttribute("class")) ?? "";
@@ -348,6 +350,13 @@ for (const [q, want] of [["zh072=alone", "grace"], ["zh072=alone-over", "problem
   check(`${q}: Home health never 'All OK'`, kpiValue !== "All OK", kpiValue);
   if (want === "grace") {
     check(`${q}: Device health 'Checking Zigbee2MQTT Bridge — offline, waiting …', grey, never 'Not checked'`, /^Checking Zigbee2MQTT Bridge — offline, waiting \d+ min$/u.test(ws) && tileTone === "neutral", `${ws} · ${tileTone}`);
+    const att = card(pg, 2).locator(".att-checking");
+    const said = await att.evaluate((el) => ({ et: el.querySelector(".et")?.textContent?.trim() ?? "", eb: el.querySelectorAll(".eb").length, text: el.textContent ?? "" })).catch(() => null);
+    check(
+      `${q}: Needs attention says it once ('Checking Zigbee2MQTT Bridge — offline, waiting …', no 'Checking' over it)`,
+      !!said && said.et.replace(/\s+/gu, " ") === ws.replace(/\s+/gu, " ") && said.eb === 0 && (said.text.match(/checking/giu) ?? []).length === 1,
+      JSON.stringify(said),
+    );
   } else {
     check(`${q}: Device health reports the bridge, amber`, /Zigbee2MQTT Bridge/u.test(ws) && tileTone === "warning", `${ws} · ${tileTone}`);
     check(`${q}: …and the hero names it`, /Device health|Zigbee2MQTT Bridge/u.test(head), head);

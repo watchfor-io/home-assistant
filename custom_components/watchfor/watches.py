@@ -1446,6 +1446,19 @@ class DeviceHealthEvaluator(Evaluator):
         for key, at in down.items():
             if (when := dt_util.parse_datetime(at)) is not None:
                 self._down_since.setdefault(key, when)
+        # 0.7.2 review (round 4): a ZHA this watch reported down (its devices
+        # behind it) is still counted after a restart, as the Zigbee watch's
+        # is: with no Zigbee watch, its line stays (never "Nothing to check",
+        # then "isn't running … moved them?").
+        zha_down = stamps(data.get("zha_down"))
+        note_zha_down(
+            self.hass,
+            {
+                key: when
+                for key, at in zha_down.items()
+                if (when := dt_util.parse_datetime(at)) is not None
+            },
+        )
         held = data.get("held")
         self._held_before = (
             {d for d in held if isinstance(d, str) and d in offline}
@@ -1469,6 +1482,7 @@ class DeviceHealthEvaluator(Evaluator):
                 else {}
             ),
             "down_since": down,
+            "zha_down": zha_down,
             # 0.7.1 review: a binary battery's last state ("on": low), held
             # while its Zigbee coordinator can't speak, also after a reload.
             "binary": {
@@ -1899,21 +1913,34 @@ class DeviceHealthEvaluator(Evaluator):
         At start-up most integrations load after WatchFor: their devices
         and batteries are no leftovers then, only not reported yet. Only
         within the start hold: one still retrying after it is failing.
+
+        0.7.2 review (round 4): one failing before this start and not loading
+        now (retrying, or not tried yet) is still failing: judged as before
+        the restart (its devices held behind ZHA, or its line), never "not
+        reported yet" (with nothing else to check: "Nothing to check", OK,
+        and WatchFor closed its incident).
         """
         booted = self._booted_at
         if entry_id is None or booted is None or now - booted >= self._start_hold:
             return False
         entry = self.hass.config_entries.async_get_entry(entry_id)
-        return (
-            entry is not None
-            and entry.disabled_by is None
-            and entry.state
-            in (
-                ConfigEntryState.NOT_LOADED,
-                ConfigEntryState.SETUP_IN_PROGRESS,
-                ConfigEntryState.SETUP_RETRY,
-            )
+        if entry is None or entry.disabled_by is not None:
+            return False
+        if entry.state is ConfigEntryState.SETUP_IN_PROGRESS:
+            return True
+        return self._failing_before(entry_id) is None and entry.state in (
+            ConfigEntryState.NOT_LOADED,
+            ConfigEntryState.SETUP_RETRY,
         )
+
+    def _failing_before(self, entry_id: str) -> datetime | None:
+        """Since when it failed before this start, if it did (0.7.2 review, round 4)."""
+        booted = self._booted_at
+        failing = self.memory.data.get("failing")
+        if booted is None or not isinstance(failing, dict):
+            return None
+        at = dt_util.parse_datetime(str(failing.get(entry_id) or ""))
+        return at if at is not None and at < booted else None
 
     def _track_integrations(self, now: datetime) -> None:
         """When each watched integration last ran, and since when it fails.
@@ -1948,7 +1975,14 @@ class DeviceHealthEvaluator(Evaluator):
                     loaded[entry_id] = now.isoformat()
                     changed = True
             elif state in (*UNREACHABLE_STATES, ConfigEntryState.SETUP_ERROR):
-                self._failing_since.setdefault(entry_id, now)
+                # 0.7.2 review (round 4): after a restart, since it failed
+                # before it (nothing ran in between), never since the start:
+                # else its wait began again, it read fine once the start's
+                # hold ended and WatchFor closed its incident, to reopen it
+                # minutes later. A reload starts it afresh, as before.
+                self._failing_since.setdefault(
+                    entry_id, self._failing_before(entry_id) or now
+                )
                 # Not while it may still be starting (every entry is "not
                 # loaded" for a moment after a start).
                 if entry_id not in failing and not self._starting(entry_id, now):
@@ -2122,6 +2156,23 @@ class DeviceHealthEvaluator(Evaluator):
         stored = {k: v.isoformat() for k, v in sorted(self._down_since.items())}
         if self.memory.data.get("down_since") != stored:
             self.memory.data["down_since"] = stored
+            self.memory.save()
+        # 0.7.2 review (round 4): a counted ZHA that is down while this watch
+        # has devices of it, kept for the next start (see _clean_memory); one
+        # that never ran (a leftover) never, nor one whose devices it doesn't
+        # watch.
+        mine = {
+            c.key: self._down_since[c.key]
+            for c in self._coordinators
+            if c.kind == KIND_ZHA
+            and c.key in self._down_since
+            and zha_ran(self.hass, c)
+            and self._integration_devices.get(ZHA_DOMAIN)
+        }
+        note_zha_down(self.hass, mine)
+        kept = {k: v.isoformat() for k, v in sorted(mine.items())}
+        if self.memory.data.get("zha_down") != kept:
+            self.memory.data["zha_down"] = kept
             self.memory.save()
         return bridges, zha
 
@@ -2912,6 +2963,21 @@ class DeviceHealthEvaluator(Evaluator):
                 pending=PENDING_STARTING,
                 until=ends,
             )
+        # 0.7.2 QA final: the only one to report a coordinator away (no Zigbee
+        # watch for it): a grace until its line comes, so the card says
+        # "Checking Zigbee2MQTT Bridge — offline, waiting 13 min" (grey, the
+        # hero never "All good"), never a quiet "Not checked" that looks
+        # covered elsewhere. WatchFor is told as before until then. 0.7.2
+        # review (round 4): also when all it checks is behind it.
+        grace = (
+            Grace(
+                describe.join_items(self.lang, [name for name, _ in counting]),
+                describe.text(self.lang, "grace_offline"),
+                min(until for _, until in counting),
+            )
+            if counting
+            else None
+        )
         held = self.split.devices_held or self.split.batteries_held
         # Never "0 devices online": nothing counted (yet) says no number (nor
         # "no low batteries" while they aren't checked).
@@ -2939,26 +3005,13 @@ class DeviceHealthEvaluator(Evaluator):
                 0,
                 tuple(items),
                 pending=PENDING_ZIGBEE_AWAY if notes else PENDING_ZIGBEE,
+                grace=grace,
             )
         reason = ". ".join([*counted, *notes]) or describe.text(
             self.lang, "nothing_to_check"
         )
         if notes:
             self.zigbee_checked = ". ".join(counted)
-        # 0.7.2 QA final: the only one to report a coordinator away (no Zigbee
-        # watch for it): a grace until its line comes, so the card says
-        # "Checking Zigbee2MQTT Bridge — offline, waiting 13 min" (grey, the
-        # hero never "All good"), never a quiet "Not checked" that looks
-        # covered elsewhere. WatchFor is still told OK until then.
-        grace = (
-            Grace(
-                describe.join_items(self.lang, [name for name, _ in counting]),
-                describe.text(self.lang, "grace_offline"),
-                min(until for _, until in counting),
-            )
-            if counting
-            else None
-        )
         return WatchResult(True, reason, 0, tuple(items), grace=grace)
 
 

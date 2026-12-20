@@ -1678,7 +1678,9 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     // 0.7.2 QA final: ?zh072=alone, no Zigbee watch: Device health alone reports the bridge away, counting down to its
     // own line (a grace: "Checking Zigbee2MQTT Bridge — offline, waiting 13 min"); ?zh072=alone-over, past its offline
     // time: its problem "Zigbee2MQTT Bridge offline (since …), devices unreachable: 5", as watches.py writes it.
-    if (qs.get("zh072") === "alone" || qs.get("zh072") === "alone-over") {
+    // 0.7.2 review (round 4): ?zh072=alone-held, all Device health checks is behind the bridge: the same countdown,
+    // never a quiet "Not checked".
+    if (qs.get("zh072") === "alone" || qs.get("zh072") === "alone-over" || qs.get("zh072") === "alone-held") {
       e.watches = (e.watches ?? []).filter((w) => w.id !== "zigbee");
       const dh = (e.watches ?? []).find((w) => w.id === "device_health");
       const since = new Date(Date.now() - 4 * 60_000);
@@ -1687,6 +1689,9 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (dh && qs.get("zh072") === "alone") {
         const until = new Date(since.getTime() + 15 * 60_000).toISOString();
         Object.assign(dh, { state: "unknown", problems: 0, items: [], ...held, reason: "2 devices online, no low batteries. While Zigbee2MQTT Bridge is offline, devices not checked: 5", pending: "grace", pending_until: until, grace_until: until, grace_name: "Zigbee2MQTT Bridge", grace_what: "offline" });
+      } else if (dh && qs.get("zh072") === "alone-held") {
+        const until = new Date(since.getTime() + 15 * 60_000).toISOString();
+        Object.assign(dh, { state: "unknown", problems: 0, items: [], batteries: [], zigbee_held: [{ name: "Zigbee2MQTT Bridge", count: 5, unit: "devices" }], zigbee_total: 5, reason: "While Zigbee2MQTT Bridge is offline, devices not checked: 5", pending: "grace", pending_until: until, grace_until: until, grace_name: "Zigbee2MQTT Bridge", grace_what: "offline" });
       } else if (dh) {
         const went = new Date(Date.now() - 20 * 60_000);
         Object.assign(dh, { state: "failing", severity: "warning", problems: 1, ...held, reason: `Zigbee2MQTT Bridge offline (since ${p2(went.getHours())}:${p2(went.getMinutes())}), devices unreachable: 5`, items: [{ kind: "coordinator", ok: false, name: "Zigbee2MQTT Bridge", since: went.toISOString(), state: "offline", value: 5, icon: "mdi:zigbee" }] });

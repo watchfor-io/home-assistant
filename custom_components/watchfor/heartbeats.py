@@ -1466,8 +1466,10 @@ class HeartbeatManager:
         result = runner.result
         if result is None:
             return {"pending": PENDING_FIRST_CHECK}
-        if (grace := result.grace) is not None and result.ok is True:
-            # 0.7.1 QA: what it waits on, how it reads, when it alerts.
+        if (grace := result.grace) is not None and result.ok is not False:
+            # 0.7.1 QA: what it waits on, how it reads, when it alerts. 0.7.2
+            # review (round 4): also undecided (Device health with all it
+            # checks behind a coordinator only it reports).
             until = grace.until.isoformat()
             return {
                 "pending": PENDING_GRACE,

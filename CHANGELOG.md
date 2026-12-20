@@ -120,7 +120,19 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   coordinator watch to report the coordinator, Device health says
   "Checking Zigbee2MQTT Bridge — offline, waiting 13 min" until its own
   line ("… offline (since …), devices unreachable: 5") comes, so the
-  dashboard never says "All good" meanwhile.
+  dashboard never says "All good" meanwhile; also when everything it
+  checks is behind that coordinator (before: a quiet "Not checked"). Needs
+  attention says it once, not "Checking" above it.
+- Device health no longer closes and reopens an incident across a restart.
+  An integration that was failing before it (a Shelly that can't reach its
+  device, ZHA with its radio unplugged) still counts from when it started
+  failing. Before, its wait began again at the restart: once the start's
+  hold ended Device health read OK for a minute, WatchFor closed the
+  incident and opened it again; with ZHA as the only integration it said
+  "Nothing to check" for 15 minutes, then "ZHA isn't running … Moved them
+  to another integration?". Device health now keeps the ZHA outage it
+  reports itself (no Zigbee coordinator watch for it) through a restart, as
+  that watch does.
 - The Zigbee coordinator watch with every coordinator left out says "No
   coordinator selected" and tells WatchFor all is well, so an open
   incident closes, instead of "No Zigbee coordinator found" and a failing

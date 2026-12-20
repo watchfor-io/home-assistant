@@ -538,12 +538,15 @@ bridge that is away, its devices keep their last verdict ("While ZHA is
 offline, devices not checked: 12"), and without the Zigbee coordinator watch
 they become one line after *Count as offline after* ("ZHA offline (since
 18:59), devices unreachable: 12"); until then the dashboard says "Checking
-ZHA — offline, waiting 13 min", never "All good". Your watches hold its
-sensors the same way ("ZHA offline: sensor not checked"), as they do behind
-a Zigbee2MQTT bridge that is away, but only while the Zigbee coordinator
-watch or Device health tells you about the outage: with both off, a watch
-can't check after its 15 minutes and says why ("Zigbee2MQTT isn't running
-(1 can't report)").
+ZHA — offline, waiting 13 min", never "All good", also when all Device
+health checks is behind it. A restart keeps both clocks: an integration
+failing before it, or ZHA still away, counts from when it went, so
+WatchFor never closes the incident at the restart to open it again. Your
+watches hold its sensors the same way ("ZHA offline: sensor not checked"),
+as they do behind a Zigbee2MQTT bridge that is away, but only while the
+Zigbee coordinator watch or Device health tells you about the outage: with
+both off, a watch can't check after its 15 minutes and says why
+("Zigbee2MQTT isn't running (1 can't report)").
 A coordinator the Zigbee coordinator watch leaves out is Device health's to
 report, and it counts as reported there only while Device health counts a
 device behind it: watching another device of the same integration, an MQTT
@@ -751,9 +754,11 @@ yourself by hand.
   and ZHA hasn't run since. It keeps that across restarts until ZHA runs
   again or you leave ZHA out of the watch, so a leftover the watch once saw
   go stays reported until then. System health still reports it. Device
-  health and your watches hold ZHA's devices and sensors on the same rule,
-  so a radio unplugged while Home Assistant was off (never seen going) is
-  reported as ZHA failing to start, not held.
+  health keeps its own such record of a ZHA it reports (no Zigbee watch for
+  it) while it watches ZHA's devices. Device health and your watches hold
+  ZHA's devices and sensors on the same rule, so a radio unplugged while
+  Home Assistant was off (never seen going) is reported as ZHA failing to
+  start, not held.
 - Added from a link (not yet in the Marketplace catalog), the repository page
   shows a placeholder icon until it is installed: before installing, Home
   Assistant only knows icons of catalog integrations. Once installed the icon

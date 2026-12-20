@@ -1679,8 +1679,16 @@ export class WatchforPanelCard extends LitElement {
             .filter((i) => i.severity !== "problem")
             .map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}${cantFirst ? nothing : (cantRow ?? nothing)}</ul>`
         : checkingCount(health)
-          ? html`<div class="empty small tone-neutral att-checking"><span class="status-icon">${icon(ICONS.pending)}</span><div><div class="et">${this._checkingWord(b, health)}</div><div class="eb">${this._lineStart(this._healthWhy(b, health), b)}</div></div></div>
-              ${this._extras(b)}`
+          ? ((why: string) => {
+              // 0.7.2 review (round 4): a grace names its own "Checking" ("Checking Zigbee2MQTT Bridge — offline,
+              // waiting 11 min"): said once, as the hero says it, never "Checking" over "Checking …".
+              const grace = this._graceOf(b, health);
+              const once = !!grace && why.toLocaleLowerCase(this._lang) === grace.toLocaleLowerCase(this._lang);
+              return html`<div class="empty small tone-neutral att-checking"><span class="status-icon">${icon(ICONS.pending)}</span><div>${once
+                ? html`<div class="et">${this._lineStart(why, b)}</div>`
+                : html`<div class="et">${this._checkingWord(b, health)}</div><div class="eb">${this._lineStart(why, b)}</div>`}</div></div>
+                ${this._extras(b)}`;
+            })(this._healthWhy(b, health))
           : hostCantRead(health)
             ? ((c) => html`<div class="empty small tone-neutral att-cant"><span class="status-icon">${icon(CANT_CHECK_ICON)}</span><div><div class="et">${c.text}</div><div class="eb">${c.sub}</div></div></div>
                 ${this._extras(b)}`)(this._hostCant(b))
