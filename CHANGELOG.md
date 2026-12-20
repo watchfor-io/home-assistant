@@ -197,6 +197,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   Portuguese "até às", French "avant"), the time stays as it is. Another
   day reads the same everywhere on the card, as its date and time ("since
   Dec 19, 11:01 PM"), also weeks back, never "yesterday" beside "Dec 19".
+  In Spanish, Portuguese and French a date takes its own words, as in
+  Needs attention ("desde el 19 dic, 23:01", never "desde las 19 dic").
   An Open incidents row says when the incident opened ("opened 11:18 PM")
   beside its own "(since …)", never two "since" times in a row; a Needs
   attention row says its time once.

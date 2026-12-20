@@ -297,6 +297,15 @@ export function clockTime(value: string | number | null | undefined, locale: Has
   }
 }
 
+/**
+ * 0.7.2 QA final 4: a time as clockTime writes it for today, without a date ("23:46", "11:46 PM", "10:46 p. m.",
+ * "10:46 popiet"). Words that take only a clock time (Spanish "desde las", Portuguese "desde as") take another form
+ * before a date ("desde el 20 dic, 23:46"), as French "depuis le 20 déc., 23:46".
+ */
+export function isClockOnly(text: string): boolean {
+  return /^\d{1,2}[:.]\d{2}(?:\s*[\p{L}.](?:[\p{L}.\s]*[\p{L}.])?)?$/u.test(text.trim());
+}
+
 /*
  * 0.7.2 (QA): the integration words a time in 24 hours ("(since 22:16)", "nuo 2026-12-18 22:16", "judged from 22:31"),
  * and WatchFor keeps that text as an incident's reason. The card shows each such time in the user's time format,
