@@ -17,7 +17,7 @@ from pytest_homeassistant.components.diagnostics import (
 from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.watchfor import card as card_module
-from custom_components.watchfor.const import DOMAIN, EVENT_INCIDENT
+from custom_components.watchfor.const import DOMAIN, EVENT_INCIDENT, VERSION
 from custom_components.watchfor.logbook import async_describe_events
 
 from .conftest import (
@@ -251,7 +251,7 @@ async def test_card_registered(hass: HomeAssistant) -> None:
     assert config.cache_headers is True
     add_js.assert_called_once()
     url = add_js.call_args.args[1]
-    assert url.startswith("/watchfor_static/watchfor-card.js?v=0.7.2-")
+    assert url.startswith(f"/watchfor_static/watchfor-card.js?v={VERSION}-")
     assert len(url.rsplit("-", 1)[1]) == 10
     assert hass.data[card_module.DATA_CARD_REGISTERED] is True
 

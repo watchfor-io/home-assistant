@@ -79,7 +79,6 @@ from .const import (
     CONF_SERVER,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
-    CONF_SIDEBAR_DASHBOARD,
     CONF_UNAVAILABLE_MINUTES,
     CONF_UPDATE_DAYS,
     CONF_VOICE_ACKNOWLEDGE,
@@ -946,7 +945,6 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                         list(user_input.get(CONF_MONITOR_TAGS) or []),
                         user_input[CONF_SHOW_HOSTS],
                     ),
-                    CONF_SIDEBAR_DASHBOARD: user_input[CONF_SIDEBAR_DASHBOARD],
                     CONF_MONITORS_VISIBLE_TO: user_input[CONF_MONITORS_VISIBLE_TO],
                 }
             )
@@ -972,10 +970,6 @@ class WatchForOptionsFlow(SensorSteps, OptionsFlowWithReload):
                     ): TextSelector(TextSelectorConfig(multiple=True)),
                     probatio.Required(
                         CONF_SHOW_HOSTS, default=options.get(CONF_SHOW_HOSTS, True)
-                    ): BooleanSelector(),
-                    probatio.Required(
-                        CONF_SIDEBAR_DASHBOARD,
-                        default=options.get(CONF_SIDEBAR_DASHBOARD, True),
                     ): BooleanSelector(),
                     # 0.6.7: the card, the dashboard and Assist for other users.
                     probatio.Required(

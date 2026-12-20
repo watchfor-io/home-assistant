@@ -48,7 +48,7 @@ is never replaced: tags are immutable, and a fix ships as a new version.
   left out.
 - *Who sees monitors and incidents › Administrators only* keeps the
   organization's monitors, hosts, incidents and expiring items out of the
-  card, the sidebar dashboard, the card's history and Assist for other users
+  card, the WatchFor dashboard, the card's history and Assist for other users
   and voice; they see the home's health only. The logbook and the incident
   event entities then name no monitor. Home Assistant has no per-user entity
   permissions, so the WatchFor devices themselves (monitors and servers shown

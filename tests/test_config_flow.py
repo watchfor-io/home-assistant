@@ -294,7 +294,6 @@ async def test_api_key_full_flow(
         "show_hosts": True,
         "monitor_scope": "all",
         "monitor_tags": ["home-assistant"],
-        "sidebar_dashboard": True,
         "extra_tags": ["garage"],
         "ignore_orphaned": True,
         # New installs leave phones out of the battery check.
@@ -392,7 +391,7 @@ async def test_read_only_key(hass: HomeAssistant, mock_client: MockClient) -> No
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     result = await _finish_analysis(hass, result)
     # Read-only: no presets, no outside check, no advanced section.
-    assert _schema_keys(result) == {"show_monitors", "sidebar_dashboard"}
+    assert _schema_keys(result) == {"show_monitors"}
     mock_client.run_diagnostic.assert_not_called()
 
     result = await hass.config_entries.flow.async_configure(
@@ -776,7 +775,7 @@ async def test_oauth_single_organization(
     assert seen == ["Bearer oauth-access-token"]
     result = await _finish_analysis(hass, result)
     # A member cannot create monitors: read-only package.
-    assert _schema_keys(result) == {"show_monitors", "sidebar_dashboard"}
+    assert _schema_keys(result) == {"show_monitors"}
 
     token_request = aioclient_mock.mock_calls[0][2]
     assert token_request["resource"] == f"{SERVER}/api/v1"

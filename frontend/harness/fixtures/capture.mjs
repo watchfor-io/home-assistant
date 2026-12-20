@@ -172,6 +172,7 @@ if (host) {
 }
 await capture("tips_dismiss", { type: "watchfor/tips/dismiss", entry_id: entryId, tip: "battery_watch" });
 await capture("silenced_dismiss", { type: "watchfor/silenced/dismiss", entry_id: entryId, signature: "qa-capture" });
+await capture("dashboard_opened", { type: "watchfor/dashboard_opened" });
 await capture("z2m_availability_dismiss", { type: "watchfor/z2m/availability", entry_id: entryId, action: "dismiss" });
 const catalog = await conn.call({ type: "watchfor/watches/catalog", entry_id: entryId });
 const preset = catalog.result?.builtin?.[0]?.key;

@@ -1,0 +1,8 @@
+{
+  "request": {
+    "type": "watchfor/dashboard_opened"
+  },
+  "result": {
+    "dismissed": "add_dashboard"
+  }
+}

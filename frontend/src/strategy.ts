@@ -9,6 +9,15 @@ import { ensureHaForm, languageOf } from "./ha";
 import { anyDialogOpen } from "./open-dialogs";
 import type { HomeAssistant, StatusPayload, StrategyConfig } from "./types";
 
+let toldOpened = false;
+
+/** Once per page: the WatchFor dashboard is on screen, so the note on adding it goes (0.7.3). */
+function tellOpened(hass: HomeAssistant): void {
+  if (toldOpened) return;
+  toldOpened = true;
+  hass.callWS({ type: "watchfor/dashboard_opened" }).catch(() => undefined);
+}
+
 export class WatchforDashboardStrategy extends HTMLElement {
   static registryDependencies = ["entities"] as const;
 
@@ -23,6 +32,7 @@ export class WatchforDashboardStrategy extends HTMLElement {
   }
 
   static async generate(config: StrategyConfig, hass: HomeAssistant) {
+    tellOpened(hass);
     let payload = statusSource(hass).snapshot.data;
     if (!payload) {
       try {

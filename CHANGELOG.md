@@ -4,6 +4,23 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.3 — unreleased
+
+### Changed
+
+- **WatchFor no longer adds a dashboard to the sidebar by itself.** You add
+  it in one go: Settings › Dashboards › Add dashboard › WatchFor › Create
+  (its name and icon are already filled in). Right after setup a note with
+  a link to Settings › Dashboards says so; it goes away when you dismiss it
+  or open the WatchFor dashboard. The "Show WatchFor in the sidebar" option
+  is gone. Home Assistant keeps its dashboards to itself, so an integration
+  shouldn't make one; the WatchFor dashboard is the same whoever adds it.
+- **A WatchFor dashboard an earlier version added is yours now.** It stays
+  as it is, in the sidebar, also if you remove WatchFor: edit, rename or
+  delete it like any dashboard.
+- The WatchFor dashboard's description in Add dashboard is in your
+  language.
+
 ## 0.7.2 — 2026-12-20
 
 ### Added

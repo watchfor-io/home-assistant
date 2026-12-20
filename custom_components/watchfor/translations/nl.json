@@ -62,7 +62,6 @@
           "suggestions": "Ook deze van buitenaf bewaken",
           "check_reachable": "Controleren of mijn Home Assistant bereikbaar is vanaf het internet",
           "show_monitors": "Mijn WatchFor-monitors en -servers tonen in Home Assistant",
-          "sidebar_dashboard": "WatchFor tonen in de zijbalk",
           "monitor_scope": "Welke monitors"
         },
         "data_description": {
@@ -74,7 +73,6 @@
           "suggestions": "Kant-en-klare bewakingen voor gevonden sensoren.",
           "check_reachable": "Stuurt je internetadres één keer naar de controleservers van WatchFor om het te testen. Laat dit uit als je dat liever niet wilt.",
           "show_monitors": "Elke monitor wordt een apparaat met een probleemsensor, een incidentgebeurtenis, een pauzeschakelaar en een knop ‘Nu controleren’.",
-          "sidebar_dashboard": "Voegt een WatchFor-dashboard toe aan de zijbalk. Het bouwt zichzelf op; je kunt het bewerken of verbergen zoals elk dashboard.",
           "monitor_scope": "Je organisatie heeft {monitors} monitors. Toon alleen de monitors met de tag home-assistant om Home Assistant snel te houden (problemen van alle monitors verschijnen nog steeds in de WatchFor-kaart en -sensoren)."
         },
         "sections": {
@@ -202,13 +200,13 @@
       "oauth_implementation_unavailable": "Aanmelden met WatchFor is nu niet beschikbaar. Gebruik in plaats daarvan een API-sleutel."
     },
     "create_entry": {
-      "default": "WatchFor is verbonden.",
-      "created_home_more": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nOok aangemaakt:\n{created}\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_home": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_home_paused": "**{home}** staat in WatchFor, maar het huis is daar **gepauzeerd**: er gaan geen meldingen uit tot je het hervat ([huis openen]({home_url})). Tot dan herinnert Instellingen › Reparaties je eraan.\n\n[Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_no_home": "WatchFor Homes is nog niet beschikbaar voor je organisatie – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Home Assistant vraagt het WatchFor één keer per dag en voegt dit huis toe zodra Homes beschikbaar is; intussen zegt een melding onder Instellingen › Reparaties dat.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_read_only": "Je WatchFor-monitors staan nu in Home Assistant. Met een alleen-lezen-verbinding bewaakt WatchFor dit huis niet van buitenaf.\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
-      "created_home_blocked": "Dit huis staat niet in WatchFor: WatchFor weigerde het toe te voegen ({reason}). Je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Onder Instellingen › Reparaties kun je opnieuw verbinden als eigenaar of beheerder; Home Assistant vraagt het ook één keer per dag opnieuw.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken."
+      "default": "WatchFor is verbonden.\n\n**Je WatchFor-dashboard:** open [Instellingen › Dashboards](/config/lovelace/dashboards), kies **Dashboard toevoegen**, dan **WatchFor** en **Maak aan**. Het bouwt zichzelf op uit dit huis.",
+      "created_home_more": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\n**Je WatchFor-dashboard:** open [Instellingen › Dashboards](/config/lovelace/dashboards), kies **Dashboard toevoegen**, dan **WatchFor** en **Maak aan**. Het bouwt zichzelf op uit dit huis.\n\nOok aangemaakt:\n{created}\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_home": "WatchFor bewaakt **{home}** nu als één huis: één verbinding en één rapport voor alle bewakingen. [Het huis openen in WatchFor]({home_url}).\n\n**Je WatchFor-dashboard:** open [Instellingen › Dashboards](/config/lovelace/dashboards), kies **Dashboard toevoegen**, dan **WatchFor** en **Maak aan**. Het bouwt zichzelf op uit dit huis.\n\nWatchFor verstuurt de meldingen zelf, dus ze komen ook aan als thuis de stroom of het internet uitvalt. [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant nu vraagt om apparaten een naam en ruimte te geven, kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_home_paused": "**{home}** staat in WatchFor, maar het huis is daar **gepauzeerd**: er gaan geen meldingen uit tot je het hervat ([huis openen]({home_url})). Tot dan herinnert Instellingen › Reparaties je eraan.\n\n**Je WatchFor-dashboard:** open [Instellingen › Dashboards](/config/lovelace/dashboards), kies **Dashboard toevoegen**, dan **WatchFor** en **Maak aan**. Het bouwt zichzelf op uit dit huis.\n\n[Wat je huis verlaat]({privacy_url}).\n\nVraagt Home Assistant je nu apparaten een naam en een ruimte te geven, dan kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_no_home": "WatchFor Homes is nog niet beschikbaar voor je organisatie – je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Home Assistant vraagt het WatchFor één keer per dag en voegt dit huis toe zodra Homes beschikbaar is; intussen zegt een melding onder Instellingen › Reparaties dat.\n\n**Je WatchFor-dashboard:** open [Instellingen › Dashboards](/config/lovelace/dashboards), kies **Dashboard toevoegen**, dan **WatchFor** en **Maak aan**. Het bouwt zichzelf op uit dit huis.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_read_only": "Je WatchFor-monitors staan nu in Home Assistant. Met een alleen-lezen-verbinding bewaakt WatchFor dit huis niet van buitenaf.\n\n**Je WatchFor-dashboard:** open [Instellingen › Dashboards](/config/lovelace/dashboards), kies **Dashboard toevoegen**, dan **WatchFor** en **Maak aan**. Het bouwt zichzelf op uit dit huis.\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt om apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken.",
+      "created_home_blocked": "Dit huis staat niet in WatchFor: WatchFor weigerde het toe te voegen ({reason}). Je controles werken nog steeds in Home Assistant, maar WatchFor kan je er niet over waarschuwen. Onder Instellingen › Reparaties kun je opnieuw verbinden als eigenaar of beheerder; Home Assistant vraagt het ook één keer per dag opnieuw.\n\n**Je WatchFor-dashboard:** open [Instellingen › Dashboards](/config/lovelace/dashboards), kies **Dashboard toevoegen**, dan **WatchFor** en **Maak aan**. Het bouwt zichzelf op uit dit huis.\n\nOok aangemaakt:\n{created}\n\n[WatchFor openen]({dashboard_url}). [Wat je huis verlaat]({privacy_url}).\n\nAls Home Assistant je nu vraagt apparaten een naam te geven en ruimtes te kiezen, kun je gewoon op **Overslaan en voltooien** drukken."
     }
   },
   "options": {
@@ -231,7 +229,7 @@
           "manage_watches": "De regel van een bewaking wijzigen of de bewaking verwijderen.",
           "presets": "De kant-en-klare bewakingen aan- of uitzetten.",
           "devices": "Welke integraties Apparaatstatus bewaakt, welke restanten genegeerd worden, Zigbee-coördinatoren.",
-          "monitors": "Welke WatchFor-monitors hier apparaten worden, en het dashboard in de zijbalk.",
+          "monitors": "Welke WatchFor-monitors hier apparaten worden.",
           "ai": "Vraag een AI-assistent ‘Wat ligt er plat?’ of laat hem incidenten bevestigen.",
           "advanced": "Tijden, drempels, genegeerde apparaten en wat er gebeurt bij verwijderen.",
           "gone": "Wat een bewaking doet als een sensor wordt verwijderd, hernoemd of opnieuw gekoppeld.",
@@ -370,13 +368,11 @@
           "monitor_scope": "Tonen",
           "monitor_tags": "Tags",
           "show_hosts": "Servers (hosts) tonen",
-          "sidebar_dashboard": "WatchFor tonen in de zijbalk",
           "monitors_visible_to": "Wie monitors en incidenten ziet"
         },
         "data_description": {
           "monitor_tags": "Gebruikt als alleen monitors met tags worden getoond.",
-          "sidebar_dashboard": "Het WatchFor-dashboard dat deze integratie heeft toegevoegd. Uitzetten verwijdert dat dashboard; dashboards die je zelf hebt gemaakt, blijven altijd ongemoeid.",
-          "monitors_visible_to": "Alleen beheerders: andere gebruikers van Home Assistant en spraakassistenten zien in de WatchFor-kaart, het dashboard in de zijbalk en Assist alleen de gezondheid van je huis (de bewakingen en hun status), en het logboek en de incidentgebeurtenissen noemen geen monitor. Home Assistant kan entiteiten niet voor een deel van de gebruikers verbergen, dus de WatchFor-apparaten blijven voor iedereen zichtbaar: elke monitor en server die hier wordt getoond, en de organisatie met haar naam, aantallen, incidentgebeurtenissen en onderhoudsagenda. ‘Geen’ hierboven haalt de monitors en servers weg."
+          "monitors_visible_to": "Alleen beheerders: andere gebruikers van Home Assistant en spraakassistenten zien in de WatchFor-kaart, het WatchFor-dashboard en Assist alleen de gezondheid van je huis (de bewakingen en hun status), en het logboek en de incidentgebeurtenissen noemen geen monitor. Home Assistant kan entiteiten niet voor een deel van de gebruikers verbergen, dus de WatchFor-apparaten blijven voor iedereen zichtbaar: elke monitor en server die hier wordt getoond, en de organisatie met haar naam, aantallen, incidentgebeurtenissen en onderhoudsagenda. ‘Geen’ hierboven haalt de monitors en servers weg."
         }
       },
       "ai": {

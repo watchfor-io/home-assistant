@@ -94,7 +94,6 @@ from .const import (
     CONF_SERVER,
     CONF_SHOW_HOSTS,
     CONF_SHOW_MONITORS,
-    CONF_SIDEBAR_DASHBOARD,
     CONF_WATCHES,
     DATA_FRESH_SETUP,
     DEFAULT_BATTERY_INTEGRATIONS_EXCLUDED,
@@ -663,9 +662,6 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                     BooleanSelector()
                 )
         fields[probatio.Required(CONF_SHOW_MONITORS, default=True)] = BooleanSelector()
-        fields[probatio.Required(CONF_SIDEBAR_DASHBOARD, default=True)] = (
-            BooleanSelector()
-        )
         if self._can_write:
             selector, ticked, _ = device_integrations_field(self.hass, [])
             fields[probatio.Optional("advanced")] = section(
@@ -877,7 +873,6 @@ class WatchForConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             CONF_SHOW_HOSTS: True,
             CONF_MONITOR_SCOPE: user_input.get(CONF_MONITOR_SCOPE, SCOPE_ALL),
             CONF_MONITOR_TAGS: [TAG_HOME_ASSISTANT],
-            CONF_SIDEBAR_DASHBOARD: bool(user_input.get(CONF_SIDEBAR_DASHBOARD, True)),
             CONF_EXTRA_TAGS: [
                 str(t).strip().lower()
                 for t in advanced.get(CONF_EXTRA_TAGS) or []

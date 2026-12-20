@@ -1464,5 +1464,23 @@ S["options"]["error"]["value_number"] = "Vul een getal in, bijvoorbeeld 20 of 4,
 S["options"]["error"]["value_required"] = "Vul dit in."
 S["options"]["error"]["too_long"] = "Dat is te lang. Maak het korter."
 
+# 0.7.3: WatchFor no longer adds a dashboard itself (HACS review). Setup says
+# how to add it, in Home Assistant's own words for the buttons.
+_DASHBOARD_TIP = "**Je WatchFor-dashboard:** open [Instellingen › Dashboards](/config/lovelace/dashboards), kies **Dashboard toevoegen**, dan **WatchFor** en **Maak aan**. Het bouwt zichzelf op uit dit huis."
+for _step in (S["config"]["step"]["package"], S["options"]["step"]["monitors"]):
+    _step["data"].pop("sidebar_dashboard")
+    _step["data_description"].pop("sidebar_dashboard")
+S["options"]["step"]["init"]["menu_option_descriptions"]["monitors"] = (
+    "Welke WatchFor-monitors hier apparaten worden."
+)
+_visible = S["options"]["step"]["monitors"]["data_description"]
+assert "het dashboard in de zijbalk" in _visible["monitors_visible_to"]
+_visible["monitors_visible_to"] = _visible["monitors_visible_to"].replace(
+    "het dashboard in de zijbalk", "het WatchFor-dashboard"
+)
+for _key, _text in S["config"]["create_entry"].items():
+    _head, _sep, _rest = _text.partition("\n\n")
+    S["config"]["create_entry"][_key] = _head + "\n\n" + _DASHBOARD_TIP + _sep + _rest
+
 if __name__ == "__main__":
     write_language("nl", S)

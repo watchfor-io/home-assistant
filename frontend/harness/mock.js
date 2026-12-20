@@ -2214,6 +2214,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (msg.type === "watchfor/sensors/fix") return new Promise((res) => setTimeout(() => res({ changed: [`${msg.watch}: ${msg.action}`] }), 200));
       if (msg.type === "watchfor/z2m/availability") return new Promise((res) => setTimeout(() => res({ restart_required: msg.action === "enable" }), 200));
       if (msg.type === "watchfor/silenced/dismiss") return Promise.resolve({ dismissed: msg.signature });
+      if (msg.type === "watchfor/dashboard_opened") return Promise.resolve({ dismissed: "add_dashboard" });
       if (msg.type === "watchfor/tips/dismiss") {
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
         state.dismissed = [...(state.dismissed ?? []), msg.tip];

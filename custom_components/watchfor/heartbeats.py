@@ -75,7 +75,6 @@ from .const import (
     CONF_POLL_INTERVAL,
     CONF_PRESETS,
     CONF_RESTART_GRACE_MINUTES,
-    CONF_SIDEBAR_DASHBOARD,
     CONF_SNOOZED_BATTERIES,
     CONF_SNOOZED_DEVICES,
     CONF_SNOOZED_ENTRIES,
@@ -289,7 +288,6 @@ NO_RELOAD_OPTIONS: Final = frozenset(
         # Applied in place by the options flow (QA final: never a reload).
         CONF_POLL_INTERVAL,
         CONF_ABANDON_DISMISSED,
-        CONF_SIDEBAR_DASHBOARD,
         CONF_SNOOZED_DEVICES,
         CONF_SNOOZED_BATTERIES,
     }

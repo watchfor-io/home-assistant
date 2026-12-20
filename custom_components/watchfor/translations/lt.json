@@ -62,7 +62,6 @@
           "suggestions": "Stebėti ir šiuos iš išorės",
           "check_reachable": "Patikrinti, ar mano Home Assistant pasiekiamas iš interneto",
           "show_monitors": "Rodyti mano WatchFor monitorius ir serverius Home Assistant",
-          "sidebar_dashboard": "Rodyti WatchFor šoninėje juostoje",
           "monitor_scope": "Kuriuos monitorius"
         },
         "data_description": {
@@ -74,7 +73,6 @@
           "suggestions": "Paruoštos patikros rastiems jutikliams.",
           "check_reachable": "Vieną kartą nusiunčia jūsų interneto adresą WatchFor tikrinimo serveriams. Jei nenorite – palikite išjungtą.",
           "show_monitors": "Kiekvienas monitorius taps prietaisu su problemos jutikliu, incidentų įvykiu, pristabdymo jungikliu ir „Tikrinti dabar“ mygtuku.",
-          "sidebar_dashboard": "Prideda WatchFor prietaisų skydelį į šoninę juostą. Jis susikuria pats; galite jį keisti ar paslėpti kaip bet kurį skydelį.",
           "monitor_scope": "Jūsų organizacijoje yra monitorių: {monitors}. Kad Home Assistant veiktų sparčiau, rodykite tik monitorius su žyma home-assistant (visų monitorių problemos vis tiek matysis WatchFor kortelėje ir jutikliuose)."
         },
         "sections": {
@@ -202,13 +200,13 @@
       "oauth_implementation_unavailable": "Prisijungimas per WatchFor dabar negalimas. Naudokite API raktą."
     },
     "create_entry": {
-      "default": "WatchFor prijungtas.",
-      "created_home_more": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nTaip pat sukurta:\n{created}\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
-      "created_home": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
-      "created_home_paused": "**{home}** yra WatchFor, bet namai ten **pristabdyti**: įspėjimai nesiunčiami, kol jų neatnaujinsite ([atverti namus]({home_url})). Iki tol tai primins Nustatymai › Taisymai.\n\n[Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
-      "created_no_home": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali. Home Assistant kartą per dieną paklausia WatchFor ir prideda šiuos namus, kai funkcija Homes taps prieinama; tuo metu tai primena pastaba skiltyje Nustatymai › Taisymai.\n\nDar sukurta:\n{created}\n\n[Atidaryti WatchFor]({dashboard_url}). [Kas iškeliauja iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
-      "created_read_only": "Jūsų WatchFor monitoriai dabar yra Home Assistant. Su tik skaitymo ryšiu WatchFor šių namų iš išorės nestebi.\n\n[Atverti WatchFor]({dashboard_url}). [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
-      "created_home_blocked": "Šių namų WatchFor nėra: WatchFor atsisakė juos pridėti ({reason}). Jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali. Skiltyje Nustatymai › Taisymai galėsite prisijungti iš naujo kaip savininkas ar administratorius; Home Assistant taip pat kartą per dieną paklausia dar kartą.\n\nDar sukurta:\n{created}\n\n[Atidaryti WatchFor]({dashboard_url}). [Kas iškeliauja iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
+      "default": "WatchFor prijungtas.\n\n**Jūsų WatchFor skydelis:** atidarykite [Nustatymai › Prietaisų skydeliai](/config/lovelace/dashboards), spauskite **Pridėti prietaisų skydelį**, pasirinkite **WatchFor** ir spauskite **Sukurti**. Jis susikuria pats iš šių namų.",
+      "created_home_more": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\n**Jūsų WatchFor skydelis:** atidarykite [Nustatymai › Prietaisų skydeliai](/config/lovelace/dashboards), spauskite **Pridėti prietaisų skydelį**, pasirinkite **WatchFor** ir spauskite **Sukurti**. Jis susikuria pats iš šių namų.\n\nTaip pat sukurta:\n{created}\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
+      "created_home": "WatchFor dabar stebi **{home}** kaip vienus namus: vienas ryšys ir viena ataskaita apie visus stebėjimus. [Atverti namus WatchFor]({home_url}).\n\n**Jūsų WatchFor skydelis:** atidarykite [Nustatymai › Prietaisų skydeliai](/config/lovelace/dashboards), spauskite **Pridėti prietaisų skydelį**, pasirinkite **WatchFor** ir spauskite **Sukurti**. Jis susikuria pats iš šių namų.\n\nĮspėjimus siunčia pats WatchFor, todėl jie ateina ir tada, kai namuose dingsta elektra ar internetas. [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
+      "created_home_paused": "**{home}** yra WatchFor, bet namai ten **pristabdyti**: įspėjimai nesiunčiami, kol jų neatnaujinsite ([atverti namus]({home_url})). Iki tol tai primins Nustatymai › Taisymai.\n\n**Jūsų WatchFor skydelis:** atidarykite [Nustatymai › Prietaisų skydeliai](/config/lovelace/dashboards), spauskite **Pridėti prietaisų skydelį**, pasirinkite **WatchFor** ir spauskite **Sukurti**. Jis susikuria pats iš šių namų.\n\n[Kas išeina iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti įrenginius ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
+      "created_no_home": "Funkcija WatchFor Homes jūsų organizacijai dar neprieinama – jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali. Home Assistant kartą per dieną paklausia WatchFor ir prideda šiuos namus, kai funkcija Homes taps prieinama; tuo metu tai primena pastaba skiltyje Nustatymai › Taisymai.\n\n**Jūsų WatchFor skydelis:** atidarykite [Nustatymai › Prietaisų skydeliai](/config/lovelace/dashboards), spauskite **Pridėti prietaisų skydelį**, pasirinkite **WatchFor** ir spauskite **Sukurti**. Jis susikuria pats iš šių namų.\n\nDar sukurta:\n{created}\n\n[Atidaryti WatchFor]({dashboard_url}). [Kas iškeliauja iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**.",
+      "created_read_only": "Jūsų WatchFor monitoriai dabar yra Home Assistant. Su tik skaitymo ryšiu WatchFor šių namų iš išorės nestebi.\n\n**Jūsų WatchFor skydelis:** atidarykite [Nustatymai › Prietaisų skydeliai](/config/lovelace/dashboards), spauskite **Pridėti prietaisų skydelį**, pasirinkite **WatchFor** ir spauskite **Sukurti**. Jis susikuria pats iš šių namų.\n\n[Atverti WatchFor]({dashboard_url}). [Kas išsiunčiama iš namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti zonas, galite tiesiog paspausti **Praleisti ir baigti**.",
+      "created_home_blocked": "Šių namų WatchFor nėra: WatchFor atsisakė juos pridėti ({reason}). Jūsų patikros veikia Home Assistant, bet WatchFor apie jas jūsų įspėti negali. Skiltyje Nustatymai › Taisymai galėsite prisijungti iš naujo kaip savininkas ar administratorius; Home Assistant taip pat kartą per dieną paklausia dar kartą.\n\n**Jūsų WatchFor skydelis:** atidarykite [Nustatymai › Prietaisų skydeliai](/config/lovelace/dashboards), spauskite **Pridėti prietaisų skydelį**, pasirinkite **WatchFor** ir spauskite **Sukurti**. Jis susikuria pats iš šių namų.\n\nDar sukurta:\n{created}\n\n[Atidaryti WatchFor]({dashboard_url}). [Kas iškeliauja iš jūsų namų]({privacy_url}).\n\nJei Home Assistant dabar paprašys pavadinti prietaisus ir parinkti sritis, galite tiesiog spausti **Praleisti ir baigti**."
     }
   },
   "options": {
@@ -231,7 +229,7 @@
           "manage_watches": "Pakeisti patikros taisyklę arba ją pašalinti.",
           "presets": "Įjungti ar išjungti paruoštas patikras.",
           "devices": "Kurių integracijų prietaisus stebėti, kokių likučių nepaisyti, Zigbee koordinatoriai.",
-          "monitors": "Kurie WatchFor monitoriai čia tampa prietaisais, ir skydelis šoninėje juostoje.",
+          "monitors": "Kurie WatchFor monitoriai čia tampa prietaisais.",
           "ai": "Paklauskite AI asistento „Kas neveikia?“ arba leiskite jam perimti incidentus.",
           "advanced": "Laikai, ribos, ignoruojami prietaisai ir kas nutinka pašalinus integraciją.",
           "gone": "Ką daro patikra, kai jutiklis ištrinamas, pervadinamas ar iš naujo susiejamas.",
@@ -370,13 +368,11 @@
           "monitor_scope": "Rodyti",
           "monitor_tags": "Žyma",
           "show_hosts": "Rodyti serverius",
-          "sidebar_dashboard": "Rodyti WatchFor šoninėje juostoje",
           "monitors_visible_to": "Kas mato monitorius ir incidentus"
         },
         "data_description": {
           "monitor_tags": "Naudojama, kai rodomi tik monitoriai su šiomis žymomis.",
-          "sidebar_dashboard": "WatchFor skydelis, kurį pridėjo ši integracija. Išjungus jis pašalinamas; jūsų pačių sukurti skydeliai niekada neliečiami.",
-          "monitors_visible_to": "Tik administratoriai: kiti Home Assistant naudotojai ir balso asistentai WatchFor kortelėje, šoninės juostos skydelyje ir Assist mato tik namų būklę (stebėjimus ir jų būsenas), o žurnale ir incidentų įvykiuose monitoriai nevardijami. Home Assistant negali paslėpti objektų nuo dalies naudotojų, todėl WatchFor prietaisai lieka matomi visiems: kiekvienas čia rodomas monitorius ir serveris, taip pat organizacija su pavadinimu, skaičiais, incidentų įvykiais ir priežiūros kalendoriumi. Aukščiau pasirinkus „Jokių“, monitorių ir serverių neliks."
+          "monitors_visible_to": "Tik administratoriai: kiti Home Assistant naudotojai ir balso asistentai WatchFor kortelėje, WatchFor skydelyje ir Assist mato tik namų būklę (stebėjimus ir jų būsenas), o žurnale ir incidentų įvykiuose monitoriai nevardijami. Home Assistant negali paslėpti objektų nuo dalies naudotojų, todėl WatchFor prietaisai lieka matomi visiems: kiekvienas čia rodomas monitorius ir serveris, taip pat organizacija su pavadinimu, skaičiais, incidentų įvykiais ir priežiūros kalendoriumi. Aukščiau pasirinkus „Jokių“, monitorių ir serverių neliks."
         }
       },
       "ai": {

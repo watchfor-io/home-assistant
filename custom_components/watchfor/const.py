@@ -15,7 +15,7 @@ from .api.client import normalize_server, same_origin
 
 DOMAIN: Final = "watchfor"
 LOGGER: Final = logging.getLogger(__package__)
-VERSION: Final = "0.7.2"
+VERSION: Final = "0.7.3"
 USER_AGENT: Final = f"WatchFor-HomeAssistant/{VERSION}"
 
 DEFAULT_SERVER: Final = "https://watchfor.io"
@@ -49,8 +49,6 @@ CONF_ORGANIZATION_ID: Final = "organization_id"
 CONF_ORGANIZATION_NAME: Final = "organization_name"
 CONF_CLIENT_ID: Final = "client_id"
 CONF_OUTSIDE_MONITORS: Final = "outside_monitors"
-# The sidebar dashboard this entry created (never one the user made).
-CONF_DASHBOARD_ID: Final = "dashboard_id"
 # One home, one channel: the home WatchFor knows this install as
 # (``home.py``): its id, its own ping URL and its state.
 CONF_HOME: Final = "home"
@@ -74,6 +72,9 @@ LEGACY_DATA_KEYS: Final = (
     "sensor_key_salt",
 )
 LEGACY_OPTION_KEYS: Final = ("silence_minutes", "send_entity_ids")
+# 0.2–0.7.2's sidebar dashboard: the id of the one it added, and the option.
+# Kept as stored, never read (0.7.3): that dashboard is the person's now.
+LEGACY_DASHBOARD_KEYS: Final = ("dashboard_id", "sidebar_dashboard")
 
 
 def legacy_monitor_ids(data: Mapping[str, Any]) -> list[str]:
@@ -113,7 +114,6 @@ SCOPE_TAGS: Final = "tags"
 SCOPE_NONE: Final = "none"
 CONF_MONITOR_TAGS: Final = "monitor_tags"
 CONF_SHOW_HOSTS: Final = "show_hosts"
-CONF_SIDEBAR_DASHBOARD: Final = "sidebar_dashboard"
 
 CONF_WATCHES: Final = "watches"
 CONF_EXTRA_TAGS: Final = "extra_tags"
@@ -138,7 +138,7 @@ CONF_VOICE_ACKNOWLEDGE: Final = "voice_acknowledge"
 # administrators, and only once an administrator turned this on.
 CONF_ASSIST_ACTIONS: Final = "assist_actions"
 # 0.6.7: who sees the organization's monitors, hosts and incidents in the
-# card, the sidebar dashboard and Assist. Home health is everyone's.
+# card, the WatchFor dashboard and Assist. Home health is everyone's.
 CONF_MONITORS_VISIBLE_TO: Final = "monitors_visible_to"
 VISIBLE_EVERYONE: Final = "everyone"
 VISIBLE_ADMINS: Final = "admins"
@@ -338,12 +338,6 @@ MAX_HOST_DEVICES: Final = 50
 MAX_CARD_MONITORS: Final = 200
 
 TAG_HOME_ASSISTANT: Final = "home-assistant"
-
-# Sidebar dashboard (a storage dashboard using the card's strategy).
-DASHBOARD_URL_PATH: Final = "watchfor"
-DASHBOARD_TITLE: Final = "WatchFor"
-DASHBOARD_ICON: Final = "mdi:pulse"
-DASHBOARD_STRATEGY: Final = "custom:watchfor"
 
 # Polling cadence (WatchFor → Home Assistant).
 FULL_REFRESH_INTERVAL: Final = timedelta(minutes=5)

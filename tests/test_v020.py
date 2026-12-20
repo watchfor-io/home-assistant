@@ -131,7 +131,8 @@ async def test_setup_offers_zigbee_and_device_scope(
     assert result["step_id"] == "package"
     schema = {str(key): key for key in result["data_schema"].schema}
     assert schema["zigbee"].default() is True
-    assert schema["sidebar_dashboard"].default() is True
+    # 0.7.3: no sidebar dashboard option (the person adds the dashboard).
+    assert "sidebar_dashboard" not in schema
     assert result["description_placeholders"]["found"].startswith(
         "Zigbee coordinator: Zigbee2MQTT Bridge"
     )
@@ -157,7 +158,6 @@ async def test_setup_offers_zigbee_and_device_scope(
             "system_health": False,
             "zigbee": True,
             "show_monitors": False,
-            "sidebar_dashboard": False,
             "advanced": {
                 "device_integrations": ["mqtt"],
                 "ignore_orphaned": True,
@@ -172,7 +172,7 @@ async def test_setup_offers_zigbee_and_device_scope(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     options = result["options"]
     assert options["presets"]["zigbee"] is True
-    assert options["sidebar_dashboard"] is False
+    assert "sidebar_dashboard" not in options
     assert options["device_integrations_excluded"] == ["shelly", "zha"]
     # The Zigbee watch is one of the home's checks (no monitor of its own).
     assert "zigbee" in result["data"]["home"]["registered"]
@@ -309,18 +309,19 @@ async def test_options_presets_zigbee(
     assert state is not None
 
 
-async def test_options_monitors_sidebar(
+async def test_options_monitors_no_sidebar_option(
     hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
 ) -> None:
-    """The sidebar dashboard option lives with the monitors shown."""
+    """0.7.3: Monitors shown has no sidebar dashboard option any more."""
     entry = await setup_entry(hass, make_config_entry())
     result = await _open(hass, entry, "monitors")
+    assert "sidebar_dashboard" not in {str(k) for k in result["data_schema"].schema}
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"monitor_scope": "all", "show_hosts": True, "sidebar_dashboard": False},
+        {"monitor_scope": "all", "show_hosts": True},
     )
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert entry.options["sidebar_dashboard"] is False
+    assert "sidebar_dashboard" not in entry.options
 
 
 # ------------------------------------------------------------- expiry

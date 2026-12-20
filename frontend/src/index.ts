@@ -17,6 +17,7 @@ import { resolveMonitor, WatchforMonitorCard } from "./monitor-card";
 import { WatchforSpark } from "./spark";
 import { WatchforStatusCard } from "./status-card";
 import { WatchforDashboardStrategy } from "./strategy";
+import { pageLanguage, strategyDescription } from "./strategy-i18n";
 import { watchforDeviceKind } from "./ha";
 import type { HomeAssistant } from "./types";
 
@@ -124,8 +125,10 @@ if (!w.customStrategies.some((s) => s.type === "watchfor" && s.strategyType === 
     type: "watchfor",
     strategyType: "dashboard",
     name: "WatchFor",
-    description:
-      "A ready-made dashboard: status with smart search, what needs attention, home health, every monitor by type, servers and certificate/domain expiry. Updates itself.",
+    // Read when Home Assistant shows the list, so it is in the person's language (0.7.3).
+    get description(): string {
+      return strategyDescription(pageLanguage());
+    },
     documentationURL: DOCS,
   });
 }
