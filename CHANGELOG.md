@@ -168,7 +168,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   local time zone" your device's. Before, a dialog could show two clocks
   at once (an incident's "(since 23:58)" in Home Assistant's zone beside
   "01:58" in the browser's). An incident's time written without its date
-  is shown on the day it was written, never a later one.
+  is shown on the day it was written, never a later one; when its start
+  isn't known, the latest such time before now.
 - A 12-hour time never wraps between the time and its AM/PM (Recent
   incidents split "01:58 AM" over two lines).
 - A watch's Recent incidents no longer says "No incidents in the last 30

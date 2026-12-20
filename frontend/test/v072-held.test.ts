@@ -336,4 +336,34 @@ describe("0.7.2 review round 3: a stored text's time without its date", () => {
     const today = serverWallClock(9, 15, Date.now());
     expect(profileTimes("judged from 09:15", en24)).toBe(`judged from ${clockTime(today, en24)}`);
   });
+  // Round 4: an incident's text whose start is missing or unreadable is still a stored one: never tomorrow's time.
+  it("a stored text without a readable written time: the latest at or before now, never tomorrow's", () => {
+    noteTimeZones({ config: { time_zone: server }, locale: { time_zone: "local" } });
+    vi.useFakeTimers();
+    // 10:00 there: 12:30 today is still to come.
+    const now = serverWallClock(10, 0, Date.UTC(2026, 11, 20, 12));
+    vi.setSystemTime(now);
+    expect(serverWallClock(12, 30, now)).toBeGreaterThan(now);
+    const before = serverWallClock(12, 30, now) - 86_400_000;
+    for (const written of [null, undefined, "", "not-a-date", Number.NaN, now + 86_400_000]) {
+      for (const locale of [en24, en12]) {
+        expect(profileTimes("Fridge offline (since 12:30)", locale, [], written), String(written)).toBe(`Fridge offline (since ${clockTime(before, locale, now)})`);
+      }
+    }
+    // A watch's own live words (no written time given): today's, still to come.
+    expect(profileTimes("judged from 12:30", en24)).toBe(`judged from ${clockTime(serverWallClock(12, 30, now), en24, now)}`);
+  });
+
+  it("the reviewer's probe: London, 'since 22:30', its written time missing, unreadable or ahead of now", () => {
+    noteTimeZones({ config: { time_zone: "Europe/London" }, locale: { time_zone: "local" } });
+    vi.useFakeTimers();
+    const now = Date.UTC(2026, 11, 20, 8);
+    vi.setSystemTime(now);
+    const want = `Fridge offline (since ${clockTime(Date.UTC(2026, 11, 19, 22, 30), en24, now)})`;
+    for (const written of ["2026-12-19T22:31:00Z", null, "not-a-date", undefined, "2026-12-21T09:00:00Z"]) {
+      const got = profileTimes("Fridge offline (since 22:30)", en24, [], written);
+      expect(got, String(written)).toBe(want);
+      expect(got).not.toContain("Dec 21");
+    }
+  });
 });

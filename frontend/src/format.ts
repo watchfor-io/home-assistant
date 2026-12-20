@@ -342,19 +342,21 @@ export function timeGlue(text: string): string {
  * in the text (a sensor called "Timer 07:00") stay as written. 0.7.2 QA: in the profile's time zone too, as the
  * card's own times are (Home Assistant's 23:58 in London is 01:58 for a "local" profile in Vilnius, the next day).
  * `written` (round 3): when a stored text was written (an incident's start), for a time it gives without its date.
+ * Round 4: given at all, the text is a stored one: missing or unreadable, its date-less time is the latest one at or
+ * before now (never tomorrow's). Left out (a watch's live words, "judged from 19:42"), it is today's, as before.
  */
-export function profileTimes(text: string, locale: HassLocale | undefined, keep?: readonly string[], written?: string | number | null): string;
+export function profileTimes(text: string, locale: HassLocale | undefined, keep?: readonly string[], ...written: [written?: string | number | null]): string;
 export function profileTimes(
   text: string | null | undefined,
   locale: HassLocale | undefined,
   keep?: readonly string[],
-  written?: string | number | null,
+  ...written: [written?: string | number | null]
 ): string | null;
 export function profileTimes(
   text: string | null | undefined,
   locale: HassLocale | undefined,
   keep: readonly string[] = [],
-  written: string | number | null = null,
+  ...written: [written?: string | number | null]
 ): string | null {
   if (text === null || text === undefined) return null;
   const kept: Array<[number, number]> = [];
@@ -375,7 +377,7 @@ export function profileTimes(
       // The instant it stands for, in the browser's zone: dated when given one, or when it lands on another day. Round
       // 3: a stored text's time without its date lies on the day it was written (`written`), never after now.
       const day: [number, number, number] | undefined = y ? [Number(y), Number(mo), Number(d)] : undefined;
-      const wrote = toMillis(written);
+      const wrote = written.length ? (toMillis(written[0]) ?? now) : null;
       at = new Date(day || wrote === null ? serverWallClock(Number(h), Number(mi), now, day) : writtenWallClock(Number(h), Number(mi), wrote, now));
       opts.timeZone = undefined;
       dated ||= dayIn(at.getTime(), undefined) !== dayIn(now, undefined);
