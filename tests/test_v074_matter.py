@@ -46,6 +46,7 @@ from custom_components.watchfor.matter import (
     GROUP_THREAD,
     MatterGroup,
     count_nodes,
+    device_label,
     matter_group,
     matter_networks,
     network_of,
@@ -67,6 +68,7 @@ from .test_v072_system_health import _app, supervised  # noqa: F401
 
 FIXTURES = Path(__file__).parent / "fixtures" / "matter"
 THREAD = ("thread_channel", "thread_routing_role", "thread_network_name")
+CHILD_NAMES = ("Left", "Right", "Middle", "Top", "Bottom")
 
 
 @dataclass
@@ -134,7 +136,9 @@ class Rig:
             child = devices.async_get_or_create_child(
                 config_entry_id=self.entry.entry_id,
                 identifiers={("matter", f"{unique}-endpoint-{n + 2}")},
-                name=f"{name} outlet {n + 1}",
+                # As Home Assistant names a node's endpoints (the rig's
+                # power strip: "Left", "Right").
+                name=CHILD_NAMES[n],
                 parent_device_id=device.id,
             )
             outlet = entities.async_get_or_create(
@@ -329,6 +333,34 @@ def test_a_node_counts_once_with_its_child_devices() -> None:
         lambda d: d.split("/")[0],
     )
     assert group is None
+
+
+async def test_a_child_device_is_named_with_its_device(
+    hass: HomeAssistant, rig: Rig, freezer: FrozenDateTimeFactory
+) -> None:
+    """ "Power strip Left", never a bare "Left"; a name the user gave as it is."""
+    rig.node("Power strip", children=2)
+    rig.node("Lamp")
+    devices = dr.async_get(hass)
+    (left, _), (right, _) = rig.children["Power strip"]
+    assert device_label(devices, left) == "Power strip Left"
+    devices.async_update_child_device(right, name_by_user="Kettle")
+    assert device_label(devices, right) == "Kettle"
+    assert device_label(devices, rig.nodes["Lamp"][0]) == "Lamp"
+    assert device_label(devices, "gone") is None
+    # Already named after its device: as it is.
+    strip = rig.nodes["Power strip"][0]
+    child = devices.async_get_or_create_child(
+        config_entry_id=rig.entry.entry_id,
+        identifiers={("matter", "strip-3")},
+        name="Power strip USB",
+        parent_device_id=strip,
+    )
+    assert device_label(devices, child.id) == "Power strip USB"
+    # In Device health's lines.
+    evaluator = _health(hass)
+    result = await _offline_for(rig, evaluator, freezer, ["Power strip"])
+    assert "Power strip Left: offline" in result.reason
 
 
 # ------------------------------------------------- A1: the server is away

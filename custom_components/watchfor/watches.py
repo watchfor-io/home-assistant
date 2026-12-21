@@ -109,6 +109,7 @@ from .matter import (
     SERVER_APPS,
     MatterGroup,
     count_nodes,
+    device_label,
     matter_group,
     matter_networks,
     network_of,
@@ -2448,9 +2449,8 @@ class DeviceHealthEvaluator(Evaluator):
             return None
 
         def device_name(device_id: str, fallback: str) -> str:
-            device = devices.async_get(device_id)
-            name = (device.name_by_user or device.name) if device else None
-            return name or fallback
+            # 0.7.4: a child device with its device's name ("Power strip Left").
+            return device_label(devices, device_id) or fallback
 
         # A device counts as unavailable when ALL its watched entities are.
         per_device: dict[str, list[State]] = {}

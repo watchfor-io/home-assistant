@@ -81,6 +81,25 @@ def root_device(devices: dr.DeviceRegistry, device_id: str) -> str:
     return device_id
 
 
+def device_label(devices: dr.DeviceRegistry, device_id: str) -> str | None:
+    """A device's name; a child device's with its device's (0.7.4).
+
+    Home Assistant 2026.12 names a node's endpoints on their own ("Left",
+    "Right" of a power strip): "Power strip Left" says which. A name the
+    user gave, or one that already starts with its device's, as it is.
+    """
+    device = devices.async_get(device_id)
+    if device is None:
+        return None
+    name = device.name_by_user or device.name
+    if name and not device.name_by_user and isinstance(device, dr.ChildDeviceEntry):
+        parent = devices.async_get(device.parent_device_id)
+        own = (parent.name_by_user or parent.name) if parent else None
+        if own and not name.startswith(own):
+            return f"{own} {name}"
+    return name
+
+
 def network_of(
     devices: dr.DeviceRegistry, networks: dict[str, str], device_id: str
 ) -> str:
