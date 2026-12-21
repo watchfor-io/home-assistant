@@ -1188,9 +1188,14 @@ export class WatchforPanelCard extends LitElement {
       // 0.7.1 (owner): one source of truth with the hero. What it names under Home health (its watches that need
       // attention, the host over a limit, counted by WatchFor or local only) is the tile's word: "1 problem" (red),
       // "2 need attention" (amber), never "All OK" beside a headline about the disk.
-      const att = this._homeAttention(b);
+      const seen = this._homeAttention(b);
+      // 0.7.3 review: counted as the hero counts it: a watch OK again with its critical incident still open is a
+      // problem here too ("1 problem", never "1 needs attention" under a hero that says "1 problem"), its sub says why.
+      const incOnly = seen.items.filter((i) => i.severity !== "problem" && hasCriticalIncident(b, i));
+      const att = incOnly.length ? { ...seen, critical: seen.critical + incOnly.length } : seen;
+      const incOpen = incOnly.map((i) => itemIncidents(b, i)).filter((x): x is NonNullable<typeof x> => !!x);
       const lead = att.items[0] ?? null;
-      const healthTn = this._healthTone(b, h);
+      const healthTn = incOpen.some((x) => !x.acked) ? "error" : this._healthTone(b, h);
       // Every watch OK, nothing else to say: "All OK" (8 watches), green with its check mark.
       const allOk = !att.count && h.ok === h.total && !h.cantCheck.length && !notSent && healthTn === "success";
       const healthValue = healthTileValue(h, att, allOk, t, statusWords(this._lang), cantCheckStrings(this._lang).state);
@@ -1205,7 +1210,8 @@ export class WatchforPanelCard extends LitElement {
         value: healthValue,
         // 0.7.3 (owner, variant A1): counts only ("8 watches"); what and where is in Needs attention.
         sub: [
-          counted ? null : t.watchesN(h.total),
+          counted ? null : incOnly.length ? t.kpiHealthOk(h.ok, h.total) : t.watchesN(h.total),
+          incOpen.length ? t.incidentsOpen(incOpen.reduce((n, x) => n + x.count, 0), incOpen.reduce((n, x) => n + x.ackedCount, 0)) : null,
           // Beside "1 problem", the rest that need a look, counted ("1 needs attention"): the badge's number, in words.
           att.critical && att.count > att.critical ? t.needAttention(att.count - att.critical) : null,
           h.cantCheck.length ? cantCheckStrings(this._lang).count(h.cantCheck.length) : null,
@@ -1409,7 +1415,10 @@ export class WatchforPanelCard extends LitElement {
     const t = this._t;
     const state = inc.acked ? t.incidentAcked : t.incidentNotAcked;
     const tone = inc.acked ? "work" : inc.critical ? "error" : "warning";
-    const label = `${t.incidentOpen} · ${state}${inc.title ? ` — ${inc.title}` : ""}`;
+    // 0.7.3 review: the incident's words as its row says them (the profile's time format, names kept whole).
+    const names = i.kind === "watches" ? watchNames(i.w) : [];
+    const title = inc.title ? glueText(profileTimes(inc.title, this._hass?.locale, names) ?? inc.title, names) : null;
+    const label = `${t.incidentOpen} · ${state}${title ? ` — ${title}` : ""}`;
     return html`<button class="chip inc go-inc tone-${tone}" title=${`${label}. ${t.showInIncidents}`} aria-label=${`${label}. ${t.showInIncidents}`} @click=${() => this._showIncident(inc.show, i)}>${icon(ICONS.incident)}<span class="ct">${t.incidentOpen}<span class="inc-state">&nbsp;· ${state}</span></span></button>`;
   }
 

@@ -8,6 +8,7 @@
  * link's tooltip. Monitors, hosts and an incident without a key the card knows keep WatchFor's title, as before.
  */
 
+import { missedDeadline } from "./deadline";
 import type { WfWatch } from "./types";
 
 export type DeviceCheck = "devices_offline" | "batteries_low" | "batteries_critical";
@@ -64,7 +65,7 @@ export interface IncidentLead {
  * (no key, another watch's, an older WatchFor) or has nothing to say (no reason): WatchFor's title then.
  */
 export function homeIncidentLead(
-  w: Pick<WfWatch, "id" | "check_keys" | "check_names">,
+  w: Pick<WfWatch, "id" | "check_keys" | "check_names" | "items">,
   checkKey: string | null | undefined,
   reason: string | null | undefined,
   lang: string,
@@ -73,6 +74,12 @@ export function homeIncidentLead(
   const device = deviceCheckOf(w, checkKey);
   if (device) return { text: deviceCheckLabel(device, lang), from: "label" };
   if (w.id === "device_health" || !(w.check_keys ?? []).includes(checkKey)) return null;
+  // The home's own liveness ("alive": a missed heartbeat, reports that stopped): its reason is WatchFor's root cause, in
+  // English ("No alive ping within the expected window"), so WatchFor's title stays.
+  if (checkKey === "alive" || w.id === "alive") return null;
+  // A deadline the event missed: the card words it itself under the watch's own name (deadline.ts), never the
+  // integration's sentence in Home Assistant's language and 24 hours.
+  if (missedDeadline(w) !== null) return null;
   const said = (reason ?? "").trim();
   return said ? { text: said, from: "reason" } : null;
 }

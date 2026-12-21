@@ -3131,6 +3131,14 @@ class HomeChannel:
                 return until
         return None
 
+    def missed_at(self, key: str) -> datetime | None:
+        """When a "must happen by" watch's event last missed its time.
+
+        0.7.3 review: what WatchFor was told (``_schedule_check``), for the
+        card; None once the event happened again.
+        """
+        return self._missed.get(key)
+
     def check_keys(self) -> dict[str, list[str]]:
         """Runner key → its checks' keys (0.7 QA: an incident's rule says its key).
 

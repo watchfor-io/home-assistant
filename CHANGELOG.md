@@ -44,9 +44,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 - Ignoring a stopped app whose name has a dot in it (e.g. Paradox Alarm
   Interface 3.x) no longer fails.
-- A watch whose event didn't happen in time says so in your language and
-  time format ("No ocurrió antes de las 7:00"), not in Home Assistant's
-  ("Did not happen by 20 dic, 23:57").
+- A watch whose event didn't happen in time shows as failing on the
+  dashboard, as WatchFor was told, not "Checked by WatchFor" beside its
+  open incident. It says so in your language and time format ("No ocurrió
+  antes de las 7:00"), not in Home Assistant's ("Did not happen by 20 dic,
+  23:57"), on its tile and on its open incident in Recent incidents.
 - Spanish, Portuguese, French, German, Dutch and Polish: a time from
   another day reads right after "at", "checks again at", "judged from" and
   in the restart notes ("el 19 dic, 23:57", never "a las 19 dic, 23:57").
@@ -65,7 +67,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   the day the rule was made (a Lithuanian card showed "Door or window left
   open" beside the Lithuanian words). WatchFor's name for it is in the
   *Open in WatchFor* tooltip. Monitor and server incidents keep WatchFor's
-  names.
+  names, and so does Home Assistant offline.
+- A watch OK again with its critical incident still open: Home health says
+  "1 problem", as the top of the dashboard does, with "9 of 9 OK · 1
+  incident open" under it (it said "1 needs attention").
 - A watch whose sensors already couldn't report keeps telling WatchFor
   "sensors gone" when you turn on the Zigbee coordinator watch mid-outage
   (it said "unknown", and WatchFor showed that beside the open incident).
@@ -93,6 +98,16 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   low battery as "Device health failing", while its row says "Warning ·
   Hallway motion: 15 %". It will use the watch's own short words ("Device
   health: 1 low battery"), as the dashboard does. Planned for 0.7.4.
+- The note to add the WatchFor dashboard shows after setup also when one is
+  there already (WatchFor added again), and anyone who opens the dashboard
+  hides it, a wall tablet's user too; a browser tab that had it open before
+  the note came doesn't hide it. Planned for 0.7.4.
+- With two WatchFor entries on different WatchFor servers, a row's
+  "Incident open" chip finds its incident in Open incidents by its number
+  only, which both servers can use. Planned for 0.7.4.
+- Older, closed incidents of a "must happen by" watch keep the words they
+  were written in, Home Assistant's language and 24 hours, in the watch's
+  Recent incidents ("Did not happen by 07:00"). Planned for 0.7.4.
 
 ## 0.7.2 — 2026-12-20
 

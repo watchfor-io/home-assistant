@@ -944,12 +944,13 @@ export class WatchforDetail extends LitElement {
     // Every open incident of this item (a monitor can have several, one per alert rule).
     // 0.7.3: a home check the card knows by key, in the card's words as everywhere (incident-lead.ts): its label, or what
     // happened in the profile's time format.
-    const said = (title: string, lead: string | null | undefined, wfTitle: string | null | undefined): string =>
-      lead === "reason" ? glueText(profileTimes(title, hass?.locale, this._keep({ title: wfTitle })) ?? title) : title;
+    // 0.7.3 review: a time from another day dated as on the Open incidents row (its start passed).
+    const said = (title: string, lead: string | null | undefined, wfTitle: string | null | undefined, startedAt: string | number | null | undefined): string =>
+      lead === "reason" ? glueText(profileTimes(title, hass?.locale, this._keep({ title: wfTitle }), startedAt ?? undefined) ?? title) : title;
     const open: { id: number | string; title: string; acknowledged: boolean; startedAt: string | number | null }[] = this._openIncidents.length
-      ? this._openIncidents.map((r) => ({ id: r.id, title: said(r.title, r.lead, r.wfTitle), acknowledged: r.acknowledged, startedAt: r.startedAt }))
+      ? this._openIncidents.map((r) => ({ id: r.id, title: said(r.title, r.lead, r.wfTitle, r.startedAt), acknowledged: r.acknowledged, startedAt: r.startedAt }))
       : inc
-        ? [{ id: inc.id, title: inc.title ? said(inc.title, inc.lead, inc.wf_title) : t.incident, acknowledged: !!inc.acknowledged, startedAt: inc.started_at ?? null }]
+        ? [{ id: inc.id, title: inc.title ? said(inc.title, inc.lead, inc.wf_title, inc.started_at) : t.incident, acknowledged: !!inc.acknowledged, startedAt: inc.started_at ?? null }]
         : [];
     let iconPath: string;
     let subtitle = "";
@@ -1403,7 +1404,11 @@ export class WatchforDetail extends LitElement {
             // user's time format (display only). 0.7.3: by its check's key too, as everywhere (incident-lead.ts): a rule's
             // name is in the language of the day it was made (a Lithuanian card showed "Door or window left open"); one of
             // Device health's checks leads with its label, what happened under it.
-            const reason = profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at);
+            // 0.7.3 review: the open incident of a deadline missed says what its tile says, in the user's words and time
+            // format (deadline.ts), never the integration's sentence in Home Assistant's language and 24 hours.
+            const missed = watch && !x.resolved_at && (!x.check_key || (watch.check_keys ?? []).includes(x.check_key)) ? missedDeadline(watch) : null;
+            const missedAt = missed !== null ? clockTime(missed, this.hass?.locale, Date.now()) : null;
+            const reason = missedAt ? missedLine(lang, missedAt) : profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at);
             const lead = watch ? homeIncidentLead(watch, x.check_key, x.reason, lang) : null;
             const title =
               lead?.from === "label"

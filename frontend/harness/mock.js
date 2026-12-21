@@ -1108,6 +1108,7 @@ export function ownerEntries(variant = "") {
   }
   // 0.7.3 (QA 2026-12-20): ?missed=today|yesterday, a watch of your own whose event didn't happen by its time. The
   // integration writes its sentence in Home Assistant's language (English here) and 24 hours; its row says when.
+  // 0.7.3 review: as heartbeats.py sends it (_missed_facts): failing, its event_missing row, its check's key, no pending.
   const missedQ = typeof location !== "undefined" ? new URLSearchParams(location.search).get("missed") : null;
   if (missedQ) {
     const at = new Date(t);
@@ -1116,7 +1117,12 @@ export function ownerEntries(variant = "") {
     const hhmm = `${String(at.getHours()).padStart(2, "0")}:00`;
     watchList = [
       ...watchList,
-      { id: "watch_bins", name: "Bins out by 7", kind: "custom", state: "failing", severity: "warning", reason: `Did not happen by ${hhmm}`, problems: 1, check_names: ["Bins out by 7"], items: [{ kind: "event_missing", ok: false, name: "Bins out by 7", since: iso(at.getTime()) }] },
+      { id: "watch_bins", name: "Bins out by 7", kind: "custom", state: "failing", severity: "warning", reason: `Did not happen by ${hhmm}`, problems: 1, check_names: ["Bins out by 7"], check_keys: ["watch_bins"], items: [{ kind: "event_missing", ok: false, name: "Bins out by 7", since: iso(at.getTime()) }] },
+    ];
+    // Its WatchFor incident, opened on the ping that said so: the integration's sentence as its reason.
+    incidents = [
+      ...incidents,
+      { id: 7301, monitor_id: "home", monitor_name: "Maple Street", title: "Bins out by 7", rule_name: "Bins out by 7", check_key: "watch_bins", acknowledged: false, severity: "warning", started_at: iso(at.getTime() + 60_000), reason: `Did not happen by ${hhmm}`, url: "https://watchfor.io/dashboard/organization/incidents/7301" },
     ];
   }
   // 0.7.3: ?zha=notrun, the Zigbee coordinator watch covering only a ZHA that hasn't run since Home Assistant
@@ -1136,6 +1142,13 @@ export function ownerEntries(variant = "") {
   }
   const open = incidents.length;
   return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: variant === "reading" ? 6 : 0, open_incidents: open, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList, extras, ...sysFields }];
+}
+
+/** ?missed=: when the bins watch's event missed its time (ms), else 0. */
+function binsMissed(entries) {
+  const w = entries.flatMap((e) => e.watches ?? []).find((x) => keyOf(x.id) === "watch_bins");
+  const since = w?.items?.find((x) => x.kind === "event_missing")?.since;
+  return since ? Date.parse(since) : 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2219,6 +2232,13 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
                   { id: 5120, title: "Door or window left open", rule_name: "Door or window left open", check_key: "door_window", reason: new URLSearchParams(location.search).get("lang") === "lt" ? "Durų kontaktas: atidaryta" : "Hall door Contact: open", severity: "critical", status: "firing", started_at: iso(tNow - 9 * 60_000), resolved_at: null, url: `${DASH}5120` },
                   // An older WatchFor (no key), named after another rule: its name, as before.
                   { id: 6268, title: "Home Assistant offline", rule_name: "Home Assistant offline", check_key: null, reason: "No heartbeat for 5 min", severity: "critical", status: "resolved", started_at: iso(tNow - 5 * 3_600_000), resolved_at: iso(tNow - 5 * 3_600_000 + 12 * 60_000), url: `${DASH}6268` },
+                ]
+            : keyOf(msg.watch) === "watch_bins" && binsMissed(entries)
+              ? [
+                  // 0.7.3 review: the open one says what its tile says (the card's words and time format); an older one,
+                  // closed, keeps the integration's sentence.
+                  { id: 7301, title: "Bins out by 7", rule_name: "Bins out by 7", check_key: statusId("watch_bins"), reason: "Did not happen by 07:00", severity: "warning", status: "firing", started_at: iso(binsMissed(entries) + 60_000), resolved_at: null, url: `${DASH}7301` },
+                  { id: 7288, title: "Bins out by 7", rule_name: "Bins out by 7", check_key: statusId("watch_bins"), reason: "Did not happen by 07:00", severity: "warning", status: "resolved", started_at: iso(binsMissed(entries) - 7 * 86_400_000 + 60_000), resolved_at: iso(binsMissed(entries) - 7 * 86_400_000 + 95 * 60_000), url: `${DASH}7288` },
                 ]
             : msg.watch === "device_health" && new URLSearchParams(location.search).get("openinc") === "2"
               ? [

@@ -678,7 +678,7 @@ export class WatchforStatusCard extends LitElement {
     // The reason is already the row's own line while the watch fails ("Failing · Hall door: open"): then the incident
     // line is just "Incident · 4 min" (never the same words twice); once it is OK again, the line says what happened.
     const saidAbove = inc.lead === "reason" && i.kind === "watches" && i.watchState === "failing";
-    const title = saidAbove ? t.incident : inc.title && inc.lead === "reason" ? glueText(profileTimes(inc.title, this._hass?.locale, [inc.wf_title ?? "", ...names]) ?? inc.title, names) : inc.title;
+    const title = saidAbove ? t.incident : inc.title && inc.lead === "reason" ? glueText(profileTimes(inc.title, this._hass?.locale, [inc.wf_title ?? "", ...names], inc.started_at ?? undefined) ?? inc.title, names) : inc.title;
     return html`<div class="incident tone-${severityTone(i.severity === "ok" ? "warning" : i.severity)}">
       ${icon(ICONS.incident)}
       <span class="itext"><span>${title || t.incident}</span>${since ? html`<span class="since"> · ${since}</span>` : nothing}</span>

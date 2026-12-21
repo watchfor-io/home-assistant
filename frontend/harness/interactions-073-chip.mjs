@@ -3,6 +3,7 @@
 // Resolve live only in Open incidents. Keyboard and screen reader: the chip is a button with its state and what it does
 // in its name; Enter moves the focus to the incident (a ring from the keyboard only). Not listed there: its details.
 import { chromium } from "@playwright/test";
+import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
 
 const server = await serve(0);
@@ -251,6 +252,59 @@ for (const [lang, sched, both] of [
   pg = await open(`variant=allok&sched=1&zha=notrun&lang=${lang}`);
   ks = await text(card(pg, 0).locator(".kpi").nth(1).locator(".k-sub"));
   check(`${lang}: and a ZHA not run: '${both}'`, ks.endsWith(both), ks);
+  await pg.close();
+}
+
+// 0.7.3 review: a watch OK again with its critical incident still open: the hero counts it a problem, so does Home
+// health ("1 problem", never "1 needs attention" under it), red as the hero while nobody is on it; its sub says why.
+for (const [lang, prob, inc] of [
+  ["en", "1 problem", "1 incident open"],
+  ["lt", "1 problema", "1 atviras incidentas"],
+]) {
+  const pg = await open(`variant=ok-closing&lang=${lang}`);
+  const hero = await text(card(pg, 0).locator(".headline").first());
+  const kpi = card(pg, 0).locator(".kpi").nth(1);
+  const kv = await text(kpi.locator(".k-value"));
+  const ks = await text(kpi.locator(".k-sub"));
+  const cls = (await kpi.getAttribute("class")) ?? "";
+  check(`${lang}: OK again, incident open: hero '${prob}'`, hero.includes(prob), hero);
+  check(`…Home health the same, '${prob}', red`, kv === prob && /tone-error/.test(cls), `${kv} | ${cls}`);
+  check(`…its sub: the count and '${inc}'`, /\d+ (of|iš) \d+/.test(ks) && ks.includes(inc), ks);
+  await pg.close();
+}
+
+// 0.7.3 review: a deadline the event missed: its open incident in the dialog's Recent incidents says what its tile
+// says, in the card's words and the profile's time format; the closed one keeps what WatchFor kept.
+// (07:00 today, or yesterday's before 07:00: dated then.)
+for (const [lang, h12, line] of [
+  ["lt", "0", /Neįvyko iki (\d\d-\d\d )?07:00/],
+  ["en", "1", /Did not happen by ([A-Z][a-z]{2} \d{1,2}, )?7:00 AM/],
+]) {
+  const pg = await open(`variant=allok&missed=today&lang=${lang}`);
+  if (h12 === "1") {
+    await pg.evaluate(() => window.__hassChanged({ locale: { language: "en", number_format: "language", time_format: "12" } }));
+    await pg.waitForTimeout(500);
+  }
+  const tile = card(pg, 2).locator(`button.wtile[data-watch="${statusId("watch_bins")}"]`);
+  const tileText = await text(tile);
+  const said = tileText.match(line)?.[0] ?? null;
+  check(`${lang}: the missed watch's tile says '${line.source}'`, said !== null, tileText);
+  if (lang === "lt") {
+    // Its incident names it as WatchFor does (the card words the miss itself), never the integration's English sentence.
+    const incCard = (await card(pg, 1).locator("li.inc-row").allTextContents()).join(" | ").replace(/\s+/g, " ");
+    check("lt: Open incidents never shows the integration's English sentence", incCard.includes("Bins out by 7") && !/Did not happen/.test(incCard), incCard.slice(0, 200));
+  }
+  await tile.click();
+  await pg.waitForTimeout(900);
+  if (lang === "lt") {
+    const band = await text(pg.locator("watchfor-detail .incident .grow"));
+    check("…the dialog's band names it too, never in English", band.startsWith("Bins out by 7") && !/Did not happen/.test(band), band);
+  }
+  const rows = pg.locator("watchfor-detail .winc li.inc");
+  const first = await text(rows.first());
+  check(`…its open incident in Recent incidents says the same ('${said}')`, said !== null && first.includes(said), first);
+  check("…and the closed one is still listed", (await rows.count()) === 2, String(await rows.count()));
+  await pg.keyboard.press("Escape");
   await pg.close();
 }
 

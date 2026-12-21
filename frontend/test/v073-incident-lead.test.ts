@@ -53,6 +53,26 @@ describe("homeIncidentLead", () => {
     expect(homeIncidentLead(door, "door_window", "  ", "lt")).toBeNull();
     expect(homeIncidentLead(dh, "something_new", "x", "lt")).toBeNull();
   });
+  it("the home's own liveness ('alive'): WatchFor's title, never its root cause in English (0.7.3 review)", () => {
+    const alive = { id: "alive", name: "Home Assistant online", kind: "preset", state: "ok", reason: null, problems: 0, items: [], check_keys: ["alive"] } as unknown as WfWatch;
+    expect(homeIncidentLead(alive, "alive", "No heartbeat for 5 min", "lt")).toBeNull();
+    // Stale ("alive" too, on another watch's list): still WatchFor's title.
+    expect(homeIncidentLead({ ...door, check_keys: ["door_window", "alive"] }, "alive", "No data for 15 min", "lt")).toBeNull();
+  });
+  it("a deadline the event missed: the card's own missed line, never the integration's sentence (0.7.3 review)", () => {
+    const coffee = {
+      id: "watch_coffee",
+      name: "Morning coffee",
+      kind: "custom",
+      state: "failing",
+      reason: "Did not happen by 07:00",
+      problems: 1,
+      items: [{ name: "Morning coffee", kind: "event_missing", since: "2026-12-21T05:00:00Z" }],
+      check_keys: ["watch_coffee"],
+    } as unknown as WfWatch;
+    expect(homeIncidentLead(coffee, "watch_coffee", "Did not happen by 07:00", "lt")).toBeNull();
+    expect(homeIncidentLead({ ...coffee, items: [] }, "watch_coffee", "Did not happen by 07:00", "lt")).toEqual({ text: "Did not happen by 07:00", from: "reason" });
+  });
   it("names Device health's checks in every language the card speaks, in its own words", () => {
     expect([...DEVICE_CHECK_LANGS].sort()).toEqual([...LANGS].sort());
     for (const lang of LANGS) for (const c of DEVICE_CHECKS) expect(deviceCheckLabel(c, lang)).toMatch(/\S/);

@@ -113,7 +113,7 @@ from .home import (
 from .home_report import REFRESH_SECONDS
 from .host import HostMonitor
 from .quiet import carry_key, is_quiet, take_carry
-from .report import card_items
+from .report import KIND_EVENT, ReportItem, card_items
 from .restarts import RestartTracker, first_setup
 from .safety import SafetySensors
 from .watches import (
@@ -1476,7 +1476,36 @@ class HeartbeatManager:
                     **cant_check_facts(self.hass, runner, uses=uses),
                 }
             )
+            if missed := self._missed_facts(runner):
+                # 0.7.3 review: a "must happen by" watch WatchFor was told
+                # missed its time fails on the card too (never "Checked by
+                # WatchFor" beside its open incident), with its missed row.
+                payload = result[-1]
+                for key in ("pending", "pending_until", "pending_sensors"):
+                    payload.pop(key, None)
+                payload.update(missed)
         return result
+
+    def _missed_facts(self, runner: Runner) -> dict[str, Any]:
+        """A schedule watch's missed time as the home reported it, else nothing."""
+        spec = _spec_of(runner)
+        if spec is None or not spec.is_schedule or not self.home.active:
+            return {}
+        if (missed := self.home.missed_at(runner.key)) is None:
+            return {}
+        local = dt_util.as_local(missed)
+        return {
+            "state": "failing",
+            "reason": describe.text(
+                describe.language(self.hass),
+                "schedule_missed",
+                time=f"{local.hour:02d}:{local.minute:02d}",
+            ),
+            "problems": 1,
+            "items": card_items(
+                [ReportItem(ok=False, name=spec.name, kind=KIND_EVENT, since=missed)]
+            ),
+        }
 
     @staticmethod
     def _card_state(runner: Runner) -> str:

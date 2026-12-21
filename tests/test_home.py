@@ -995,15 +995,37 @@ async def test_a_missed_deadline_is_a_problem_until_it_happens(
     assert missed["summary"] == "Did not happen by 07:00"
     assert missed["items"][0]["kind"] == "event_missing"
     assert missed["items"][0]["since"] == "2026-12-14T15:00:00Z"
+
+    def card() -> dict[str, Any]:
+        return next(
+            w for w in entry.runtime_data.heartbeats.watches_payload() if w["id"] == key
+        )
+
+    # 0.7.3 review: the card says the same (never "Checked by WatchFor"
+    # beside the incident), with its missed row: the card words it itself.
+    shown = card()
+    assert (shown["state"], shown["reason"], shown["problems"]) == (
+        "failing",
+        "Did not happen by 07:00",
+        1,
+    )
+    assert [(i["kind"], i["since"]) for i in shown["items"]] == [
+        ("event_missing", "2026-12-14T15:00:00Z")
+    ]
+    assert "pending" not in shown
     # Still a problem after a reload (remembered), until it happens.
     assert await hass.config_entries.async_reload(entry.entry_id)
     await settle(hass, freezer, 1)
     assert check(last_report(home_ping), key)["status"] == "problem"
+    assert card()["state"] == "failing"
     hass.states.async_set(COFFEE, "on")
     await passes(hass, freezer, 6)
     happened = check(last_report(home_ping), key)
     assert happened["status"] == "ok"
     assert happened["summary"].startswith("Happened")
+    # Happened: no longer failing on the card either (WatchFor judges it).
+    assert card()["state"] != "failing"
+    assert not card()["items"]
     # The next morning it happened in time: no problem at 07:01.
     freezer.move_to("2026-12-15T14:30:00+00:00")
     hass.states.async_set(COFFEE, "off")
