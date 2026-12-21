@@ -541,6 +541,7 @@ export const pl: Strings = {
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "potwierdzony" : "niepotwierdzony"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "wszystkie potwierdzone" : acked ? `niepotwierdzone: ${open - acked}` : "brak potwierdzonych"),
   incidentsTitle: "Otwarte incydenty",
+  showInIncidents: "Pokaż w sekcji Otwarte incydenty",
   incidentOpen: "Otwarty incydent",
   incidentAcked: "Potwierdzony",
   incidentNotAcked: "Niepotwierdzony",

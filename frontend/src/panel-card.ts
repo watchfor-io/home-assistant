@@ -48,6 +48,7 @@ import {
   isCritical,
   isExpiringSoon,
   itemIncidents,
+  type ItemIncidents,
   panelInFilter,
   stillFailing,
   pulseState,
@@ -113,6 +114,8 @@ import { showDialog } from "./open-dialogs";
 const ADD_INTEGRATION = "/config/integrations/dashboard/add?domain=watchfor";
 /** 0.7: Settings › Repairs (a connection that can't add the home: Reconnect is there). */
 const REPAIRS_PATH = "/config/repairs";
+/** 0.7.3: a Needs attention row's "Incident open" chip asks the card listing Open incidents to show that incident. */
+const SHOW_INCIDENT = "watchfor-show-incident";
 /** 0.7: watches over the home's check limit named in the line; the rest behind "+N more" (keyboard too). */
 const OVER_LIMIT_NAMES = 3;
 
@@ -378,6 +381,7 @@ export class WatchforPanelCard extends LitElement {
     if (this._hass) this._attach();
     document.addEventListener("visibilitychange", this._onVisibility);
     window.addEventListener("watchfor-show-silenced", this._showSilenced);
+    window.addEventListener(SHOW_INCIDENT, this._onShowIncident);
     if (this._has("hero")) {
       heroAttached();
       this._heroCounted = true;
@@ -401,6 +405,7 @@ export class WatchforPanelCard extends LitElement {
     this._unsubs = [];
     document.removeEventListener("visibilitychange", this._onVisibility);
     window.removeEventListener("watchfor-show-silenced", this._showSilenced);
+    window.removeEventListener(SHOW_INCIDENT, this._onShowIncident);
     window.removeEventListener("keydown", this._onKey);
     if (this._heroCounted) {
       this._heroCounted = false;
@@ -1388,6 +1393,45 @@ export class WatchforPanelCard extends LitElement {
       : html`<span class="chip inc tone-${tone}" title=${full}>${icon(ICONS.incident)}<span class="ct">${t.incidentOpen}<span class="inc-state">&nbsp;· ${state}</span></span></span>`;
   }
 
+  /**
+   * 0.7.3 (owner): a Needs attention row's incident is a chip that shows it in Open incidents (scrolled to, focused,
+   * flashed once); Acknowledge and Resolve live only there. Not listed there (a filter, a search, or an incident only
+   * on the item): its details, whose Recent incidents has it.
+   */
+  private _incidentChipButton(inc: ItemIncidents, i: Item): TemplateResult {
+    const t = this._t;
+    const state = inc.acked ? t.incidentAcked : t.incidentNotAcked;
+    const tone = inc.acked ? "work" : inc.critical ? "error" : "warning";
+    const label = `${t.incidentOpen} · ${state}${inc.title ? ` — ${inc.title}` : ""}`;
+    return html`<button class="chip inc go-inc tone-${tone}" title=${`${label}. ${t.showInIncidents}`} aria-label=${`${label}. ${t.showInIncidents}`} @click=${() => this._showIncident(inc.show, i)}>${icon(ICONS.incident)}<span class="ct">${t.incidentOpen}<span class="inc-state">&nbsp;· ${state}</span></span></button>`;
+  }
+
+  private _showIncident(id: string | number | null, i: Item): void {
+    if (id !== null) {
+      const ev = new CustomEvent<{ id: string }>(SHOW_INCIDENT, { detail: { id: String(id) }, cancelable: true });
+      window.dispatchEvent(ev);
+      if (ev.defaultPrevented) return;
+    }
+    this._detail(i);
+  }
+
+  /** The card that lists the incident in Open incidents scrolls to it, focuses it and flashes it once. */
+  private _onShowIncident = (ev: Event): void => {
+    if (ev.defaultPrevented) return;
+    const id = (ev as CustomEvent<{ id: string }>).detail?.id;
+    if (!id) return;
+    const row = this.renderRoot.querySelector<HTMLElement>(`li.inc-row[data-inc="${CSS.escape(id)}"]`);
+    if (!row) return;
+    ev.preventDefault();
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+    row.focus({ preventScroll: true });
+    row.classList.remove("flash");
+    void row.offsetWidth;
+    row.classList.add("flash");
+    window.setTimeout(() => row.classList.remove("flash"), 1800);
+  };
+
   private _incidents(b: Base): TemplateResult {
     const t = this._t;
     const vis = this._vis;
@@ -1421,7 +1465,7 @@ export class WatchforPanelCard extends LitElement {
             const url = safeUrl(r.url ?? r.source?.url ?? null);
             const rowTone = incidentRowTone(r);
             const writes = admin && changesWatchfor(b.entries, r.entryId);
-            return html`<li class="inc-row tone-${rowTone}">
+            return html`<li class="inc-row tone-${rowTone}" data-inc=${String(r.id)} tabindex="-1">
               <span class="status-icon">${r.acknowledged ? icon(ICONS.incident) : this._pulse(rowTone === "error" ? "problem" : "warning", true, true)}</span>
               <span class="inc-text">
                 <span class="inc-title">${r.title}</span>
@@ -1461,8 +1505,6 @@ export class WatchforPanelCard extends LitElement {
       .sort((a, c) => this._attOrder(b, a, c));
     // Rows kept only for an Undo don't count: nothing there needs attention any more.
     const settled = (i: Item) => !needsAttention(i) && !itemIncident(i);
-    // 0.7: a limited connection can't acknowledge or resolve the incidents listed here: said once.
-    const limited = this._admin ? rows.filter((i) => !!itemIncidents(b, i)).map((i) => accessNoteFor(b.entries, i.entryId, goneStrings(this._lang))).find((x) => !!x) : null;
     // 0.7: a crossed host limit (not under a tile filter; under a search when it matches).
     const hv = this._host(b);
     const hs = hostStrings(this._lang);
@@ -1522,7 +1564,7 @@ export class WatchforPanelCard extends LitElement {
     });
     return html`<section class="panel att-panel" aria-labelledby="wf-att">
       ${this._head(ICONS.warning, t.needsAttention, count ? html`<span class="count tone-${tone}">${count}</span>` : nothing, tone)}
-      ${limited ? this._accessNote(limited) : nothing}
+      
       ${rows.length || hostRow || cantRow || slotRow !== nothing
         ? html`<ul class="att">${slotRow}${rows.filter((i) => i.severity === "problem").map((i) => this._attRow(i, rows.length <= 4 && i === firstExpandable))}${cantFirst ? cantRow : nothing}${hostRow ?? nothing}${rows
             .filter((i) => i.severity !== "problem")
@@ -1976,9 +2018,6 @@ export class WatchforPanelCard extends LitElement {
       sinceMs = toMillis(itemIncident(i)?.started_at ?? null);
     }
     const since = sinceLabel(sinceMs, this._now, t, this._lang, this._h12);
-    const admin = !!this._hass?.user?.is_admin;
-    // 0.7: acknowledge and resolve only with a connection that may change WatchFor (said once in the panel).
-    const writes = admin && !!this._base && changesWatchfor(this._base.entries, i.entryId);
     const url = safeUrl(i.url);
     const expandable = (!!d && d.items.length > 0) || (i.kind === "watches" && hasGoneFacts(i.w));
     // 0.7.2: a Zigbee coordinator away holds its verdicts: a muted line under its summary.
@@ -1997,13 +2036,7 @@ export class WatchforPanelCard extends LitElement {
           ${expandable ? icon(open ? ICONS.chevronUp : ICONS.chevronDown, "icon chev") : nothing}
         </button>
         <div class="att-actions">
-          ${inc ? this._incidentChip(inc.acked, inc.title, false, inc.critical) : nothing}
-          ${inc && inc.ackTarget !== null && writes
-            ? html`<button class="btn sm" title=${t.ackHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._ack(e, inc.ackTarget!, i.entryId)} aria-label=${`${t.acknowledge}: ${inc.title ?? i.name}`}>${this._busy === `ack:${inc.ackTarget}` ? t.acknowledging : t.acknowledge}</button>`
-            : nothing}
-          ${inc && inc.count === 1 && inc.target !== null && writes
-            ? html`<button class="btn text sm" title=${t.resolveHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, inc.target!, i.entryId, inc.title ?? i.name, i)} aria-label=${`${t.resolve}: ${inc.title ?? i.name}`}>${this._busy === `res:${inc.target}` ? t.resolving : t.resolve}</button>`
-            : nothing}
+          ${inc ? this._incidentChipButton(inc, i) : nothing}
           <button class="icon-btn" @click=${() => this._detail(i)} title=${t.details} aria-label=${`${t.details}: ${i.name}`}>${icon(ICONS.chevronRight)}</button>
           ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}: ${i.name}`}>${icon(ICONS.open)}</a>` : nothing}
         </div>

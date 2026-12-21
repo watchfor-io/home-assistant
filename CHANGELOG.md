@@ -30,6 +30,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   (never "0 of 8 OK").
 - An open incident in a watch's Recent incidents says how long it has been
   open ("open for 25 min"); when it started is on hover.
+- **In Needs attention, a row's "Incident open" chip takes you to its
+  incident** in Open incidents (scrolled to and highlighted; from the
+  keyboard too). Acknowledge and Resolve are only there now, once per
+  incident, never twice on the same screen.
 - Lithuanian: "1 reikia dėmesio" puts the count first, like the other
   languages, so it never wraps alone onto its own line. Spanish: the
   Servers tile says "En línea".

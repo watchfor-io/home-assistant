@@ -533,6 +533,7 @@ export const de: Strings = {
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "quittiert" : "nicht quittiert"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "alle quittiert" : acked ? `${open - acked} nicht quittiert` : "keiner quittiert"),
   incidentsTitle: "Offene Vorfälle",
+  showInIncidents: "In „Offene Vorfälle“ zeigen",
   incidentOpen: "Vorfall offen",
   incidentAcked: "Quittiert",
   incidentNotAcked: "Nicht quittiert",

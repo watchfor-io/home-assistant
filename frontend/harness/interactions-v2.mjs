@@ -262,13 +262,14 @@ await p3.close();
   await p8.goto(`${base}?view=v2&scenario=owner&variant=twoinc&push=0`);
   await p8.waitForFunction(() => window.__wf?.ready === true);
   await p8.waitForTimeout(600);
-  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => (c._config.parts ?? []).includes("attention")));
+  // 0.7.3 (owner): Resolve lives only in Open incidents.
+  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => (c._config.parts ?? []).includes("incidents")));
   const row = p8.locator("watchfor-panel-card").nth(idx);
-  await row.locator(".att-actions button", { hasText: /^Resolve$/ }).first().click();
+  await row.locator(".inc-side button", { hasText: /^Resolve$/ }).first().click();
   await p8.waitForTimeout(300);
-  check("(setup) confirm open in the attention row", await row.locator("watchfor-confirm dialog").evaluate((d) => d.open));
-  // Data/filter change empties the row card while asking.
-  await p8.evaluate((i) => { const c = [...document.querySelectorAll("watchfor-panel-card")][i]; c._vs = { query: "", filter: "incidents" }; }, idx);
+  check("(setup) confirm open in Open incidents", await row.locator("watchfor-confirm dialog").evaluate((d) => d.open));
+  // Data/filter change empties the card while asking.
+  await p8.evaluate((i) => { const c = [...document.querySelectorAll("watchfor-panel-card")][i]; c._vs = { query: "", filter: "expiring" }; }, idx);
   await p8.waitForTimeout(300);
   check("a card with an open confirmation stays visible", await row.evaluate((c) => !c.hasAttribute("hidden")));
   await row.locator("watchfor-confirm dialog").getByRole("button", { name: "Cancel" }).click();

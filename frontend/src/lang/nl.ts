@@ -544,6 +544,7 @@ export const nl: Strings = {
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "bevestigd" : "niet bevestigd"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "alle bevestigd" : acked ? `${open - acked} niet bevestigd` : "geen enkele bevestigd"),
   incidentsTitle: "Open incidenten",
+  showInIncidents: "Tonen in Open incidenten",
   incidentOpen: "Open incident",
   incidentAcked: "Bevestigd",
   incidentNotAcked: "Niet bevestigd",

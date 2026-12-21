@@ -372,6 +372,8 @@ export interface Strings {
   kpiIncidentsSub(name: string, acked: boolean): string;
   kpiIncidentsMany(open: number, acked: number): string;
   incidentsTitle: string;
+  /** 0.7.3: a Needs attention row's "Incident open" chip, read out: it shows its incident in Open incidents. */
+  showInIncidents: string;
   incidentOpen: string;
   incidentAcked: string;
   incidentNotAcked: string;
@@ -923,6 +925,7 @@ const en: Strings = {
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "acknowledged" : "not acknowledged"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "all acknowledged" : acked ? `${open - acked} not acknowledged` : "none acknowledged"),
   incidentsTitle: "Open incidents",
+  showInIncidents: "Show in Open incidents",
   incidentOpen: "Incident open",
   incidentAcked: "Acknowledged",
   incidentNotAcked: "Not acknowledged",
@@ -1522,6 +1525,7 @@ const lt: Strings = {
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "perimta" : "neperimta"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "visi perimti" : acked ? `neperimta: ${open - acked}` : "nė vienas neperimtas"),
   incidentsTitle: "Atviri incidentai",
+  showInIncidents: "Rodyti skiltyje „Atviri incidentai“",
   incidentOpen: "Atviras incidentas",
   incidentAcked: "Perimtas",
   incidentNotAcked: "Neperimtas",

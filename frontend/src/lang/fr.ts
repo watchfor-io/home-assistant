@@ -524,6 +524,7 @@ export const fr: Strings = {
   kpiIncidentsMany: (open, ackedCount) =>
     ackedCount === open ? (open === 1 ? "acquitté" : "tous acquittés") : ackedCount ? `${open - ackedCount} non ${acked(open - ackedCount)}` : "aucun acquitté",
   incidentsTitle: "Incidents ouverts",
+  showInIncidents: "Afficher dans Incidents ouverts",
   incidentOpen: "Incident ouvert",
   incidentAcked: "Acquitté",
   incidentNotAcked: "Non acquitté",

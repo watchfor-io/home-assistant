@@ -547,6 +547,7 @@ export const es: Strings = {
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "reconocido" : "sin reconocer"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "todos reconocidos" : acked ? `${open - acked} sin reconocer` : "ninguno reconocido"),
   incidentsTitle: "Incidentes abiertos",
+  showInIncidents: "Mostrar en Incidentes abiertos",
   incidentOpen: "Incidente abierto",
   incidentAcked: "Reconocido",
   incidentNotAcked: "Sin reconocer",

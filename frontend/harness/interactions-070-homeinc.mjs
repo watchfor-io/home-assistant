@@ -49,8 +49,10 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
   const row = devRow(pg);
   check("not acknowledged: 'Incident open · Not acknowledged'", /Incident open\s·\sNot acknowledged/.test(await text(row)));
   check("…the pulse pings", ((await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "").includes("ping"));
-  const ack = row.getByRole("button", { name: /^Acknowledge/ });
-  check("…with Acknowledge", (await ack.count()) === 1);
+  // 0.7.3 (owner): Acknowledge lives only in Open incidents; the row has its chip.
+  check("…no Acknowledge on the row (it is in Open incidents)", (await row.getByRole("button", { name: /^Acknowledge/ }).count()) === 0);
+  const ack = card(pg, 1).locator(".inc-row").first().getByRole("button", { name: /^Acknowledge/ });
+  check("…Acknowledge in Open incidents", (await ack.count()) === 1);
   await ack.click();
   await pg.waitForTimeout(1000);
   const sent = await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.filter((s) => s.service === "acknowledge_incident").map((s) => s.data.incident_id));
@@ -63,8 +65,8 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
 {
   const pg = await open("variant=homeinc-open&lang=lt");
   const row = card(pg, 2).locator(".att-panel li.att-row", { hasText: "Prietaisų būklė" }).first();
-  const ack = row.getByRole("button", { name: /^Perimti/ });
-  check("lt: 'Prietaisų būklė' (its check: 'Devices offline') keeps its incident and Acknowledge", (await row.count()) === 1 && (await ack.count()) === 1, (await text(row)).slice(0, 120));
+  const ack = card(pg, 1).locator(".inc-row").first().getByRole("button", { name: /^Perimti/ });
+  check("lt: 'Prietaisų būklė' (its check: 'Devices offline') keeps its incident chip; Acknowledge in Open incidents", (await row.count()) === 1 && (await row.locator("button.chip.go-inc").count()) === 1 && (await ack.count()) === 1, (await text(row)).slice(0, 120));
   await ack.click();
   await pg.waitForTimeout(1000);
   const sent = await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.filter((s) => s.service === "acknowledge_incident").map((s) => s.data.incident_id));

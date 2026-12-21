@@ -2072,6 +2072,45 @@ export const panelStyles = css`
   .chip.inc .icon {
     flex: none;
   }
+  /* 0.7.3 (owner): a Needs attention row's incident chip is a button: it shows the incident in Open incidents. */
+  button.chip.go-inc {
+    border: 0;
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button.chip.go-inc:hover {
+    background: color-mix(in srgb, var(--tone, var(--wf-neutral)) 24%, transparent);
+  }
+  button.chip.go-inc:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+  /* The incident it shows: focused (a ring only from the keyboard) and flashed once. */
+  .inc-row:focus {
+    outline: none;
+  }
+  .inc-row:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+  .inc-row.flash {
+    animation: wf-inc-flash 1.8s ease-out;
+  }
+  @keyframes wf-inc-flash {
+    0%,
+    35% {
+      background: color-mix(in srgb, var(--tone) 24%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 55%, transparent);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .inc-row.flash {
+      animation: none;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 55%, transparent);
+    }
+  }
   .wi {
     grid-column: 1 / -1;
     display: flex;
@@ -2207,20 +2246,10 @@ export const panelStyles = css`
     .kpis > :last-child:nth-child(odd) {
       grid-column: 1 / -1;
     }
-    /* 0.7.1 (owner: a chip is one line): an incident's chip on a line of its own (whole), its buttons under it. */
+    /* 0.7.3: the incident's chip and the row's icon buttons on one line (Acknowledge and Resolve are in Open incidents
+       now); the chip wraps whole when it has to (owner: a chip is one line, never a lone arrow under it). */
     .att-row.heavy .att-actions {
-      row-gap: 0;
-    }
-    .att-row.heavy .att-actions::before {
-      content: "";
-      flex-basis: 100%;
-      order: 1;
-    }
-    .att-row.heavy .att-actions > :not(.chip) {
-      order: 2;
-    }
-    .att-row.heavy .att-actions > .chip.inc {
-      margin-bottom: 6px;
+      flex-wrap: nowrap;
     }
     .kpi {
       padding: 10px 12px;

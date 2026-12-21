@@ -551,6 +551,7 @@ export const ptBR: Strings = {
   kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "reconhecido" : "não reconhecido"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "todos reconhecidos" : acked ? notAcked(open - acked) : "nenhum reconhecido"),
   incidentsTitle: "Incidentes abertos",
+  showInIncidents: "Mostrar em Incidentes abertos",
   incidentOpen: "Incidente aberto",
   incidentAcked: "Reconhecido",
   incidentNotAcked: "Não reconhecido",

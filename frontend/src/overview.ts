@@ -129,6 +129,11 @@ export interface ItemIncidents {
   target: string | number | null;
   /** An unacknowledged one is critical (red); otherwise warnings only (amber). */
   critical: boolean;
+  /**
+   * 0.7.3 (owner): the one its "Incident open" chip shows in Open incidents (the newest nobody acknowledged, else the
+   * first), or null when it isn't listed there (an incident only on the item: its chip opens its details).
+   */
+  show: string | number | null;
 }
 
 /** Red or amber from an incident's severity: missing or "critical" is red, anything else amber (see model.ts). */
@@ -140,7 +145,7 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
     const inc = itemIncident(i);
     if (!inc) return null;
     const acked = !!inc.acknowledged;
-    return { count: 1, ackedCount: acked ? 1 : 0, acked, title: inc.title ?? null, ackTarget: acked ? null : inc.id, target: inc.id, critical: !acked && isCritical(inc.severity) };
+    return { count: 1, ackedCount: acked ? 1 : 0, acked, title: inc.title ?? null, ackTarget: acked ? null : inc.id, target: inc.id, critical: !acked && isCritical(inc.severity), show: null };
   }
   const open = rows.find((r) => !r.acknowledged) ?? null;
   const ackedCount = rows.filter((r) => r.acknowledged).length;
@@ -152,6 +157,7 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
     ackTarget: open?.id ?? null,
     target: rows.length === 1 ? rows[0]!.id : null,
     critical: rows.some((r) => !r.acknowledged && isCritical(r.severity)),
+    show: (open ?? rows[0]!).id,
   };
 }
 
