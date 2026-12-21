@@ -6,6 +6,8 @@ WATCHFOR_WRITE_FIXTURES=1 to write them again.
 - Device health with a low battery (WatchFor alerts on it as a warning) and
   with a critical one: the status card's headline says the row's word
   ("Device health: warning"), never "Device health failing" for a warning.
+- Two entries on different WatchFor servers whose incidents have the same
+  number: a Needs attention chip finds its own entry's incident.
 """
 
 from __future__ import annotations
@@ -19,10 +21,27 @@ from unittest.mock import AsyncMock
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.watchfor.api import HomeAlerting
+from custom_components.watchfor.const import (
+    CONF_HOME,
+    CONF_ORGANIZATION_ID,
+    CONF_ORGANIZATION_NAME,
+    CONF_SERVER,
+    DOMAIN,
+)
+from custom_components.watchfor.websocket import build_payload
 
-from .conftest import NOW, MockClient
+from .conftest import (
+    NOW,
+    MockClient,
+    entry_data,
+    entry_options,
+    make_config_entry,
+    setup_entry,
+)
 from .test_home import home_ping  # noqa: F401
 from .test_v071_bridge_hold import online, start, zigbee_entry
 from .test_v071_restart import at, shown
@@ -101,3 +120,50 @@ async def test_the_cards_battery_payloads(
     found["critical"] = critical
     fixture_part("device_health_battery", scrubbed(found, ids))
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_cards_two_servers_payload(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Two organizations on two WatchFor servers, each with its open incident 101 (on its API monitor)."""
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to(NOW)
+    first = await setup_entry(hass, make_config_entry())
+    second = await setup_entry(
+        hass,
+        MockConfigEntry(
+            domain=DOMAIN,
+            title="Self-hosted",
+            unique_id="org_self",
+            data=entry_data(
+                **{
+                    CONF_SERVER: "https://watchfor.example.net",
+                    CONF_ORGANIZATION_ID: "org_self",
+                    CONF_ORGANIZATION_NAME: "Self-hosted",
+                    CONF_HOME: None,
+                }
+            ),
+            options=entry_options(),
+            version=1,
+            minor_version=2,
+        ),
+    )
+    payload = build_payload(hass, None)
+    entries = {e["entry_id"]: e for e in payload["entries"]}
+    assert set(entries) == {first.entry_id, second.entry_id}
+    ids = {first.entry_id: "entry-cloud", second.entry_id: "entry-self"}
+    devices = sorted(dr.async_get(hass).devices, key=lambda d: sorted(d.identifiers))
+    ids |= {device.id: f"device-{n + 1}" for n, device in enumerate(devices)}
+    keep = ("entry_id", "organization", "monitors", "incidents", "open_incidents")
+    found = []
+    for entry in (first, second):
+        shown = entries[entry.entry_id]
+        # The same number on both servers (the collision the chip must survive).
+        assert [i["id"] for i in shown["incidents"]] == [101]
+        found.append({k: shown[k] for k in keep if k in shown})
+    fixture_part("two_servers", scrubbed({"entries": found}, ids))
+    for entry in (first, second):
+        await hass.config_entries.async_unload(entry.entry_id)

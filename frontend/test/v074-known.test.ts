@@ -8,10 +8,13 @@ import { describe, expect, it } from "vitest";
 import { goneStrings } from "../src/gone-i18n";
 import { LANGS, strings } from "../src/i18n";
 import { collectItems, type FilterOptions, summarize } from "../src/model";
+import { baseFor, itemIncidents } from "../src/overview";
 import { watchStateWord } from "../src/pending";
 import type { StatusPayload, WfWatch } from "../src/types";
 
-const FIXTURES = JSON.parse(readFileSync(fileURLToPath(new URL("./fixtures/v074-known.json", import.meta.url)), "utf8")) as Record<string, Record<string, WfWatch>>;
+const RAW = JSON.parse(readFileSync(fileURLToPath(new URL("./fixtures/v074-known.json", import.meta.url)), "utf8")) as Record<string, unknown>;
+const FIXTURES = RAW as Record<string, Record<string, WfWatch>>;
+const TWO_SERVERS = RAW.two_servers as StatusPayload;
 
 const payloadOf = (watch: WfWatch): StatusPayload => ({ entries: [{ entry_id: "entry-1", watches: [watch] }] });
 
@@ -52,5 +55,28 @@ describe("0.7.4: the status card's headline says the row's word", () => {
     expect(row).toBe(t.watchState.failing);
     expect(summary.headline).toBe(t.problems(1));
     expect(summary.issues).toEqual([t.issueFailing(item.name)]);
+  });
+});
+
+describe("0.7.4: two entries on different WatchFor servers, the same incident number", () => {
+  const t = strings("en");
+  const b = baseFor(TWO_SERVERS, { tags: [] }, t, "en", "en")!;
+  const apis = b.items.filter((i) => i.kind === "monitors" && i.id === "mon_api");
+
+  it("both incidents are listed, each its own row (its entry and its number)", () => {
+    expect(TWO_SERVERS.entries!.map((e) => e.incidents!.map((x) => x.id))).toEqual([[101], [101]]);
+    expect(b.incidents.map((r) => r.key).sort()).toEqual(["entry-cloud|101", "entry-self|101"]);
+  });
+
+  it("each row's chip shows its own entry's incident, never the other server's", () => {
+    expect(apis.map((i) => i.entryId).sort()).toEqual(["entry-cloud", "entry-self"]);
+    for (const i of apis) {
+      const inc = itemIncidents(b, i)!;
+      const row = b.incidents.find((r) => r.key === inc.show)!;
+      // The row Open incidents marks with data-inc=row.key (panel-card.ts) is this entry's.
+      expect(row.entryId).toBe(i.entryId);
+      expect(row.url).toContain(i.entryId === "entry-self" ? "watchfor.example.net" : "watchfor.io");
+    }
+    expect(new Set(apis.map((i) => itemIncidents(b, i)!.show)).size).toBe(2);
   });
 });

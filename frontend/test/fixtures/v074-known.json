@@ -148,5 +148,399 @@
         "watch_ok"
       ]
     }
+  },
+  "two_servers": {
+    "entries": [
+      {
+        "entry_id": "entry-cloud",
+        "organization": {
+          "id": "org_acme",
+          "name": "Acme Home",
+          "dashboard_url": "https://watchfor.io/dashboard/organization"
+        },
+        "monitors": [
+          {
+            "id": "mon_api",
+            "name": "API",
+            "type": "http",
+            "category": "website",
+            "target": "https://api.example.com/health",
+            "status": "down",
+            "response_time_ms": null,
+            "uptime_pct_30d": null,
+            "last_check_at": null,
+            "ssl_days_left": 12,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": {
+              "id": 101,
+              "url": "https://watchfor.io/dashboard/organization/incidents/101",
+              "title": "API: Status code",
+              "started_at": "2026-12-11T09:00:00+00:00",
+              "acknowledged": false,
+              "severity": "critical"
+            },
+            "entity_id": "binary_sensor.api_status",
+            "device_id": "device-5",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "certificate_expires",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "prod"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/mon_api",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "mon_new",
+            "name": "New DNS",
+            "type": "dns",
+            "category": "dns",
+            "target": "example.org",
+            "status": "pending",
+            "response_time_ms": null,
+            "uptime_pct_30d": null,
+            "last_check_at": null,
+            "ssl_days_left": null,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.new_dns_status",
+            "device_id": "device-9",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/mon_new",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "mon_hb",
+            "name": "Nightly job",
+            "type": "heartbeat",
+            "category": "heartbeat",
+            "target": "",
+            "status": "paused",
+            "response_time_ms": null,
+            "uptime_pct_30d": null,
+            "last_check_at": null,
+            "ssl_days_left": null,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.nightly_job_status",
+            "device_id": "device-7",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/mon_hb",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "mon_ssl",
+            "name": "Certificate",
+            "type": "ssl",
+            "category": "ssl",
+            "target": "example.com",
+            "status": "up",
+            "response_time_ms": null,
+            "uptime_pct_30d": null,
+            "last_check_at": null,
+            "ssl_days_left": 30,
+            "ssl_expires_at": "2027-01-10T13:00:00+00:00",
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.certificate_status",
+            "device_id": "device-11",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "certificate_expires",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/mon_ssl",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "mon_web",
+            "name": "Website",
+            "type": "http",
+            "category": "website",
+            "target": "https://example.com",
+            "status": "up",
+            "response_time_ms": 123,
+            "uptime_pct_30d": 99.95,
+            "last_check_at": "2026-12-11T11:59:30+00:00",
+            "ssl_days_left": 45,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.website_status",
+            "device_id": "device-13",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "certificate_expires",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.io/dashboard/organization/monitors/mon_web",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          }
+        ],
+        "incidents": [
+          {
+            "id": 101,
+            "title": "API: Status code",
+            "monitor_id": "mon_api",
+            "monitor_name": "API",
+            "rule_name": "Status code",
+            "check_key": null,
+            "home_words": false,
+            "lang": "en",
+            "missed_time": null,
+            "severity": "critical",
+            "acknowledged": false,
+            "started_at": "2026-12-11T09:00:00+00:00",
+            "reason": "HTTP 500 from origin",
+            "url": "https://watchfor.io/dashboard/organization/incidents/101"
+          }
+        ],
+        "open_incidents": 1
+      },
+      {
+        "entry_id": "entry-self",
+        "organization": {
+          "id": "org_self",
+          "name": "Self-hosted",
+          "dashboard_url": "https://watchfor.example.net/dashboard/organization"
+        },
+        "monitors": [
+          {
+            "id": "mon_api",
+            "name": "API",
+            "type": "http",
+            "category": "website",
+            "target": "https://api.example.com/health",
+            "status": "down",
+            "response_time_ms": null,
+            "uptime_pct_30d": null,
+            "last_check_at": null,
+            "ssl_days_left": 12,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": {
+              "id": 101,
+              "url": "https://watchfor.example.net/dashboard/organization/incidents/101",
+              "title": "API: Status code",
+              "started_at": "2026-12-11T09:00:00+00:00",
+              "acknowledged": false,
+              "severity": "critical"
+            },
+            "entity_id": "binary_sensor.api_status_2",
+            "device_id": "device-6",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "certificate_expires",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "prod"
+            ],
+            "dashboard_url": "https://watchfor.example.net/dashboard/organization/monitors/mon_api",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "mon_new",
+            "name": "New DNS",
+            "type": "dns",
+            "category": "dns",
+            "target": "example.org",
+            "status": "pending",
+            "response_time_ms": null,
+            "uptime_pct_30d": null,
+            "last_check_at": null,
+            "ssl_days_left": null,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.new_dns_status_2",
+            "device_id": "device-10",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [],
+            "dashboard_url": "https://watchfor.example.net/dashboard/organization/monitors/mon_new",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "mon_hb",
+            "name": "Nightly job",
+            "type": "heartbeat",
+            "category": "heartbeat",
+            "target": "",
+            "status": "paused",
+            "response_time_ms": null,
+            "uptime_pct_30d": null,
+            "last_check_at": null,
+            "ssl_days_left": null,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.nightly_job_status_2",
+            "device_id": "device-8",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [],
+            "dashboard_url": "https://watchfor.example.net/dashboard/organization/monitors/mon_hb",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "mon_ssl",
+            "name": "Certificate",
+            "type": "ssl",
+            "category": "ssl",
+            "target": "example.com",
+            "status": "up",
+            "response_time_ms": null,
+            "uptime_pct_30d": null,
+            "last_check_at": null,
+            "ssl_days_left": 30,
+            "ssl_expires_at": "2027-01-10T13:00:00+00:00",
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.certificate_status_2",
+            "device_id": "device-12",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "certificate_expires",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.example.net/dashboard/organization/monitors/mon_ssl",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          },
+          {
+            "id": "mon_web",
+            "name": "Website",
+            "type": "http",
+            "category": "website",
+            "target": "https://example.com",
+            "status": "up",
+            "response_time_ms": 123,
+            "uptime_pct_30d": 99.95,
+            "last_check_at": "2026-12-11T11:59:30+00:00",
+            "ssl_days_left": 45,
+            "ssl_expires_at": null,
+            "domain_days_left": null,
+            "domain_expires_at": null,
+            "open_incident": null,
+            "entity_id": "binary_sensor.website_status_2",
+            "device_id": "device-14",
+            "triggers": [
+              "went_down",
+              "recovered",
+              "certificate_expires",
+              "incident_opened",
+              "incident_acknowledged",
+              "incident_resolved"
+            ],
+            "tags": [
+              "home-assistant"
+            ],
+            "dashboard_url": "https://watchfor.example.net/dashboard/organization/monitors/mon_web",
+            "maintenance": false,
+            "last_check_failed": false,
+            "in_home_assistant": true
+          }
+        ],
+        "incidents": [
+          {
+            "id": 101,
+            "title": "API: Status code",
+            "monitor_id": "mon_api",
+            "monitor_name": "API",
+            "rule_name": "Status code",
+            "check_key": null,
+            "home_words": false,
+            "lang": "en",
+            "missed_time": null,
+            "severity": "critical",
+            "acknowledged": false,
+            "started_at": "2026-12-11T09:00:00+00:00",
+            "reason": "HTTP 500 from origin",
+            "url": "https://watchfor.example.net/dashboard/organization/incidents/101"
+          }
+        ],
+        "open_incidents": 1
+      }
+    ]
   }
 }

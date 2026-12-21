@@ -5,6 +5,7 @@ import { REAL_CHOICES, keyOf, realBackupWatch, realEntries, realZigbeeWatch, sta
 import realStatus from "./fixtures/real/status.json" with { type: "json" };
 import V074_APPS from "../test/fixtures/v074-app-grace.json" with { type: "json" };
 import V074_MATTER from "../test/fixtures/v074-matter.json" with { type: "json" };
+import V074_KNOWN from "../test/fixtures/v074-known.json" with { type: "json" };
 
 /* ------------------------------------------------------------------ */
 /* ha-card stand-in (same styles as HA's ha-card) */
@@ -1543,6 +1544,9 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
   // 0.7, one mode: ?access=home_only|read (a limited connection), ?overlimit=N (watches over the home's 64 checks),
   // ?homesoff=1 (WatchFor Homes not available for the organization: no home, nothing sent).
   const qs = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
+  // 0.7.4: ?v074=two_servers: two organizations on two WatchFor servers, each with its open incident 101 on its API
+  // monitor (as the integration sends them: test/fixtures/v074-known.json, written by tests/test_v074_known_card.py).
+  if (qs.get("v074") === "two_servers") entries = JSON.parse(JSON.stringify(V074_KNOWN.two_servers.entries));
   const access = qs.get("access");
   const over = Number(qs.get("overlimit") || 0);
   // Batch 2: ?homeblocked=1 (POST /homes said 403: Repairs offers Reconnect), ?sysrows=1 (System health's own rows:

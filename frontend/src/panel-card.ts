@@ -1425,16 +1425,19 @@ export class WatchforPanelCard extends LitElement {
     return html`<button class="chip inc go-inc tone-${tone}" title=${tip} aria-label=${tip} @click=${() => this._showIncident(inc.show, i)}>${icon(ICONS.incident)}<span class="ct">${t.incidentOpen}<span class="inc-state">&nbsp;· ${state}</span></span></button>`;
   }
 
-  private _showIncident(id: string | number | null, i: Item): void {
+  private _showIncident(id: string | null, i: Item): void {
     if (id !== null) {
-      const ev = new CustomEvent<{ id: string }>(SHOW_INCIDENT, { detail: { id: String(id) }, cancelable: true });
+      const ev = new CustomEvent<{ id: string }>(SHOW_INCIDENT, { detail: { id }, cancelable: true });
       window.dispatchEvent(ev);
       if (ev.defaultPrevented) return;
     }
     this._detail(i);
   }
 
-  /** The card that lists the incident in Open incidents scrolls to it, focuses it and flashes it once. */
+  /**
+   * The card that lists the incident in Open incidents scrolls to it, focuses it and flashes it once. 0.7.4: found by
+   * its row's key (entry and number), never by its number only.
+   */
   private _onShowIncident = (ev: Event): void => {
     if (ev.defaultPrevented) return;
     const id = (ev as CustomEvent<{ id: string }>).detail?.id;
@@ -1490,7 +1493,7 @@ export class WatchforPanelCard extends LitElement {
             const url = safeUrl(r.url ?? r.source?.url ?? null);
             const rowTone = incidentRowTone(r);
             const writes = admin && changesWatchfor(b.entries, r.entryId);
-            return html`<li class="inc-row tone-${rowTone}" data-inc=${String(r.id)} tabindex="-1">
+            return html`<li class="inc-row tone-${rowTone}" data-inc=${r.key} tabindex="-1">
               <span class="status-icon">${r.acknowledged ? icon(ICONS.incident) : this._pulse(rowTone === "error" ? "problem" : "warning", true, true)}</span>
               <span class="inc-text">
                 <span class="inc-title">${r.title}</span>
