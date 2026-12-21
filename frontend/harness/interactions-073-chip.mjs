@@ -134,6 +134,43 @@ for (const [lang, w] of Object.entries(WORDS)) {
   await pg.close();
 }
 
+// 0.7.3: the Zigbee watch covering only a ZHA that hasn't run since the start: grey "Not running", never an endless
+// "Checking"; not an outage, so it never holds "All good" back.
+for (const [lang, word, good, count] of [
+  ["en", "Not running", "All good", "8 of 9 OK"],
+  ["lt", "Neveikia", "Viskas gerai", "8 iš 9 gerai"],
+]) {
+  const pg = await open(`variant=allok&zha=notrun&lang=${lang}`);
+  const tile = card(pg, 2).locator('button.wtile[data-watch="zigbee"]');
+  const cls = (await tile.getAttribute("class")) ?? "";
+  const ws = await text(tile.locator(".ws"));
+  check(`${lang}: the Zigbee tile says '${word}', grey`, ws === word && cls.includes("tone-neutral"), `${ws} | ${cls}`);
+  const hero = await text(card(pg, 0).locator(".headline, h1, .h-title").first());
+  check(`${lang}: the hero still says '${good}' (not an outage)`, hero.includes(good), hero);
+  // The Home health tile: its count, and the state in a word under it, never a "checking" that never ends.
+  const kpi = card(pg, 0).locator(".kpi").nth(1);
+  const kv = await text(kpi.locator(".k-value"));
+  const ks = await text(kpi.locator(".k-sub"));
+  check(`${lang}: Home health reads '${count}' · '${word.toLocaleLowerCase(lang)}'`, kv.includes(count) && ks === word.toLocaleLowerCase(lang), `${kv} | ${ks}`);
+  await pg.close();
+}
+
+// 0.7.3 review: Home health's word under its count keeps names whole ("checked by WatchFor", never "watchfor"), and a
+// ZHA not run is said before a deadline watch WatchFor judges (that one is never news).
+for (const [lang, sched, both] of [
+  ["en", "checked by WatchFor", "not running"],
+  ["lt", "tikrina WatchFor", "neveikia"],
+]) {
+  let pg = await open(`variant=allok&sched=1&lang=${lang}`);
+  let ks = await text(card(pg, 0).locator(".kpi").nth(1).locator(".k-sub"));
+  check(`${lang}: a deadline watch only: Home health says '${sched}'`, ks.endsWith(sched), ks);
+  await pg.close();
+  pg = await open(`variant=allok&sched=1&zha=notrun&lang=${lang}`);
+  ks = await text(card(pg, 0).locator(".kpi").nth(1).locator(".k-sub"));
+  check(`${lang}: and a ZHA not run: '${both}'`, ks.endsWith(both), ks);
+  await pg.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");

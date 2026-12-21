@@ -75,9 +75,9 @@ import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
 import { hasGoneFacts } from "./gone";
 import { goneStrings } from "./gone-i18n";
-import { checkingWord, graceLine, pendingTileNote, startingIncidentLines, startingLine, watchStateWord } from "./pending";
+import { checkingWord, graceLine, pendingTileNote, startingIncidentLines, startingLine, stillChecking, watchStateWord } from "./pending";
 import { zigbeeHeldLine, zigbeeHeldState } from "./zigbee-held";
-import { itemPhrase, phraseOn, watchNames, type ItemPhrase } from "./item-phrase";
+import { itemPhrase, lowerFirst, phraseOn, watchNames, type ItemPhrase } from "./item-phrase";
 import { dotGlue, glueText, NBSP } from "./nbsp";
 import { certsHeader } from "./certs-header";
 import { incidentCheckWords } from "./check-phrase";
@@ -890,6 +890,13 @@ export class WatchforPanelCard extends LitElement {
     if (pending.some((i) => i.w.pending === "starting")) return goneStrings(this._lang).checkingSoon;
     const gone = pending.filter((i) => i.w.pending === "sensors_unavailable").length;
     if (gone) return cantCheckStrings(this._lang).unavailableCount(gone);
+    // 0.7.3: nothing still being checked, only a settled one (a ZHA not run since the start): its own word ("not
+    // running"), never a "checking" that would never end.
+    // 0.7.3 review: "not running" before "checked by WatchFor" (a ZHA away is news, a deadline watch never is), and only
+    // its first letter lowered: names keep theirs ("checked by WatchFor", never "watchfor").
+    const settledOf = pending.length > 0 && !pending.some((i) => stillChecking(i.w)) ? (pending.find((i) => i.w.pending === "zha_not_run") ?? pending[0]) : undefined;
+    const settled = settledOf ? goneStrings(this._lang).pendShort[settledOf.w.pending ?? ""] : undefined;
+    if (settled) return lowerFirst(settled, this._lang);
     return this._checkingWord(b, h).toLocaleLowerCase(this._lang);
   }
 

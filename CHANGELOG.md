@@ -64,6 +64,18 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   (it said "unknown", and WatchFor showed that beside the open incident).
   The incident closes once the coordinator is back and the sensors read
   fine.
+- The Zigbee coordinator watch covering only a ZHA that hasn't run since
+  Home Assistant started says so after the start ("ZHA hasn't run since
+  Home Assistant started", grey "Not running"), never an endless "Waiting
+  for the Zigbee coordinator to start". The watch still doesn't alert: a ZHA
+  entry left over after a move to Zigbee2MQTT reads the same (System health,
+  when on, still reports a ZHA that fails to start). The Home health tile
+  says "not running" under its count, not "checking". A ZHA the watch has
+  seen running on this install (kept across restarts) that doesn't come back
+  after a restart, a radio lost in an update, is down once the start's hold
+  is over: one alert, on the Zigbee coordinator watch (Device health doesn't
+  count the coordinator's devices offline too), as when ZHA stops while
+  Home Assistant runs.
 
 ### Known
 

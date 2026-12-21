@@ -750,8 +750,10 @@ without WatchFor it can't build itself.
   `unavailable`; in Zigbee2MQTT turn on *Settings › Availability*.
 - The Zigbee coordinator watch counts a ZHA entry only after it ran once
   since Home Assistant started (an entry that never loads is usually a
-  leftover after moving the radio to Zigbee2MQTT), or once it saw ZHA go
-  and ZHA hasn't run since. It keeps that across restarts, also while the
+  leftover after moving the radio to Zigbee2MQTT), once it saw ZHA go and
+  ZHA hasn't run since, or when it saw ZHA running on this install before
+  and ZHA doesn't come back after a restart (down once the start's hold is
+  over: a radio lost in an update). It keeps that across restarts, also while the
   watch is off, until ZHA runs again or is removed, or you leave ZHA out of
   the watch, so a leftover the watch once saw go stays reported until then.
   System health still reports it. Device health keeps its own such record of
@@ -759,8 +761,10 @@ without WatchFor it can't build itself.
   of the Zigbee watch, or Device health is off), until ZHA runs again. A
   watch turned back on judges every other coordinator from what it reads.
   Turned on for the first time while ZHA hasn't run since Home Assistant
-  started, the Zigbee watch says "Waiting for the Zigbee coordinator to
-  start" until ZHA runs: it can't tell a radio away from a leftover (System
+  started, the Zigbee watch says "ZHA hasn't run since Home Assistant
+  started" (grey, *Not running*; "Waiting for the Zigbee coordinator to
+  start" only during the start's hold) until ZHA runs, and tells WatchFor
+  nothing is known: it can't tell a radio away from a leftover (System
   health, when on, reports ZHA failing to start). Device health and your
   watches hold ZHA's devices and sensors on the same rule, so a radio
   unplugged while Home Assistant was off (never seen going) is reported as

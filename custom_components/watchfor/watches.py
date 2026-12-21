@@ -143,6 +143,7 @@ from .zigbee import (
     REPAIR,
     STARTING,
     ZHA_DOMAIN,
+    ZHA_RAN,
     ZigbeeCoordinator,
     async_find_coordinators,
     coordinator_status,
@@ -512,6 +513,12 @@ PENDING_ZIGBEE_AWAY: Final = "zigbee_away"
 # selected", never "No Zigbee coordinator found" nor a failing incident
 # (WatchFor is told OK, as a watch with nothing left to check).
 PENDING_NONE_SELECTED: Final = "none_selected"
+# 0.7.3, the card only: the Zigbee coordinator watch covers only a ZHA that
+# hasn't run since Home Assistant started, past the start's hold: grey "Not
+# running", never an endless "Checking". Not an outage (a ZHA entry left over
+# after moving the radio to Zigbee2MQTT reads the same): WatchFor is told
+# "zigbee_waiting", unknown, as before.
+PENDING_ZHA_NOT_RUN: Final = "zha_not_run"
 # 0.7.1 QA: a battery online whose level isn't a number ("nan"): the
 # Batteries view's own status ("No reading"), never "Offline".
 BATTERY_NO_READING: Final = "no_reading"
@@ -3617,6 +3624,9 @@ class ZigbeeEvaluator(Evaluator):
     when this watch saw it go and it hasn't run since: kept across restarts
     until it runs again, or until it is left out of this watch (or gone), so
     a real leftover this watch once saw go stays reported until then.
+    0.7.3 review: or one this watch saw running on this install before (kept
+    across restarts, ``zha_ran``) that doesn't come back after a start: a
+    radio lost in an update is down, never a leftover's grey "Not running".
     """
 
     def __init__(
@@ -3629,6 +3639,8 @@ class ZigbeeEvaluator(Evaluator):
         self._none_selected = False
         self._dirty = True
         self._down_since: dict[str, datetime] = {}
+        # 0.7.3 review: the ZHA coordinators seen running on this install.
+        self._ran_ever: set[str] = set()
         self._state_unsub: CALLBACK_TYPE | None = None
         # Since when the home has told WatchFor of this problem (QA final).
         self.problem_since: Callable[[], datetime | None] = lambda: None
@@ -3661,10 +3673,49 @@ class ZigbeeEvaluator(Evaluator):
         self._down_before = set(self._down_since)
         # 0.7.2 review (round 2): a ZHA down before the restart still counts.
         note_zha_down(self.hass, self._down_since)
-        return {"down_since": {k: v.isoformat() for k, v in self._down_since.items()}}
+        # 0.7.3 review: the ZHA coordinators it saw running on this install
+        # (none saved, as from an earlier version: none, so no alert). Turned
+        # on just now in a running Home Assistant: none either (from before it
+        # was off, maybe long ago: never an alert at once).
+        ran = data.get("zha_ran")
+        self._ran_ever = (
+            {key for key in ran if isinstance(key, str) and key not in self.excluded}
+            if isinstance(ran, list) and not self.fresh
+            else set()
+        )
+        # Review round 2: one that hasn't run since Home Assistant started is
+        # down from the start, in the shared record, before anything is
+        # judged: Device health holds its devices behind it (never "ZHA isn't
+        # running … disable or delete it" at the end of the start's hold), and
+        # this watch says it's down once the hold is over (0.7.2's ZHA down).
+        ran_now = self.hass.data.get(ZHA_RAN, {})
+        since = self.booted_at or dt_util.utcnow()
+        note_zha_down(
+            self.hass,
+            {
+                key: since
+                for key in self._ran_ever
+                if key not in ran_now and zha_still_down(self.hass, key)
+            },
+        )
+        return {
+            "down_since": {k: v.isoformat() for k, v in self._down_since.items()},
+            **({"zha_ran": sorted(self._ran_ever)} if self._ran_ever else {}),
+        }
+
+    def _note_ran(self, key: str) -> None:
+        """A ZHA coordinator seen running: kept for the next start (0.7.3 review)."""
+        if key not in self._ran_ever:
+            self._ran_ever.add(key)
+            self.memory.data["zha_ran"] = sorted(self._ran_ever)
+            self.memory.save()
 
     @override
     def forget_down(self) -> set[str]:
+        # 0.7.3 review: turned off, it forgets which ZHA it saw running.
+        self._ran_ever.clear()
+        if self.memory.data.pop("zha_ran", None) is not None:
+            self.memory.save()
         before = self.memory.data.get("down_since") or {}
         down = before | {k: v.isoformat() for k, v in self._down_since.items()}
         self._down_since.clear()
@@ -3726,6 +3777,12 @@ class ZigbeeEvaluator(Evaluator):
         # record: Device health may report it now, and it did run; only one
         # no longer there goes from it too.
         covered = {c.key for c in self._coordinators}
+        # 0.7.3 review: one left out, or no longer there, is no longer known
+        # to have run (taken back in later, it starts as never run).
+        if self._ran_ever - covered:
+            self._ran_ever &= covered
+            self.memory.data["zha_ran"] = sorted(self._ran_ever)
+            self.memory.save()
         if stale := [k for k in self._down_since if k not in covered]:
             for key in stale:
                 del self._down_since[key]
@@ -3784,7 +3841,10 @@ class ZigbeeEvaluator(Evaluator):
 
         for coordinator in coordinators:
             status = coordinator_status(self.hass, coordinator)
-            if coordinator.kind == KIND_ZHA and not zha_ran(self.hass, coordinator):
+            if coordinator.kind == KIND_ZHA and zha_ran(self.hass, coordinator):
+                # 0.7.3 review: kept for the next start (counted from it).
+                self._note_ran(coordinator.key)
+            elif coordinator.kind == KIND_ZHA:
                 # 0.7.2 review: seen running since Home Assistant started, as
                 # Device health and the watches count it (kept through a
                 # reload of this home).
@@ -3845,6 +3905,27 @@ class ZigbeeEvaluator(Evaluator):
         if problems:
             return WatchResult(False, ". ".join(problems), len(problems), tuple(items))
         if not running and not grace:
+            # 0.7.3: a ZHA that hasn't run since the start, once the start's
+            # hold is over (or at once when Home Assistant was already
+            # running): said as that, never "Waiting…" for ever.
+            # 0.7.3 review: one name once ("ZHA", never "ZHA and ZHA").
+            unseen = list(
+                dict.fromkeys(
+                    c.name
+                    for c in coordinators
+                    if c.kind == KIND_ZHA and not zha_ran(self.hass, c)
+                )
+            )
+            if unseen and (self.hold_until is None or now >= self.hold_until):
+                return WatchResult(
+                    None,
+                    describe.text(
+                        self.lang,
+                        "zigbee_not_run",
+                        names=describe.join_items(self.lang, unseen),
+                    ),
+                    pending=PENDING_ZHA_NOT_RUN,
+                )
             return WatchResult(
                 None,
                 describe.text(self.lang, "zigbee_waiting"),

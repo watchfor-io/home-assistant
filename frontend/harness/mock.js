@@ -1114,6 +1114,21 @@ export function ownerEntries(variant = "") {
       { id: "watch_bins", name: "Bins out by 7", kind: "custom", state: "failing", severity: "warning", reason: `Did not happen by ${hhmm}`, problems: 1, check_names: ["Bins out by 7"], items: [{ kind: "event_missing", ok: false, name: "Bins out by 7", since: iso(at.getTime()) }] },
     ];
   }
+  // 0.7.3: ?zha=notrun, the Zigbee coordinator watch covering only a ZHA that hasn't run since Home Assistant
+  // started, past the start's hold (the integration's words, in Home Assistant's language: the card's here).
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("zha") === "notrun") {
+    watchList = [
+      ...watchList.filter((w) => w.id !== "zigbee"),
+      { id: "zigbee", name: "Zigbee coordinator", kind: "preset", state: "unknown", reason: new URLSearchParams(location.search).get("lang") === "lt" ? "ZHA neveikė nuo Home Assistant paleidimo" : "ZHA hasn't run since Home Assistant started", pending: "zha_not_run", problems: 0, items: [], check_names: ["Zigbee coordinator"], check_keys: ["zigbee"] },
+    ];
+  }
+  // 0.7.3 review: ?sched=1, a "must happen by" watch with nothing missed: WatchFor judges it ("Checked by WatchFor").
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("sched") === "1") {
+    watchList = [
+      ...watchList,
+      { id: "watch_bins", name: "Bins out by 7", kind: "custom", state: "unknown", severity: "warning", reason: "Expected by 07:00", pending: "schedule", problems: 0, items: [], check_names: ["Bins out by 7"], check_keys: ["watch_bins"] },
+    ];
+  }
   const open = incidents.length;
   return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: variant === "reading" ? 6 : 0, open_incidents: open, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList, extras, ...sysFields }];
 }
