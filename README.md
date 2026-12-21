@@ -31,8 +31,8 @@ leave your home.
   check of your public address if you tick it.
 - **Encrypted:** all traffic is HTTPS, TLS 1.3 only.
 
-> **Beta.** It needs Home Assistant 2026.12 or newer (see the
-> [changelog](CHANGELOG.md)). Expect rough edges, and please report them in
+> It needs Home Assistant 2026.12 or newer (see the
+> [changelog](CHANGELOG.md)). Found a problem? Please report it in
 > [Issues](https://github.com/watchfor-io/home-assistant/issues).
 
 - **Watched from outside:** a heartbeat every minute; no heartbeat for 5
