@@ -33,7 +33,7 @@ export interface IgnoreContext {
 }
 
 export interface IgnoreChoice {
-  id: "media" | "only" | "device" | "snooze" | "integration" | "below" | "replaced" | "battery" | "entry_back" | "entry_24h" | "entry_good" | "sensor_back" | "sensor_24h" | "sensor_good" | "errors_calm" | "errors_good" | "addon_running" | "addon_good";
+  id: "media" | "only" | "device" | "snooze" | "integration" | "below" | "replaced" | "battery" | "dont_watch" | "entry_back" | "entry_24h" | "entry_good" | "sensor_back" | "sensor_24h" | "sensor_good" | "errors_calm" | "errors_good" | "addon_running" | "addon_good";
   label: string;
   /** A second line ("applies to all batteries"). */
   sub?: string;
@@ -313,10 +313,10 @@ export async function undoGhost(node: HTMLElement, hass: HomeAssistant, g: Ghost
   }
 }
 
-/** The ghost line's content (the host provides the <li>). */
-export function ghostLine(node: HTMLElement, hass: HomeAssistant | undefined, g: Ghost, t: Strings): TemplateResult {
+/** The ghost line's content (the host provides the <li>); 0.7.4: a host can take its Undo (to show it at once). */
+export function ghostLine(node: HTMLElement, hass: HomeAssistant | undefined, g: Ghost, t: Strings, undo?: (g: Ghost) => void): TemplateResult {
   return html`${icon(ICONS.ok)}<span class="dn ghost-t" role="status">${g.text}</span>${g.undo && hass
-    ? html`<button class="btn text sm undo" @click=${() => void undoGhost(node, hass, g, t)}>${t.undo}</button>`
+    ? html`<button class="btn text sm undo" @click=${() => (undo ? undo(g) : void undoGhost(node, hass, g, t))}>${t.undo}</button>`
     : html`<span></span>`}`;
 }
 
@@ -337,6 +337,8 @@ export class WatchforIgnore extends LitElement {
     t: { attribute: false },
     g: { attribute: false },
     caption: { attribute: false },
+    choices: { attribute: false },
+    more: { type: Boolean },
     _busy: { state: true },
     open: { type: Boolean, reflect: true },
   };
@@ -351,6 +353,10 @@ export class WatchforIgnore extends LitElement {
   declare g: GoneStrings | undefined;
   /** 0.7: a line at the top of the menu (and its name): "Ignore this sensor in all watches (2)". */
   declare caption: string;
+  /** 0.7.4: the menu's choices, when the host picks them (the Batteries table's ⋯ menu, its Ignore without "Don't watch"). */
+  declare choices: IgnoreChoice[] | undefined;
+  /** 0.7.4: a "⋯" button (More actions), not "Ignore". */
+  declare more: boolean;
   declare _busy: boolean;
   declare open: boolean;
 
@@ -362,9 +368,11 @@ export class WatchforIgnore extends LitElement {
     this.index = 0;
     this._busy = false;
     this.open = false;
+    this.more = false;
   }
 
   private get _choices(): IgnoreChoice[] {
+    if (this.choices) return this.choices;
     return this.item && this.ctx && this.t ? ignoreChoices(this.item, this.ctx, this.t, this.g) : [];
   }
 
@@ -428,11 +436,12 @@ export class WatchforIgnore extends LitElement {
     const t = this.t;
     const choices = this._choices;
     if (!t || !this.item || !choices.length) return nothing;
-    return html`<button class="ign" type="button" ?disabled=${this._busy} title=${t.ignoreTitle} aria-label=${`${t.ignore}${t.colon}${this.item.name}`}
+    const what = this.more ? t.moreActions : t.ignore;
+    return html`<button class="ign ${this.more ? "more" : ""}" type="button" ?disabled=${this._busy} title=${this.more ? t.moreActions : t.ignoreTitle} aria-label=${`${what}${t.colon}${this.item.name}`}
         aria-haspopup="menu" aria-expanded=${this.open ? "true" : "false"} @click=${this._toggle}>
-        ${icon(ICONS.hide)}<span class="lbl">${t.ignore}</span>
+        ${this.more ? icon(ICONS.more) : html`${icon(ICONS.hide)}<span class="lbl">${t.ignore}</span>`}
       </button>
-      <div class="menu" popover="auto" role="menu" aria-label=${`${this.caption || t.ignore}${t.colon}${this.item.name}`} @toggle=${this._toggled} @keydown=${this._keys}>
+      <div class="menu" popover="auto" role="menu" aria-label=${`${this.caption || what}${t.colon}${this.item.name}`} @toggle=${this._toggled} @keydown=${this._keys}>
         ${this.caption ? html`<div class="mcap" aria-hidden="true">${this.caption}</div>` : nothing}
         ${choices.map(
           (c) => html`<button type="button" role="menuitem" class="mi" data-choice=${c.id} @click=${() => void this._choose(c)}>
@@ -478,6 +487,12 @@ export class WatchforIgnore extends LitElement {
       button.ign .icon {
         width: 18px;
         height: 18px;
+      }
+      /* 0.7.4: the ⋯ button: a round 32 px icon button. */
+      button.ign.more {
+        justify-content: center;
+        width: 32px;
+        padding: 0;
       }
       .lbl {
         display: none;

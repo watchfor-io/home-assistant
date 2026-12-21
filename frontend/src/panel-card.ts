@@ -92,11 +92,12 @@ import {
   silencedSections,
   type SilencedRowView,
 } from "./silenced";
-import { addGhost, appPage, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, UNDO_MS, withGhosts, type Ghost, type IgnoreApplyDetail } from "./ignore";
+import { addGhost, appPage, dropGhost, ghostFor, ghostLine, ghostsOf, ignoreChoices, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, UNDO_MS, withGhosts, type Ghost, type IgnoreApplyDetail, type IgnoreChoice } from "./ignore";
 import { entryTarget } from "./entry-row";
 import { HOST_ICON, hostMatches, hostNeedsAttention, hostProblemShort, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
 import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
 import { withoutRepeatedCertificates } from "./hero-words";
+import { helpButton, helpDialog, helpSeen, helpStrings, helpStyles, loadHelpSeen, markHelpSeen } from "./help";
 import { incidentWhen } from "./incident-when";
 import { homeWatch, homeWatchStrings, renderWaitingRow } from "./home-watch";
 import { otherHomesStyles, renderOtherHomes } from "./other-homes";
@@ -226,6 +227,7 @@ export class WatchforPanelCard extends LitElement {
     _batFilter: { state: true },
     _batQuery: { state: true },
     _batShown: { state: true },
+    _helpShown: { state: true },
     _batOver: { state: true },
   };
   declare _config: PanelConfig | undefined;
@@ -258,6 +260,8 @@ export class WatchforPanelCard extends LitElement {
   declare _batFilter: BatteryFilter;
   declare _batQuery: string;
   declare _batShown: boolean;
+  /** 0.7.4: "How WatchFor works" is open (rendered only then). */
+  declare _helpShown: boolean;
   /** Batteries just ignored or no longer ignored here, shown so before the next report says it (by batteryKey). */
   declare _batOver: ReadonlyMap<string, BatteryOverride>;
 
@@ -312,10 +316,11 @@ export class WatchforPanelCard extends LitElement {
     this._batFilter = "all";
     this._batQuery = "";
     this._batShown = false;
+    this._helpShown = false;
     this._batOver = new Map();
   }
 
-  static override styles = [baseStyles, panelStyles, tidyGridStyles, hostStyles, cantCheckStyles, otherHomesStyles, batteryStyles];
+  static override styles = [baseStyles, panelStyles, tidyGridStyles, hostStyles, cantCheckStyles, otherHomesStyles, batteryStyles, helpStyles];
 
   static async getConfigElement(): Promise<HTMLElement> {
     await ensureHaForm();
@@ -436,6 +441,8 @@ export class WatchforPanelCard extends LitElement {
       this._unsubs.push(onPins((p) => (this._pins = p)));
       void loadPins(this._hass);
     }
+    // 0.7.4: How it works has its first-visit ring until this person opens it once.
+    if (this._has("hero")) void loadHelpSeen(this._hass).then(() => this.requestUpdate());
   }
 
   private _syncTicker(): void {
@@ -748,9 +755,9 @@ export class WatchforPanelCard extends LitElement {
       const rendered = parts.map((p) => this._renderPart(p, this._base!)).filter((x) => x.strings.join("").trim() !== "");
       // Needs attention and Home health side by side: always the same height.
       const eq = rendered.length === 2 && parts.includes("attention") && parts.includes("watches");
-      return html`<div class="row n${rendered.length} ${eq ? "eq" : ""}">${rendered}</div>${this._silDialog(this._base)}${this._batDialog(this._base)}`;
+      return html`<div class="row n${rendered.length} ${eq ? "eq" : ""}">${rendered}</div>${this._silDialog(this._base)}${this._batDialog(this._base)}${this._helpDialog(this._base)}`;
     }
-    return html`${this._renderPart(this._part, this._base)}${this._silDialog(this._base)}${this._batDialog(this._base)}`;
+    return html`${this._renderPart(this._part, this._base)}${this._silDialog(this._base)}${this._batDialog(this._base)}${this._helpDialog(this._base)}`;
   }
 
   private _renderPart(p: SinglePart, b: Base): TemplateResult {
@@ -1042,7 +1049,10 @@ export class WatchforPanelCard extends LitElement {
             <div class="meta" title=${absoluteTime(b.updatedAt, this._hass?.locale) ?? ""}>${[b.orgName, updated ? t.updated(updated) : null].filter(Boolean).join(" · ")}</div>
           </div>
         </div>
-        ${showSearch ? this._search(results) : nothing}
+        <div class="hero-tools ${showSearch ? "" : "no-search"}">
+          ${showSearch ? this._search(results) : nothing}
+          ${helpButton(helpStrings(this._lang), !helpSeen(), this._helpOpen)}
+        </div>
         ${this._admin
           ? html`<button class="icon-btn gear" aria-label=${t.settingsOpen} title=${t.settingsOpen} @click=${() => this._settings("menu")}>${icon(ICONS.settings)}</button>`
           : nothing}
@@ -2359,12 +2369,18 @@ export class WatchforPanelCard extends LitElement {
     if (!b) return;
     const reported = this._batReported(b);
     const dh = b.entries.find((e) => e.entry_id === entryId)?.watches?.find((w) => w.id === "device_health");
-    const next = batteryStatusesAfter(reported, entryId, changes, typeof dh?.battery_threshold === "number" ? dh.battery_threshold : 20);
+    // 0.7.4: from the rows as shown (an Undo before Home Assistant's report: the row the click before showed).
+    const shown = withBatteryOverrides(reported, this._batOver, Date.now());
+    const next = batteryStatusesAfter(shown, entryId, changes, typeof dh?.battery_threshold === "number" ? dh.battery_threshold : 20);
     if (!next.size) return;
     const id = ++this._batSeq;
     const was = new Map(reported.map((r) => [batteryKey(r), r.status]));
     const over = new Map(this._batOver);
-    for (const [k, status] of next) over.set(k, { status, from: was.get(k) ?? "", at: Date.now(), id, pending: true });
+    for (const [k, status] of next) {
+      // Back to what the report says: nothing to hold.
+      if (status === was.get(k)) over.delete(k);
+      else over.set(k, { status, from: was.get(k) ?? "", at: Date.now(), id, pending: true });
+    }
     this._batOver = over;
     this._batRefocus(changes);
     void done.then((ok) => {
@@ -2399,7 +2415,7 @@ export class WatchforPanelCard extends LitElement {
 
   /** The row's button changes under the pointer or the keyboard (Ignore ↔ Stop ignoring): focus stays on the row. */
   private _batRefocus(changes: Record<string, unknown>): void {
-    const entity = [changes.snooze_battery, changes.unsnooze_battery, changes.exclude_entity].find((x): x is string => typeof x === "string");
+    const entity = [changes.snooze_battery, changes.unsnooze_battery, changes.exclude_entity, changes.include_entity].find((x): x is string => typeof x === "string");
     if (!entity) return;
     void this.updateComplete.then(() => {
       const dlg = this.renderRoot.querySelector<HTMLDialogElement>("dialog.bat-dlg");
@@ -2409,6 +2425,25 @@ export class WatchforPanelCard extends LitElement {
       (row?.querySelector<HTMLElement>(".b-act button") ?? ign ?? row?.querySelector<HTMLElement>("button.b-name"))?.focus();
     });
   }
+
+  /** 0.7.4: Undo in the Batteries view shows the row as it was at once, as the change itself did (and its error). */
+  private _batUndo = (g: Ghost): void => {
+    const hass = this._hass;
+    dropGhost(g.watchKey, g.line);
+    if (!hass || !g.undo || !g.entryId) return;
+    const t = this._t;
+    const done = setSettings(hass, g.entryId, g.undo).then(
+      (r) => {
+        if (r.skipped?.length) toast(this, t.undoSkipped);
+        return true;
+      },
+      (err: unknown) => {
+        toast(this, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
+        return false;
+      },
+    );
+    this._batApply(g.entryId, g.undo, done);
+  };
 
   private _batIgnoreApply = (e: Event): void => {
     const d = (e as CustomEvent<IgnoreApplyDetail>).detail;
@@ -2444,18 +2479,23 @@ export class WatchforPanelCard extends LitElement {
     else fire(this, "hass-more-info", { entityId: r.entity_id });
   }
 
-  /** Ignore (a low or critical battery) or Stop ignoring (ignored until replaced): admins only, as elsewhere. */
+  /**
+   * Ignore (a low or critical battery) or Stop ignoring (ignored until replaced), and 0.7.4 (owner, B) a ⋯ menu on every
+   * watched row: "Don't watch this battery" (an OK one too), its way back "Watch again" under Ignored. Admins only.
+   */
   private _batAction(r: BatteryRow, n: number, b: Base): TemplateResult | typeof nothing {
     if (!this._admin) return nothing;
     const t = this._t;
     const g = goneStrings(this._lang);
-    if (r.status === "snoozed") {
-      // Disabled while its Ignore is still on its way (the row already shows it).
-      const pending = !!this._batOver.get(batteryKey(r))?.pending;
-      return html`<button class="btn text sm" ?disabled=${!!this._busy || pending} @click=${() => void this._batUnsnooze(r)}
-        aria-label=${`${batteryStrings(this._lang).stopIgnoring}: ${r.name}`}>${batteryStrings(this._lang).stopIgnoring}</button>`;
+    const s = batteryStrings(this._lang);
+    const pending = !!this._batOver.get(batteryKey(r))?.pending;
+    if (r.status === "not_checked") {
+      // Only one you left out here comes back from here (an integration not ticked comes back from Device health).
+      if (!this._batExcluded(r, b)) return nothing;
+      // In the column of word buttons (Ignore, Stop ignoring): the ⋯ column beside it stays empty.
+      return html`<span class="b-acts"><button class="btn text sm" ?disabled=${!!this._busy || pending} @click=${() => void this._batWatchAgain(r)}
+        aria-label=${`${s.watchAgain}${t.colon}${r.name}`}>${s.watchAgain}</button><span class="b-more-gap" aria-hidden="true"></span></span>`;
     }
-    if (r.status !== "low" && r.status !== "critical") return nothing;
     const dh = b.items.find((i): i is WatchItem => i.kind === "watches" && i.key === r.watchKey);
     const threshold = typeof dh?.w.battery_threshold === "number" ? dh.w.battery_threshold : 20;
     const item: DetailItem = {
@@ -2469,7 +2509,49 @@ export class WatchforPanelCard extends LitElement {
       threshold,
     };
     const ctx = { admin: true, health: true, threshold, integrations: {} };
-    return html`<watchfor-ignore .hass=${this._hass} .entryId=${r.entryId} .watchKey=${r.watchKey} .item=${item} .index=${n} .ctx=${ctx} .t=${t} .g=${g}></watchfor-ignore>`;
+    const dontWatch: IgnoreChoice = { id: "dont_watch", label: t.ignoreStopBattery, sub: s.dontWatchSub, changes: { exclude_entity: r.entity_id }, done: t.ghostBatteryStopped(r.name) };
+    const more = html`<watchfor-ignore more .hass=${this._hass} .entryId=${r.entryId} .watchKey=${r.watchKey} .item=${item} .index=${n} .t=${t} .choices=${[dontWatch]}></watchfor-ignore>`;
+    if (r.status === "snoozed") {
+      // Disabled while its Ignore is still on its way (the row already shows it).
+      return html`<span class="b-acts"><button class="btn text sm" ?disabled=${!!this._busy || pending} @click=${() => void this._batUnsnooze(r)}
+        aria-label=${`${s.stopIgnoring}${t.colon}${r.name}`}>${s.stopIgnoring}</button>${more}</span>`;
+    }
+    if (r.status !== "low" && r.status !== "critical") return html`<span class="b-acts">${more}</span>`;
+    // Ignore keeps "below N %" and "until replaced"; "Don't watch" is the ⋯ beside it (never twice in one row).
+    const ignore = ignoreChoices(item, ctx, t, g).filter((c) => c.id !== "battery");
+    return html`<span class="b-acts"><watchfor-ignore .hass=${this._hass} .entryId=${r.entryId} .watchKey=${r.watchKey} .item=${item} .index=${n} .t=${t} .g=${g}
+      .choices=${ignore}></watchfor-ignore>${more}</span>`;
+  }
+
+  /** Left out by you (its battery entity, "Don't watch this battery"): the report's Ignored list says so, or the click just did. */
+  private _batExcluded(r: BatteryRow, b: Base): boolean {
+    if (this._batOver.get(batteryKey(r))?.status === "not_checked") return true;
+    const entry = b.entries.find((e) => e.entry_id === r.entryId);
+    return !!entry?.silenced?.rows?.some((x) => x.action === "include_entity" && x.id === r.entity_id);
+  }
+
+  /** "Watch again": the battery back in device health (what "Count it again" in Ignored & paused does). */
+  private async _batWatchAgain(r: BatteryRow): Promise<void> {
+    if (!this._hass) return;
+    const g = goneStrings(this._lang);
+    this._busy = `bat:${r.entity_id}`;
+    const changes = { include_entity: r.entity_id };
+    const done = setSettings(this._hass, r.entryId, changes).then(
+      () => {
+        toast(this, g.saved);
+        return true;
+      },
+      (err: unknown) => {
+        toast(this, `${g.failed}: ${(err as { message?: string })?.message ?? ""}`.trim());
+        return false;
+      },
+    );
+    this._batApply(r.entryId, changes, done);
+    try {
+      await done;
+    } finally {
+      this._busy = "";
+    }
   }
 
   private async _batUnsnooze(r: BatteryRow): Promise<void> {
@@ -2534,7 +2616,6 @@ export class WatchforPanelCard extends LitElement {
             @input=${(e: Event) => (this._batQuery = (e.target as HTMLInputElement).value)} autocomplete="off" spellcheck="false" />
         </div>
         <div class="sd-body bat-body">
-          ${ghosts.length ? html`<ul class="bat-ghosts">${ghosts.map((x) => html`<li class="ghost ${x.leaving ? "leaving" : ""}">${ghostLine(this, this._hass, x, t)}</li>`)}</ul>` : nothing}
           ${renderBatteryTable({
             rows,
             s,
@@ -2544,9 +2625,42 @@ export class WatchforPanelCard extends LitElement {
             action: (r, n) => this._batAction(r, n, b),
             actions: this._admin,
           })}
+          ${ghosts.length ? html`<ul class="bat-ghosts">${ghosts.map((x) => html`<li class="ghost ${x.leaving ? "leaving" : ""}">${ghostLine(this, this._hass, x, t, this._batUndo)}</li>`)}</ul>` : nothing}
         </div>
       </div>
     </dialog>`;
+  }
+
+  /* ----- 0.7.4: How it works ----- */
+
+  private _helpOpen = (): void => {
+    this._helpShown = true;
+    void markHelpSeen(this._hass);
+    void this.updateComplete.then(() => showDialog(this.renderRoot.querySelector<HTMLDialogElement>("dialog.help-dlg")));
+  };
+
+  private _helpClose = (): void => {
+    this.renderRoot.querySelector<HTMLDialogElement>("dialog.help-dlg")?.close();
+  };
+
+  /** "How WatchFor works": opened from the hero's button only (never by itself). */
+  private _helpDialog(b: Base): TemplateResult | typeof nothing {
+    if (!this._helpShown || !this._has("hero")) return nothing;
+    const url = b.entries.map((e) => safeUrl(e.home?.url)).find((x): x is string => !!x) ?? null;
+    return helpDialog({
+      h: helpStrings(this._lang),
+      t: this._t,
+      silencedTitle: goneStrings(this._lang).silencedTitle,
+      watchforUrl: url,
+      editWatches: this._admin
+        ? () => {
+            this._helpClose();
+            this._settings("watches");
+          }
+        : null,
+      close: this._helpClose,
+      onClose: () => (this._helpShown = false),
+    });
   }
 
   /** A card that shows Home health or Needs attention holds the Review dialog. */

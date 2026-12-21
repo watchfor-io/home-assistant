@@ -948,7 +948,8 @@ export class WatchforSettings extends LitElement {
     baseStyles,
     css`
       dialog {
-        width: min(600px, calc(100vw - 24px));
+        /* 0.7.4 (owner): as wide as Batteries, so an integration's name and count stay on one line. */
+        width: var(--wf-dialog-wide);
         max-height: min(86vh, 860px);
         padding: 0;
         border: 0;
@@ -1128,6 +1129,8 @@ export class WatchforSettings extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        /* 0.7.4: a line without a button (a watch Home Assistant changes) as tall as one with "Change": even rows. */
+        min-height: 32px;
         font-size: var(--wf-fs-s);
       }
       /* 0.6.5: the watches: a name, what it is or why, and one action. */

@@ -145,6 +145,10 @@ const audit = (pg, opts) =>
       }
       const probe = document.createElement("span");
       probe.style.cssText = "display:inline-block;width:0;height:0;padding:0;margin:0;border:0;vertical-align:baseline";
+      // 0.7.4: in a flex box (a chip) the probe is an item and adds the box's gap: a chip exactly as wide as its
+      // max-content column grew by it and a full row reflowed under the measurement. Take the gap back.
+      const cs = getComputedStyle(el);
+      if (/flex|grid/.test(cs.display) && parseFloat(cs.columnGap) > 0) probe.style.marginInlineEnd = `-${cs.columnGap}`;
       el.prepend(probe);
       const y = probe.getBoundingClientRect().top;
       probe.remove();

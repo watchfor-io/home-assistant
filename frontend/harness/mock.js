@@ -1535,7 +1535,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
     budget.push(tNow);
     return null;
   };
-  const userData = {};
+  // 0.7.4: ?helpseen=1: this person opened How it works before (no first-visit ring).
+  const userData = new URLSearchParams(location.search).get("helpseen") === "1" ? { watchfor_help_seen: true } : {};
   const state = { subs: 0, pushes: 0, callWS: 0, history: 0, services: [] };
   let entries = scenario === "big" ? bigEntries(count) : scenario === "owner" ? ownerEntries(variant) : demoEntries(scenario);
   // 0.7: the machine Home Assistant runs on (?host=ok|disk|cpu|none|off|denied).
@@ -1978,7 +1979,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         let next = null;
         if (changes.snooze_battery === b.entity_id) next = "snoozed";
         else if (changes.exclude_entity === b.entity_id) next = "not_checked";
-        else if (changes.unsnooze_battery === b.entity_id && b.status === "snoozed") {
+        else if ((changes.unsnooze_battery === b.entity_id && b.status === "snoozed") || (changes.include_entity === b.entity_id && b.status === "not_checked")) {
           if (b.binary) next = b.low ? (b.safety ? "critical" : "low") : "ok";
           else if (typeof b.level !== "number") next = "offline";
           else next = b.level <= (b.safety ? 10 : 5) ? "critical" : b.level <= (w.battery_threshold ?? 20) ? "low" : "ok";
@@ -2136,6 +2137,23 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         }
         if (msg.type === "watchfor/settings/set") {
           if (mode !== "stale") applyBatteryStatus(msg.changes);
+          // 0.7.4: a battery entity left out ("Don't watch this battery") or back ("Watch again"): a line in Ignored &
+          // paused, as settings.py lists CONF_EXCLUDE_ENTITIES, and the inverse change as its Undo (an OK battery too).
+          const exe = msg.changes.exclude_entity ?? msg.changes.include_entity;
+          if (typeof exe === "string" && Object.keys(msg.changes).length === 1) {
+            const bat = entries.flatMap((e) => e.watches ?? []).flatMap((w) => w.batteries ?? []).find((b) => b.entity_id === exe);
+            for (const e of entries) {
+              if (!(e.watches ?? []).some((w) => (w.batteries ?? []).some((b) => b.entity_id === exe))) continue;
+              e.silenced = e.silenced ?? { rows: [], reminder: null };
+              const rows = (e.silenced.rows ?? []).filter((r) => r.key !== `exe:${exe}`);
+              if (msg.changes.exclude_entity) rows.push({ group: "ignored", kind: "entity", key: `exe:${exe}`, name: `${bat?.name ?? exe} battery`, action: "include_entity", id: exe, since: new Date(now()).toISOString(), by: "Demo", stale: false });
+              e.silenced = { ...e.silenced, rows };
+            }
+            const undo = applyIgnore(msg.changes) ?? (msg.changes.exclude_entity ? { include_entity: exe } : { exclude_entity: exe });
+            entries = JSON.parse(JSON.stringify(entries));
+            setTimeout(() => listeners.forEach((l) => l()), 600);
+            return new Promise((res) => setTimeout(() => res({ changed: ["exclude_entities"], undo, skipped: [] }), 200));
+          }
           // The list's own lines (0.4.5): each has its way back.
           const back = {
             include_device: "exclude_device",
@@ -2163,6 +2181,14 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
               { domain: "shelly", label: "Shelly · 6 devices" },
               { domain: "mobile_app", label: "Mobile App · 2 devices" },
               { domain: "hue", label: "Philips Hue · 9 devices" },
+              // 0.7.4: ?longints=1: long names (the owner's: two columns wrapped them in a 600 px dialog).
+              ...(new URLSearchParams(location.search).get("longints") === "1"
+                ? [
+                    { domain: "hassio", label: "Home Assistant Supervisor · 12 devices" },
+                    { domain: "ipp", label: "Internet Printing Protocol (IPP) · 1 device" },
+                    { domain: "google_translate", label: "Google Translate text-to-speech · 1 device" },
+                  ]
+                : []),
             ],
             devices: ["mqtt", "zha", "shelly", "mobile_app", "hue"],
             batteries: ["mqtt", "zha", "shelly", "hue"],

@@ -9,6 +9,20 @@ WatchFor Home Assistant integration 0.7.1 (the 0.7.1 line at a7aff42). Two parts
 
 The full inventory follows (every control, with the harness, vitest, pytest and e2e checks that touch it).
 
+## 0.7.4: 9 new controls, 6 clicked by e2e
+
+| Control | What | e2e step (clicked, effect checked) | Harness |
+|---|---|---|---|
+| `hero.help` | How it works (aria "How it works"; first-visit ring) | How it works › between the search and the gear on one centre line, with its ring | interactions-074-ux |
+| `help.esc` | Esc closes How WatchFor works, focus back on the button | How it works › opens…; Esc closes it and focus is back | interactions-074-ux |
+| `help.seen` | frontend/set_user_data `watchfor_help_seen` | How it works › seen is stored for this user: no ring after a reload | interactions-074-ux (mock user data) |
+| `help.edit` | Edit watches (admins) | How it works › its Edit watches opens the Watches settings | interactions-074-ux |
+| `help.close / help.backdrop / help.ok` | ×, a click outside, Got it | — | interactions-074-ux |
+| `help.open` | Open WatchFor (new tab) | — | interactions-074-ux (href, target) |
+| `bat.more` | ⋯ (aria "More actions: <name>") → Don't watch this battery | Batteries view › ⋯ on an OK battery → Don't watch (exclude_entities stored) | interactions-074-ux, a11y v2batteriesmore |
+| `bat.watch-again` | Watch again under Ignored (aria "Watch again: <name>") | Batteries view › Watch again: the options exactly as before | interactions-074-ux |
+| `bat.undo` | Undo on the line at the foot of the list | (Ignore's Undo: Batteries view › Undo on that line) | interactions-074-ux |
+
 ## (a) 0.7.0 and 0.7.1: 93 controls, 32 clicked by e2e, 61 by a real-HA QA step
 
 A real-HA step runs on a throwaway Home Assistant connected to a WatchFor test organization, as an administrator
@@ -52,7 +66,7 @@ unless it says otherwise. Put back whatever a step changes.
 | `bat.search` | Search batteries | NEW | Batteries view › search 'freezer' | — |
 | `bat.name` | <name> (aria "Open <name> in Home Assistant") | NEW | Batteries view › a battery's name opens its device page; Back returns | — |
 | `bat.stop-ignoring` | Stop ignoring (aria "Stop ignoring: <name>") | NEW | — | Batteries › Ignored: Stop ignoring on a battery ignored until replaced → it is back under Low; Ignored & paused no longer lists it. |
-| `bat.ignore` | Ignore on a low/critical battery: below N% / Until replaced / Stop checking this battery | NEW | Batteries view › Ignore on the low battery → Until replaced (stored) | — |
+| `bat.ignore` | Ignore on a low/critical battery: below N% / Until replaced (0.7.4: Don't watch is the ⋯ beside it) | NEW | Batteries view › Ignore on the low battery → Until replaced (stored) | — |
 | `bat.undo` | Undo (ghost line) | NEW | Batteries view › …Undo on that line (options as before) | — |
 | `srv.row` | server row (button.hrow) | CHANGED (b2b65d6) | Servers: charts › a server's row opens its dialog with the charts | — |
 | `cert.row` | certificate row (.crow) | 0.7.0 | — | Certificates & domains: click a row → its monitor's dialog. |

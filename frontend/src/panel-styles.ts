@@ -481,21 +481,47 @@ export const panelStyles = css`
     gap: 16px;
     padding: 20px;
   }
+  /* 0.7.4 (owner): the search, How it works and the gear (admins) in one row on one centre line, each 40 px high (the
+     gear sat higher than the search before: it was pinned to the corner). A phone: the gear on the headline's row,
+     the search and How it works under it, on a line of their own. */
   .hero-top {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 460px);
-    gap: 16px 24px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "head tools gear";
+    gap: 16px 12px;
     align-items: center;
-    position: relative;
   }
-  /* Settings (admins): top right, the headline and search keep clear of it. */
-  .hero-top:has(.gear) {
-    padding-right: 40px;
+  .hero-top:not(:has(> .gear)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "head tools";
+  }
+  .hero-top > .headline-block {
+    grid-area: head;
+  }
+  .hero-tools {
+    grid-area: tools;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    min-width: 0;
+  }
+  .hero-tools .search {
+    flex: 0 1 auto;
+    box-sizing: border-box;
+    width: clamp(220px, 40cqi, 460px);
+    min-width: 0;
+    height: 40px;
+    border-radius: 20px;
   }
   .gear {
-    position: absolute;
-    top: -6px;
-    right: -6px;
+    grid-area: gear;
+    width: 40px;
+    height: 40px;
+  }
+  .gear .icon {
+    width: 20px;
+    height: 20px;
   }
   .still {
     display: flex;
@@ -2232,9 +2258,45 @@ export const panelStyles = css`
       margin-top: 6px;
     }
   }
-  @container (max-width: 760px) {
+  /* Narrower (a tablet, a laptop with the sidebar): the headline keeps its row; search, How it works and the gear share
+     the next one. */
+  @container (max-width: 900px) {
     .hero-top {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "head head" "tools gear";
+    }
+    .hero-top:not(:has(> .gear)) {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "head" "tools";
+    }
+    .hero-tools .search {
+      flex: 1 1 auto;
+      width: auto;
+    }
+    .hero-tools.no-search {
+      justify-content: flex-start;
+    }
+  }
+  @container (max-width: 640px) {
+    .hero-top {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "head gear" "tools tools";
+    }
+    .hero-top:not(:has(> .gear)) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "head" "tools";
+    }
+    .hero-tools .search {
+      flex: 1 1 auto;
+      width: auto;
+    }
+    .hero-tools.no-search {
+      justify-content: flex-start;
+    }
+    /* On the headline's first line (20 px, line-height 1.25; 17 px on a phone, below). */
+    .gear {
+      align-self: start;
+      margin-top: calc((20px * 1.25 - 40px) / 2);
     }
   }
   @container (max-width: 540px) {
@@ -2243,6 +2305,17 @@ export const panelStyles = css`
     }
     .headline {
       font-size: 17px;
+    }
+    .gear {
+      margin-top: calc((17px * 1.25 - 40px) / 2);
+    }
+    /* 0.7.4: the search and How it works share a phone's line: the search keeps room for its words ("/" needs a
+       keyboard, so its hint goes; the shortcut still works with one). */
+    .hero-tools {
+      gap: 8px;
+    }
+    .hero-tools .search kbd {
+      display: none;
     }
     .pulse:not(.sm) {
       margin: 12px 8px 12px 4px;

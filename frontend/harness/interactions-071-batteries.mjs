@@ -82,15 +82,17 @@ const openFromTile = async (pg) => {
   await pg.waitForTimeout(500);
   check("Stop ignoring: the same change as Ignored & paused (unsnooze_battery)", JSON.stringify((await settings(pg)).at(-1)) === JSON.stringify({ unsnooze_battery: "sensor.front_door_lock_battery" }), JSON.stringify((await settings(pg)).at(-1)));
   const kitchen = rows(pg).filter({ hasText: "Kitchen motion sensor" });
-  await kitchen.locator("watchfor-ignore button.ign").click();
+  await kitchen.locator("watchfor-ignore button.ign:not(.more)").click();
   await pg.waitForTimeout(300);
   const items = (await kitchen.locator("watchfor-ignore [role=menuitem]").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
   check("Ignore on a low battery: the same menu as Device health's (until replaced …)", items.some((x) => /Until the battery is replaced|until it's replaced/i.test(x)), items.join(" | "));
   await kitchen.locator("watchfor-ignore [role=menuitem]", { hasText: /replaced/i }).first().click();
   await pg.waitForTimeout(500);
   check("…sends snooze_battery for it, and an Undo line shows", JSON.stringify((await settings(pg)).at(-1)) === JSON.stringify({ snooze_battery: "sensor.kitchen_motion_sensor_battery" }) && (await dialog(pg).locator(".bat-ghosts li").count()) === 1, `${JSON.stringify((await settings(pg)).at(-1))} | ${await text(dialog(pg).locator(".bat-ghosts"))}`);
-  // OK and not checked rows: nothing to ignore.
-  check("…no Ignore on an OK, offline or not-checked battery", (await rows(pg).filter({ hasText: "Remote" }).locator("watchfor-ignore").count()) === 0 && (await garden.locator("watchfor-ignore").count()) === 0 && (await rows(pg).filter({ hasText: "Mi 10" }).locator("watchfor-ignore").count()) === 0);
+  // OK and not checked rows: nothing to ignore (0.7.4: OK and offline ones have only the ⋯ with Don't watch; Mi 10's
+  // integration isn't ticked, so it has nothing).
+  check("…no Ignore on an OK, offline or not-checked battery", (await rows(pg).filter({ hasText: "Remote" }).locator("watchfor-ignore:not([more])").count()) === 0 && (await garden.locator("watchfor-ignore:not([more])").count()) === 0 && (await rows(pg).filter({ hasText: "Mi 10" }).locator("watchfor-ignore").count()) === 0)
+  check("…OK and offline ones have only the ⋯ (Don't watch)", (await rows(pg).filter({ hasText: "Remote" }).locator("watchfor-ignore[more]").count()) === 1 && (await garden.locator("watchfor-ignore[more]").count()) === 1);
   // The device page, Back to the panel.
   const start = await pg.evaluate(() => location.pathname);
   await rows(pg).filter({ hasText: "Remote" }).locator(".b-name").click();
@@ -146,7 +148,7 @@ const openFromTile = async (pg) => {
     await openFromTile(pg);
     check("slow: before — All 11 · Low 4 · Offline 1 · Ignored 2", (await countsOf(pg)) === "All 11 · Low 4 · Offline 1 · Ignored 2", await countsOf(pg));
     const kitchen = rows(pg).filter({ hasText: "Kitchen motion sensor" });
-    await kitchen.locator("watchfor-ignore button.ign").click();
+    await kitchen.locator("watchfor-ignore button.ign:not(.more)").click();
     await pg.waitForTimeout(200);
     await kitchen.locator("watchfor-ignore [role=menuitem]", { hasText: /replaced/i }).first().click();
     const fast = await within(pg, "Kitchen motion sensor", "Ignored until replaced");
@@ -172,7 +174,7 @@ const openFromTile = async (pg) => {
     const fast = await within(pg, "Front door lock", "Low");
     check("Stop ignoring: the row is Low again within 300 ms (9 %, alert below 20 %), before Home Assistant answers", fast, await text(stateOf(pg, "Front door lock")));
     check("…the counts with it: Low 5 · Ignored 1", (await countsOf(pg)) === "All 11 · Low 5 · Offline 1 · Ignored 1", await countsOf(pg));
-    check("…its Ignore is back", (await rows(pg).filter({ hasText: "Front door lock" }).locator("watchfor-ignore button.ign").count()) === 1);
+    check("…its Ignore is back", (await rows(pg).filter({ hasText: "Front door lock" }).locator("watchfor-ignore button.ign:not(.more)").count()) === 1);
     const held = await holds(pg, "Front door lock", "Low", 5200);
     check("…stale reports never flip it back while Home Assistant catches up", held.ok, held.seen);
     await pg.close();
@@ -187,7 +189,7 @@ const openFromTile = async (pg) => {
     });
     await openFromTile(pg);
     const kitchen = rows(pg).filter({ hasText: "Kitchen motion sensor" });
-    await kitchen.locator("watchfor-ignore button.ign").click();
+    await kitchen.locator("watchfor-ignore button.ign:not(.more)").click();
     await pg.waitForTimeout(200);
     await kitchen.locator("watchfor-ignore [role=menuitem]", { hasText: /replaced/i }).first().click();
     check("fails: Ignore still shows at once", await within(pg, "Kitchen motion sensor", "Ignored until replaced"));
@@ -211,7 +213,7 @@ const openFromTile = async (pg) => {
     const pg = await open("settings=stale");
     await openFromTile(pg);
     const kitchen = rows(pg).filter({ hasText: "Kitchen motion sensor" });
-    await kitchen.locator("watchfor-ignore button.ign").click();
+    await kitchen.locator("watchfor-ignore button.ign:not(.more)").click();
     await pg.waitForTimeout(200);
     await kitchen.locator("watchfor-ignore [role=menuitem]", { hasText: /replaced/i }).first().click();
     await pg.waitForTimeout(600);

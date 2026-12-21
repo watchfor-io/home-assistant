@@ -6,11 +6,36 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ## 0.7.4 — unreleased
 
+### Added
+
+- **How it works.** A button next to the search opens "How WatchFor
+  works": the two sides it watches from (WatchFor from outside, Home
+  Assistant from inside) and who hears it, what the colours mean, and what
+  Acknowledge, Ignore and Don't watch do. On your first visit the button
+  has a soft ring until you open it once (remembered for your Home
+  Assistant user); it never opens by itself.
+- **Don't watch a battery before it's low.** In the Batteries view every
+  battery has a ⋯ menu with "Don't watch this battery", also while it's OK.
+  It's the same as leaving it out in Device health's settings: it shows
+  under Ignored with "Watch again", and in Ignored & paused; the line after
+  it offers Undo.
+
 ### Changed
 
 - An open incident's row in Open incidents says how long it has been open
   ("open for 52 min"), as the watch's dialog does, not when it opened
   ("opened 17:18"); when it opened is on hover.
+- Device health's settings, Edit watches and Add a watch are as wide as the
+  Batteries view, so long integration names ("Internet Printing Protocol
+  (IPP) · 1 device") stay on one line. On a phone they stay full width, in
+  one column.
+- The search, How it works and the settings gear share one line in the
+  headline (the gear sat higher than the search). On a phone the gear is on
+  the headline's line, the search and How it works under it; the search's
+  "/" hint, which needs a keyboard, is left out there.
+- "Stop checking this device" and "Stop checking this battery" in the
+  Ignore menus are now "Don't watch this device" and "Don't watch this
+  battery", the words How it works uses.
 
 ### Fixed
 
@@ -63,6 +88,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - With the Zigbee coordinator watch on, System health no longer also names
   a ZHA that watch reports as down: one lost radio, one incident. Without
   the Zigbee watch, System health names it as before.
+- In the Batteries view, the line after Ignore ("… not checked any more ·
+  Undo") sat above the list, unstyled. It is one line at the foot of the
+  list now, in view while the list scrolls, and its Undo shows the row as
+  it was at once.
 
 ### Known
 

@@ -463,6 +463,11 @@ Create** (its name and icon are filled in; right after setup a note links
 there, unless a WatchFor dashboard is already there; it goes once one is
 opened). It builds itself and keeps itself up to date.
 
+- **How it works** next to the search opens *How WatchFor works*: WatchFor
+  checks from outside (Home Assistant checks in every minute), Home
+  Assistant from inside, who hears it, what the colours mean, and what
+  *Acknowledge*, *Ignore* and *Don't watch* do. It has a soft ring until you
+  first open it; it never opens by itself.
 - **Status headline** that names the problem and its incident ("1 problem:
   Device health — 4 low batteries · incident open, acknowledged") next to a
   live status pulse in WatchFor's colours: red = something critical is wrong
@@ -521,11 +526,14 @@ monitors | hosts | certificates`) for your own dashboards.
 
 **Ignore, on the line (admins).** Every Device health line has *Ignore*
 (on hover or keyboard focus; always on touch screens) with choices that fit
-it: stop checking this device, ignore it until it's back online, stop
+it: don't watch this device, ignore it until it's back online, stop
 checking all devices of its integration, stop checking TVs, speakers and
 consoles; for a battery, alert only below a lower level, ignore it until
-the battery is replaced, or stop checking it. It applies at once and the line
-offers *Undo* for a few seconds. "Until back online" and "until replaced" end by
+the battery is replaced, or don't watch it. It applies at once and the line
+offers *Undo* for a few seconds. In the Batteries view (*N batteries · see
+all*) every battery also has a ⋯ menu with *Don't watch this battery*, also
+while it's OK; *Watch again* under the *Ignored* filter, or *Ignored &
+paused*, brings it back. "Until back online" and "until replaced" end by
 themselves (back for 5 minutes; a battery well above the threshold).
 
 **Settings from the dashboard (admins).** The gear in the headline, *Change*

@@ -141,7 +141,7 @@ export const pl: Strings = {
   stoppedCheckingBattery: (name) => `Bateria urządzenia ${name} nie jest już sprawdzana – WatchFor wczytuje się ponownie`,
   ignore: "Ignoruj",
   ignoreTitle: "Wybierz, jak to zignorować",
-  ignoreStopDevice: "Przestań sprawdzać to urządzenie",
+  ignoreStopDevice: "Nie obserwuj tego urządzenia",
   ignoreUntilOnline: "Ignoruj, dopóki nie wróci online",
   // The integration title cannot be declined either ("Aplikacja mobilna"): it stands after "integracji".
   ignoreAllOf: (integration) => `Przestań sprawdzać wszystkie urządzenia integracji ${integration}`,
@@ -150,7 +150,8 @@ export const pl: Strings = {
   ignoreBelow: (percent) => `Powiadamiaj dopiero poniżej ${percent}%`,
   ignoreBelowSub: "Dotyczy wszystkich baterii",
   ignoreUntilReplaced: "Ignoruj do wymiany baterii",
-  ignoreStopBattery: "Przestań sprawdzać tę baterię",
+  ignoreStopBattery: "Nie obserwuj tej baterii",
+  moreActions: "Więcej działań",
   ghostStopped: (name) => `Urządzenie ${name} nie jest już sprawdzane`,
   ghostBatteryStopped: (name) => `Bateria urządzenia ${name} nie jest już sprawdzana`,
   ghostUntilOnline: (name) => `Urządzenie ${name} jest ignorowane, dopóki nie wróci online`,

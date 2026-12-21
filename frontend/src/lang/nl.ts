@@ -139,7 +139,7 @@ export const nl: Strings = {
   // is vervangen", so a snoozed line reads exactly like the choice that made it.
   ignore: "Negeren",
   ignoreTitle: "Kies hoe je dit wilt negeren",
-  ignoreStopDevice: "Dit apparaat niet meer controleren",
+  ignoreStopDevice: "Dit apparaat niet bewaken",
   ignoreUntilOnline: "Negeren tot het weer online is",
   ignoreAllOf: (integration) => `Alle apparaten van ${integration} niet meer controleren`,
   ignoreMedia: "Tv’s, speakers en consoles niet meer controleren",
@@ -147,7 +147,8 @@ export const nl: Strings = {
   ignoreBelow: (percent) => `Pas onder ${percent}% waarschuwen`,
   ignoreBelowSub: "Geldt voor alle batterijen",
   ignoreUntilReplaced: "Negeren tot de batterij is vervangen",
-  ignoreStopBattery: "Deze batterij niet meer controleren",
+  ignoreStopBattery: "Deze batterij niet bewaken",
+  moreActions: "Meer acties",
   ghostStopped: (name) => `${name} — wordt niet meer gecontroleerd`,
   ghostBatteryStopped: (name) => `Batterij van ${name} — wordt niet meer gecontroleerd`,
   ghostUntilOnline: (name) => `${name} — genegeerd tot het weer online is`,
