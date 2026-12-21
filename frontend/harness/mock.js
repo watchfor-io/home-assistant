@@ -1515,6 +1515,23 @@ const WATCH_KIND = { alive: "alive", backups: "backups", "w-backups": "backups",
 
 export function createHass({ scenario = "demo", dark = false, language = "en", admin = true, pushMs = 15000, count = 500, rateLimit = false, variant = "" } = {}) {
   let budget = [];
+  // 0.7.3: as the integration (history.py): the card's bars may use 14 of the minute's 20 reads, what a person opens
+  // (a server's charts, a check's details, a dialog's history, a watch's incidents) all 20. ?ratelimit=1 turns it on;
+  // ?busy=N: the first N reads a person makes find the minute full (a 3 s wait each), for the countdown.
+  let busy = Number(new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("busy") || 0);
+  const spend = (onDemand) => {
+    if (onDemand && busy > 0) {
+      busy--;
+      return 3;
+    }
+    if (!rateLimit) return null;
+    const tNow = now();
+    budget = budget.filter((x) => tNow - x < 60_000).sort((a, b) => a - b);
+    const limit = onDemand ? 20 : 14;
+    if (budget.length >= limit) return Math.max(1, Math.ceil((60_000 - (tNow - budget[budget.length - limit])) / 1000));
+    budget.push(tNow);
+    return null;
+  };
   const userData = {};
   const state = { subs: 0, pushes: 0, callWS: 0, history: 0, services: [] };
   let entries = scenario === "big" ? bigEntries(count) : scenario === "owner" ? ownerEntries(variant) : demoEntries(scenario);
@@ -2233,6 +2250,8 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         const DASH = "https://watchfor.io/dashboard/organization/incidents/";
         const home = entries.find((e) => e.home)?.home;
         if (!home) return Promise.resolve({ watch: msg.watch, supported: false, incidents: [], total: 0 });
+        const wait = spend(true);
+        if (wait !== null) return Promise.resolve({ watch: msg.watch, supported: true, error: "rate_limited", retry_after: wait, incidents: [], total: 0 });
         const tNow = now();
         const rows =
           msg.watch === "system_health"
@@ -2315,21 +2334,28 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       // 0.7.1: a server's charts, read when its dialog opens.
       if (msg.type === "watchfor/host/metrics") {
         state.hostMetrics = [...(state.hostMetrics ?? []), msg];
+        const wait = spend(true);
+        if (wait !== null) {
+          state.limited = (state.limited ?? 0) + 1;
+          return new Promise((res) => setTimeout(() => res({ host_id: msg.host_id, range: msg.range ?? "24h", error: "rate_limited", retry_after: wait }), 80));
+        }
         return serverMetricsCall(msg, new URLSearchParams(location.search));
       }
       if (msg.type === "watchfor/latest") {
         state.latest = (state.latest ?? 0) + 1;
+        const wait = spend(true);
+        if (wait !== null) return Promise.resolve({ monitor_id: msg.monitor_id, error: "rate_limited", retry_after: wait });
         const m = entries.flatMap((e) => e.monitors).find((x) => x.id === msg.monitor_id);
         if (!m) return Promise.reject({ code: "not_found", message: "Unknown monitor" });
         return new Promise((res) => setTimeout(() => res({ monitor_id: m.id, type: m.type, checked_at: iso(now() - 40_000), metrics: latestFor(m) }), 250));
       }
       if (msg.type === "watchfor/history") {
         state.history++;
-        if (rateLimit) {
-          const tNow = now();
-          budget = budget.filter((x) => tNow - x < 60_000);
-          if (budget.length >= 10) return Promise.resolve({ monitor_id: msg.monitor_id, range: msg.range, error: "rate_limited", retry_after: Math.ceil((60_000 - (tNow - budget[0])) / 1000) });
-          budget.push(tNow);
+        state.historyMsgs = [...(state.historyMsgs ?? []), { monitor_id: msg.monitor_id, range: msg.range, on_demand: msg.on_demand === true }];
+        const wait = spend(msg.on_demand === true);
+        if (wait !== null) {
+          state.limited = (state.limited ?? 0) + 1;
+          return Promise.resolve({ monitor_id: msg.monitor_id, range: msg.range, error: "rate_limited", retry_after: wait });
         }
         return new Promise((res) => setTimeout(() => res(demoHistory(msg.monitor_id, msg.range || "24h")), 60));
       }
@@ -2731,6 +2757,8 @@ export function serverHosts(t = now(), fresh = false) {
   ];
 }
 const SERVER_AGENT = { "edge-1": "0.9.2", nas: "0.9.2", backup: "0.9.0", pi: "0.6.1", staging: "0.9.2", fresh: "0.9.2", newest: "0.9.2" };
+// ?scenario=big's servers (node-01…): a current agent each (0.7.3, the budget suite opens one).
+for (let i = 0; i < 24; i++) SERVER_AGENT[`h-${i}`] = "0.9.2";
 // The new servers' first reading, seconds before now (never on a bucket's start, as in QA r6: 13:19 in the 13:15 one).
 export const NEW_SERVER_FIRST_S = { fresh: 7200, newest: 1200 };
 function newServerMetrics(hostId, range, t) {

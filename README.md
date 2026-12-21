@@ -672,7 +672,10 @@ disk or memory; the metrics already live in WatchFor.
   plans) every 5 minutes; maintenance windows every 15 minutes; certificate
   and domain expiry from monitor pages at most 3 a minute, each monitor every
   6 hours. Steady state **≈ 2 API requests a minute** (the WatchFor limit is
-  60 per key). Backs off exponentially on errors and 429s.
+  60 per key). Backs off exponentially on errors and 429s. The card's charts
+  and details are read only when shown, at most 20 a minute: response-time
+  bars up to 14 of them, so what you open (a server's charts, a check's
+  details) always finds room.
 - **Heartbeats**: the home's "still here" ping (once a minute, or the period
   WatchFor sets) + one report for the whole home every 10 minutes and a few
   seconds after a change (at least 5 s apart).

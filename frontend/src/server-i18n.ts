@@ -40,6 +40,7 @@ export interface ServerStrings {
   noDataYet: string;
   loadError: string;
   retry: string;
+  /** 0.7.3: still loading, a short wait (counting down; read again by itself): why, in plain words. */
   rateLimited(seconds: number): string;
   almostFull: string;
   adminsOnly: string;
@@ -70,7 +71,7 @@ const en: ServerStrings = {
   noDataYet: "No data from this server yet. Its charts appear a few minutes after its agent first reports.",
   loadError: "Couldn't read the charts from WatchFor just now.",
   retry: "Try again",
-  rateLimited: (n) => `Many charts were read in the last minute. Try again in ${n} s.`,
+  rateLimited: (n) => `WatchFor is loading a lot at once. The charts follow in ${n} s.`,
   almostFull: "Almost full",
   adminsOnly: "Only Home Assistant administrators can see this organization's WatchFor servers here.",
   loading: "Reading the charts…",
@@ -100,7 +101,7 @@ const lt: ServerStrings = {
   noDataYet: "Iš šio serverio duomenų dar nėra. Grafikai atsiras praėjus kelioms minutėms po pirmosios agento ataskaitos.",
   loadError: "Šiuo metu nepavyko gauti grafikų iš WatchFor.",
   retry: "Bandyti dar kartą",
-  rateLimited: (n) => `Per paskutinę minutę perskaityta daug grafikų. Bandykite dar kartą po ${n} s.`,
+  rateLimited: (n) => `WatchFor vienu metu įkelia daug duomenų. Grafikai atsiras po ${n} s.`,
   almostFull: "Beveik pilnas",
   adminsOnly: "Šios organizacijos WatchFor serverius čia mato tik Home Assistant administratoriai.",
   loading: "Skaitomi grafikai…",
@@ -130,7 +131,7 @@ const de: ServerStrings = {
   noDataYet: "Von diesem Server gibt es noch keine Daten. Die Diagramme erscheinen einige Minuten nach der ersten Meldung seines Agents.",
   loadError: "Die Diagramme konnten gerade nicht aus WatchFor gelesen werden.",
   retry: "Erneut versuchen",
-  rateLimited: (n) => `In der letzten Minute wurden viele Diagramme gelesen. Versuche es in ${n} s erneut.`,
+  rateLimited: (n) => `WatchFor lädt gerade viel auf einmal. Die Diagramme folgen in ${n} s.`,
   almostFull: "Fast voll",
   adminsOnly: "Nur Home-Assistant-Administratoren sehen hier die WatchFor-Server dieser Organisation.",
   loading: "Diagramme werden gelesen…",
@@ -160,7 +161,7 @@ const nl: ServerStrings = {
   noDataYet: "Nog geen gegevens van deze server. De grafieken verschijnen een paar minuten nadat de agent voor het eerst rapporteert.",
   loadError: "De grafieken konden nu niet uit WatchFor worden gelezen.",
   retry: "Opnieuw proberen",
-  rateLimited: (n) => `Er zijn de afgelopen minuut veel grafieken gelezen. Probeer het over ${n} s opnieuw.`,
+  rateLimited: (n) => `WatchFor laadt nu veel tegelijk. De grafieken volgen over ${n} s.`,
   almostFull: "Bijna vol",
   adminsOnly: "Alleen Home Assistant-beheerders zien hier de WatchFor-servers van deze organisatie.",
   loading: "Grafieken worden gelezen…",
@@ -190,7 +191,7 @@ const fr: ServerStrings = {
   noDataYet: "Pas encore de données de ce serveur. Ses graphiques apparaissent quelques minutes après le premier envoi de son agent.",
   loadError: "Impossible de lire les graphiques depuis WatchFor pour le moment.",
   retry: "Réessayer",
-  rateLimited: (n) => `Beaucoup de graphiques ont été lus dans la dernière minute. Réessayez dans ${n} s.`,
+  rateLimited: (n) => `WatchFor charge beaucoup de données à la fois. Les graphiques arrivent dans ${n} s.`,
   almostFull: "Presque plein",
   adminsOnly: "Seuls les administrateurs de Home Assistant voient ici les serveurs WatchFor de cette organisation.",
   loading: "Lecture des graphiques…",
@@ -220,7 +221,7 @@ const pl: ServerStrings = {
   noDataYet: "Brak jeszcze danych z tego serwera. Wykresy pojawią się kilka minut po pierwszym raporcie agenta.",
   loadError: "Nie udało się teraz odczytać wykresów z WatchFor.",
   retry: "Spróbuj ponownie",
-  rateLimited: (n) => `W ostatniej minucie odczytano wiele wykresów. Spróbuj ponownie za ${n} s.`,
+  rateLimited: (n) => `WatchFor wczytuje teraz dużo naraz. Wykresy pojawią się za ${n} s.`,
   almostFull: "Prawie pełny",
   adminsOnly: "Tylko administratorzy Home Assistant widzą tu serwery WatchFor tej organizacji.",
   loading: "Odczytywanie wykresów…",
@@ -250,7 +251,7 @@ const es: ServerStrings = {
   noDataYet: "Aún no hay datos de este servidor. Sus gráficos aparecen unos minutos después del primer informe de su agente.",
   loadError: "No se pudieron leer los gráficos de WatchFor en este momento.",
   retry: "Reintentar",
-  rateLimited: (n) => `Se leyeron muchos gráficos en el último minuto. Vuelve a intentarlo en ${n} s.`,
+  rateLimited: (n) => `WatchFor está cargando muchos datos a la vez. Los gráficos llegan en ${n} s.`,
   almostFull: "Casi lleno",
   adminsOnly: "Solo los administradores de Home Assistant ven aquí los servidores de WatchFor de esta organización.",
   loading: "Leyendo los gráficos…",
@@ -280,7 +281,7 @@ const pt: ServerStrings = {
   noDataYet: "Ainda não há dados deste servidor. Os gráficos aparecem alguns minutos depois do primeiro relatório do agente.",
   loadError: "Não foi possível ler os gráficos do WatchFor agora.",
   retry: "Tentar novamente",
-  rateLimited: (n) => `Foram lidos muitos gráficos no último minuto. Tente novamente dentro de ${n} s.`,
+  rateLimited: (n) => `O WatchFor está a carregar muitos dados ao mesmo tempo. Os gráficos aparecem dentro de ${n} s.`,
   almostFull: "Quase cheio",
   adminsOnly: "Só os administradores do Home Assistant veem aqui os servidores do WatchFor desta organização.",
   loading: "A ler os gráficos…",
@@ -289,7 +290,7 @@ const pt: ServerStrings = {
 const ptBR: ServerStrings = {
   ...pt,
   iowait: (v, t) => `espera de E/S: pico ${v} ${clockOr(t, "às", "em")}`,
-  rateLimited: (n) => `Muitos gráficos foram lidos no último minuto. Tente de novo em ${n} s.`,
+  rateLimited: (n) => `O WatchFor está carregando muitos dados ao mesmo tempo. Os gráficos aparecem em ${n} s.`,
   retry: "Tentar de novo",
   loading: "Lendo os gráficos…",
   noDataYet: "Ainda não há dados deste servidor. Os gráficos aparecem alguns minutos depois do primeiro relatório do agente.",

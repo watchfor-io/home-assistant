@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
+import math
 import time
 from typing import TYPE_CHECKING, Any, Final
 
@@ -26,6 +27,11 @@ MAX_POINTS: Final = 120
 CACHE_TTL: Final = {"24h": 120.0, "7d": 300.0, "30d": 600.0}
 CACHE_SIZE: Final = 64
 FETCHES_PER_MINUTE: Final = 20
+# 0.7.3: what a person opens comes first. The card's page-load bars (sparklines, uptime bars) may spend at most this
+# share of the minute's FETCHES_PER_MINUTE; what a person opened (a server's charts, a check's details, a dialog's
+# history, a watch's incidents) may use all of it, so it always finds room (a big dashboard spent the whole minute on
+# bars and the one server the owner clicked was refused). The total, and so the API's limit, stays the same.
+BACKGROUND_SHARE: Final = 14
 BARS: Final = {
     "24h": (24, timedelta(hours=1)),
     "7d": (28, timedelta(hours=6)),
@@ -40,6 +46,18 @@ TITLES_TTL: Final = 60.0
 
 class HistoryRateLimited(Exception):
     """Too many history fetches this minute."""
+
+
+def spend_budget(hass: HomeAssistant, *, on_demand: bool) -> int | None:
+    """Take one fetch from the minute's budget: None when taken, else the seconds until there is room."""
+    now_mono = time.monotonic()
+    budget: list[float] = hass.data.setdefault(DATA_BUDGET, [])
+    budget[:] = sorted(t for t in budget if now_mono - t < 60)
+    limit = FETCHES_PER_MINUTE if on_demand else BACKGROUND_SHARE
+    if len(budget) >= limit:
+        return max(1, math.ceil(60 - (now_mono - budget[len(budget) - limit])))
+    budget.append(now_mono)
+    return None
 
 
 def downsample(
@@ -225,18 +243,17 @@ async def async_watch_incidents(
     if hit is not None and hit[0] > now_mono:
         listed = hit[1]
     else:
-        budget: list[float] = hass.data.setdefault(DATA_BUDGET, [])
-        budget[:] = [t for t in budget if now_mono - t < 60]
-        if len(budget) >= FETCHES_PER_MINUTE:
+        # The watch's dialog asked: a person's click, the whole budget.
+        if (wait := spend_budget(hass, on_demand=True)) is not None:
             return {
                 "watch": watch,
                 "supported": True,
                 "error": "rate_limited",
+                "retry_after": wait,
                 "incidents": [],
                 "total": 0,
                 "all_url": all_url,
             }
-        budget.append(now_mono)
         try:
             listed = await runtime.client.list_incidents(
                 monitor_id=home.monitor_id,
@@ -299,13 +316,14 @@ async def _listed_incidents(
     hass: HomeAssistant,
     entry: WatchForConfigEntry,
     monitor_id: str,
-    budget: list[float],
+    *,
+    on_demand: bool,
 ) -> dict[int, Incident]:
     """One page of the monitor's incidents, for titles and reasons.
 
     Cached for a minute and shared by the 24 h, 7 d and 30 d ranges; it
-    counts against the same per-minute budget. Without budget or on an
-    error the rows keep their times, without words.
+    counts against the same per-minute budget (the history's share). Without
+    budget or on an error the rows keep their times, without words.
     """
     cache: dict[tuple[str, str], tuple[float, dict[int, Incident]]] = (
         hass.data.setdefault(DATA_TITLES, {})
@@ -316,9 +334,8 @@ async def _listed_incidents(
         del cache[stale]
     if (hit := cache.get(key)) is not None:
         return hit[1]
-    if len(budget) >= FETCHES_PER_MINUTE:
+    if spend_budget(hass, on_demand=on_demand) is not None:
         return {}
-    budget.append(now_mono)
     try:
         listed = {
             i.id: i
@@ -334,9 +351,18 @@ async def _listed_incidents(
 
 
 async def async_get_history(
-    hass: HomeAssistant, entry: WatchForConfigEntry, monitor_id: str, range_key: str
+    hass: HomeAssistant,
+    entry: WatchForConfigEntry,
+    monitor_id: str,
+    range_key: str,
+    *,
+    on_demand: bool = False,
 ) -> dict[str, Any]:
-    """Return the history payload (cached for 60 s)."""
+    """Return the history payload (cached for 60 s).
+
+    ``on_demand``: a dialog a person opened asked (the whole budget), not a
+    card's page-load bars (BACKGROUND_SHARE).
+    """
     cache: OrderedDict[tuple[str, str, str], tuple[float, dict[str, Any]]] = (
         hass.data.setdefault(DATA_CACHE, OrderedDict())
     )
@@ -346,16 +372,13 @@ async def async_get_history(
         cache.move_to_end(key)
         return hit[1]
 
-    budget: list[float] = hass.data.setdefault(DATA_BUDGET, [])
-    budget[:] = [t for t in budget if now_mono - t < 60]
-    if len(budget) >= FETCHES_PER_MINUTE:
+    if (wait := spend_budget(hass, on_demand=on_demand)) is not None:
         return {
             "monitor_id": monitor_id,
             "range": range_key,
             "error": "rate_limited",
-            "retry_after": round(60 - (now_mono - budget[0])),
+            "retry_after": wait,
         }
-    budget.append(now_mono)
 
     client = entry.runtime_data.client
     params: dict[str, str | int] = {"period": range_key}
@@ -387,7 +410,7 @@ async def async_get_history(
     data = entry.runtime_data.coordinator.data
     open_ids = set(data.incidents) if data else set()
     if any(isinstance(i.get("id"), int) and i["id"] not in open_ids for i in incidents):
-        listed = await _listed_incidents(hass, entry, monitor_id, budget)
+        listed = await _listed_incidents(hass, entry, monitor_id, on_demand=on_demand)
     result = {
         "monitor_id": monitor_id,
         "range": range_key,

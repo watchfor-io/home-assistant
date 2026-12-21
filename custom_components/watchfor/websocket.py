@@ -674,6 +674,8 @@ def ws_subscribe_status(
         probatio.Required("monitor_id"): str,
         probatio.Optional("range", default="24h"): probatio.In(["24h", "7d", "30d"]),
         probatio.Optional("entry_id"): str,
+        # 0.7.3: a dialog a person opened (the whole budget), not a card's bars.
+        probatio.Optional("on_demand", default=False): bool,
     }
 )
 @websocket_api.async_response
@@ -691,7 +693,7 @@ async def ws_history(
     for entry in entries:
         if _knows_monitor(entry, msg["monitor_id"]) or len(entries) == 1:
             result = await async_get_history(
-                hass, entry, msg["monitor_id"], msg["range"]
+                hass, entry, msg["monitor_id"], msg["range"], on_demand=msg["on_demand"]
             )
             connection.send_result(msg["id"], result)
             return

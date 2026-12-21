@@ -445,6 +445,7 @@
       "total": "integer",
       "all_url?": "string|null",
       "error?": "string",
+      "retry_after?": "integer",
       "incidents": "#WatchIncident[]"
     },
     "WatchIncident": {

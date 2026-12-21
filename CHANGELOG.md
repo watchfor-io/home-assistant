@@ -95,6 +95,14 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   alert, on the Zigbee coordinator watch (Device health doesn't count the
   coordinator's devices offline too), as when ZHA stops while Home Assistant
   runs.
+- **What you open loads first.** A server's charts, a check's details and a
+  dialog's history no longer wait behind the dashboard's response-time bars:
+  on a big dashboard a server's dialog said "Many charts were read in the
+  last minute. Try again in 42 s." after one click. The bars now use part of
+  the minute's reads and what you open the rest (the same total, so WatchFor's
+  API limit is kept). If it still has to wait, the charts show their loading
+  state with "WatchFor is loading a lot at once. The charts follow in 42 s.",
+  counting down, and load by themselves; Try again is only for real errors.
 
 ### Known
 
@@ -122,6 +130,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   language; incident names follow your profile. After you change Home
   Assistant's language, closed incidents written before keep the words of
   the day.
+- Each monitor's response-time bars are one read from WatchFor, so a
+  dashboard with many monitors fills its bars over a few minutes. Planned for
+  0.7.4: fewer, larger reads.
 
 ## 0.7.2 — 2026-12-20
 

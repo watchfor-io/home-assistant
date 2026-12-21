@@ -10,7 +10,7 @@ import { glueText } from "./nbsp";
 import { homeIncidentLead } from "./incident-lead";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
-import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
+import { askWaiting, fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
 import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate } from "./format";
 import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
@@ -51,6 +51,8 @@ export interface WatchIncidents {
   total: number;
   all_url?: string | null;
   error?: string | null;
+  /** 0.7.3: with error "rate_limited", seconds until it may ask again (asked again by itself). */
+  retry_after?: number | null;
   incidents: {
     id: number | string;
     title?: string | null;
@@ -179,10 +181,14 @@ export class WatchforDetail extends LitElement {
     this._h30 = null;
     this._pins = pinned();
     this._latest = null;
+    // 0.7.3: what this dialog reads is a person's click: a short wait keeps its loading state and asks again by
+    // itself while the same item is open (data.ts, askWaiting), never "Couldn't load" or nothing after one click.
+    const opened = this._opened;
+    const alive = (): boolean => this._opened === opened && this._item?.key === item.key;
     if (item.kind === "monitors") {
       this._latest = undefined;
-      void fetchLatest(hass, item.id, item.entryId).then((p) => {
-        if (this._item?.key === item.key) this._latest = p;
+      void askWaiting(() => fetchLatest(hass, item.id, item.entryId), { alive }).then((p) => {
+        if (alive()) this._latest = p && !p.error ? p : null;
       });
     }
     this._last = { item, incidents, opts };
@@ -193,24 +199,21 @@ export class WatchforDetail extends LitElement {
     this._wInc = undefined;
     if (home && item.kind === "watches") {
       const watch = String(item.w.id);
-      void hass
-        .callWS<WatchIncidents>({ type: "watchfor/watch/incidents", watch, ...(item.entryId ? { entry_id: item.entryId } : {}) })
-        .then((r) => {
-          if (this._item?.key === item.key) this._wInc = r;
-        })
-        .catch(() => {
-          if (this._item?.key === item.key) this._wInc = null;
-        });
+      const ask = (): Promise<WatchIncidents | null> =>
+        hass.callWS<WatchIncidents>({ type: "watchfor/watch/incidents", watch, ...(item.entryId ? { entry_id: item.entryId } : {}) }).catch(() => null);
+      void askWaiting(ask, { alive }).then((r) => {
+        if (alive()) this._wInc = r;
+      });
     }
     const monitorId = item.kind === "monitors" ? item.id : null;
     if (monitorId && historySupported()) {
       if (item.kind === "monitors" && hasResponseTime(item.m)) {
-        void fetchHistory(hass, monitorId, item.entryId, "24h").then((p) => {
-          if (this._item?.key === item.key) this._h24 = p ?? { monitor_id: monitorId };
+        void askWaiting(() => fetchHistory(hass, monitorId, item.entryId, "24h", Date.now(), { onDemand: true }), { alive }).then((p) => {
+          if (alive()) this._h24 = p && !p.error ? p : { monitor_id: monitorId };
         });
       }
-      void fetchHistory(hass, monitorId, item.entryId, "30d").then((p) => {
-        if (this._item?.key === item.key) this._h30 = p ?? { monitor_id: monitorId };
+      void askWaiting(() => fetchHistory(hass, monitorId, item.entryId, "30d", Date.now(), { onDemand: true }), { alive }).then((p) => {
+        if (alive()) this._h30 = p && !p.error ? p : { monitor_id: monitorId };
       });
     }
     void this.updateComplete.then(() => {

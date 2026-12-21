@@ -198,6 +198,7 @@ async def test_errors_budget_and_legacy(
         )
     )["result"]
     assert answer["error"] == "rate_limited"
+    assert 0 < answer["retry_after"] <= 60
     answer = await _ws(
         client,
         {
