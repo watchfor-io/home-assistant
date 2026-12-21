@@ -1,0 +1,58 @@
+{
+  "not_started_en": {
+    "id": "system_health",
+    "state": "unknown",
+    "reason": "No pending updates, repairs or failing integrations",
+    "problems": 0,
+    "items": [],
+    "pending": "grace",
+    "pending_until": 19,
+    "grace_until": 19,
+    "grace_name": "Paradox Alarm Interface",
+    "grace_what": "not started yet",
+    "grace_kind": "app_not_started",
+    "grace_count": 1
+  },
+  "not_started_lt": {
+    "id": "system_health",
+    "state": "unknown",
+    "reason": "Nėra laukiančių atnaujinimų, remontų ar neveikiančių integracijų",
+    "problems": 0,
+    "items": [],
+    "pending": "grace",
+    "pending_until": 19,
+    "grace_until": 19,
+    "grace_name": "Paradox Alarm Interface",
+    "grace_what": "dar nepasileido",
+    "grace_kind": "app_not_started",
+    "grace_count": 1
+  },
+  "stopped_en": {
+    "id": "system_health",
+    "state": "unknown",
+    "reason": "No pending updates, repairs or failing integrations",
+    "problems": 0,
+    "items": [],
+    "pending": "grace",
+    "pending_until": 14,
+    "grace_until": 14,
+    "grace_name": "Paradox Alarm Interface",
+    "grace_what": "stopped",
+    "grace_kind": "app_stopped",
+    "grace_count": 1
+  },
+  "two_en": {
+    "id": "system_health",
+    "state": "unknown",
+    "reason": "No pending updates, repairs or failing integrations",
+    "problems": 0,
+    "items": [],
+    "pending": "grace",
+    "pending_until": 19,
+    "grace_until": 19,
+    "grace_name": "Mosquitto broker, Paradox Alarm Interface",
+    "grace_what": "not started yet",
+    "grace_kind": "app_not_started",
+    "grace_count": 2
+  }
+}

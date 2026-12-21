@@ -979,6 +979,40 @@
         }
       }
     },
+    "matter_down": {
+      "title": "{name} offline: {devices} zonder verbinding",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} offline",
+            "description": "{name} bereikt de Matter Server {since} niet, dus {counted}. Controleer of de Matter Server-app (Instellingen › Apps) of je eigen Matter-server draait. Zodra die draait, maakt Home Assistant binnen 10 minuten zelf weer verbinding; herlaad {name} via **Instellingen › Apparaten & diensten** ([openen]({entry_url})) om meteen te verbinden.\n\nOf stop hier met het bewaken van de apparaten (ongedaan maken onder Configureren).",
+            "menu_options": {
+              "stop_watching": "Apparaten van {name} niet meer bewaken"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Kon het niet wijzigen: {error}"
+        }
+      }
+    },
+    "zwave_down": {
+      "title": "{name} offline: {devices} zonder verbinding",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} offline",
+            "description": "{name} bereikt Z-Wave JS {since} niet, dus {counted}. Controleer of de Z-Wave JS-app (Instellingen › Apps) of je eigen Z-Wave JS-server draait en de Z-Wave-stick erin zit. Zodra die draait, maakt Home Assistant binnen 10 minuten zelf weer verbinding; herlaad {name} via **Instellingen › Apparaten & diensten** ([openen]({entry_url})) om meteen te verbinden.\n\nOf stop hier met het bewaken van de apparaten (ongedaan maken onder Configureren).",
+            "menu_options": {
+              "stop_watching": "Apparaten van {name} niet meer bewaken"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Kon het niet wijzigen: {error}"
+        }
+      }
+    },
     "integration_down": {
       "title": "{name} draait niet: {devices} zonder verbinding",
       "fix_flow": {

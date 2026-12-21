@@ -375,6 +375,7 @@ class HeartbeatManager:
         self.addons = AddonWatch(hass, entry.options)
         self.addons.on_released = partial(self._release, CONF_SNOOZED_ADDONS)
         self.addons.background = self._background
+        self.addons.outage_reported = self._outage_reported
         # A quiet reload's System and device health clocks (taken at the start).
         self._health_carry: HealthCarry | None = None
         # 0.7.2 QA final: the watches turned on since the last setup in this
@@ -426,6 +427,8 @@ class HeartbeatManager:
             health.memory = Memory(self.hass, memory_key(self.entry.entry_id, key))
             # The start's hold (0.7.1: also through a reload inside it).
             health.booted_at = None if released else self.booted_at
+            # 0.7.4: a server's app running again (the Supervisor's word).
+            health.app_running = self.addons.server_running
             health.released = released
             if self._health_carry is not None:
                 health.failing_since.update(self._health_carry.device_failing_since)
@@ -454,6 +457,17 @@ class HeartbeatManager:
                 zigbee.hold_until = self.home.hold_end()
             return zigbee
         return None
+
+    def _outage_reported(self, domain: str) -> bool:
+        """Device health reports an integration's outage right now (0.7.4).
+
+        Matter or Z-Wave JS that can't reach its server: System health
+        doesn't report its app as stopped too.
+        """
+        health = self._device_health()
+        return health is not None and any(
+            stuck.domain == domain for stuck in health.stuck.values()
+        )
 
     def _device_health(self) -> DeviceHealthEvaluator | None:
         """Device health's evaluator, when that watch is on."""
@@ -1542,6 +1556,12 @@ class HeartbeatManager:
                 "grace_until": until,
                 "grace_name": grace.name,
                 "grace_what": grace.what or None,
+                # 0.7.4: an app stopped (its own words on the card).
+                **(
+                    {"grace_kind": grace.kind, "grace_count": grace.count}
+                    if grace.kind
+                    else {}
+                ),
             }
         evaluator = runner.evaluator
         return {

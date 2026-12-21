@@ -68,7 +68,12 @@ export interface GoneStrings {
   chooseSensors: string;
   unnamedDevice(short: string): string;
   // 0.6.5: a failing integration (its row in Needs attention and the dialog)
-  entryState: Record<"unreachable" | "retrying" | "reauth" | "setup_error" | "migration_error", string>;
+  entryState: Record<
+    "unreachable" | "retrying" | "reauth" | "setup_error" | "migration_error" | "matter_down" | "matter_back" | "zwave_down" | "zwave_back",
+    string
+  >;
+  /** 0.7.4: under a group of Matter devices offline together, where to look (its row's hint). */
+  groupAdvice: Record<"thread" | "matter_network", string>;
   haSays(reason: string): string;
   openDevice: string;
   openIntegration: string;
@@ -218,6 +223,14 @@ const en: GoneStrings = {
     reauth: "Needs you to sign in again.",
     setup_error: "Failed to set up — it won't retry by itself.",
     migration_error: "Couldn't update its settings after an update.",
+    matter_down: "Can't reach the Matter Server — check that the Matter Server app or your own server is running. Home Assistant reconnects on its own.",
+    matter_back: "The Matter Server app runs again — Home Assistant reconnects within 10 minutes; reload Matter to connect now.",
+    zwave_down: "Can't reach Z-Wave JS — check that the Z-Wave JS app or your own server is running and the Z-Wave stick is plugged in.",
+    zwave_back: "The Z-Wave JS app runs again — Home Assistant reconnects within 10 minutes; reload Z-Wave JS to connect now.",
+  },
+  groupAdvice: {
+    thread: "Check your Thread border router, or Home Assistant's IPv6 network.",
+    matter_network: "The Matter Server runs but reaches none of them — check Home Assistant's network (Matter needs IPv6).",
   },
   haSays: (reason) => `HA says: ${reason}`,
   openDevice: "Open device",
@@ -373,6 +386,14 @@ const lt: GoneStrings = {
     reauth: "Reikia prisijungti iš naujo.",
     setup_error: "Nepavyko paleisti — pats nebebandys.",
     migration_error: "Po atnaujinimo nepavyko atnaujinti jo nustatymų.",
+    matter_down: "Nepasiekiamas Matter Server — patikrinkite, ar veikia Matter Server programa arba jūsų serveris. Home Assistant prisijungs pats.",
+    matter_back: "Matter Server programa vėl veikia — Home Assistant prisijungs per 10 minučių; norėdami iš karto, iš naujo įkelkite Matter.",
+    zwave_down: "Nepasiekiamas Z-Wave JS — patikrinkite, ar veikia Z-Wave JS programa arba jūsų serveris ir ar prijungtas Z-Wave adapteris.",
+    zwave_back: "Z-Wave JS programa vėl veikia — Home Assistant prisijungs per 10 minučių; norėdami iš karto, iš naujo įkelkite Z-Wave JS.",
+  },
+  groupAdvice: {
+    thread: "Patikrinkite Thread maršrutizatorių (border router) arba Home Assistant IPv6 tinklą.",
+    matter_network: "Matter Server veikia, bet nepasiekia nė vieno — patikrinkite Home Assistant tinklą (Matter reikia IPv6).",
   },
   haSays: (reason) => `HA rašo: ${reason}`,
   openDevice: "Atidaryti prietaisą",
@@ -531,6 +552,14 @@ const de: GoneStrings = {
     reauth: "Du musst dich neu anmelden.",
     setup_error: "Einrichtung fehlgeschlagen — kein neuer Versuch von selbst.",
     migration_error: "Seine Einstellungen ließen sich nach einem Update nicht übernehmen.",
+    matter_down: "Matter-Server nicht erreichbar — prüfe, ob die Matter-Server-App bzw. dein eigener Server läuft. Home Assistant verbindet sich selbst wieder.",
+    matter_back: "Die Matter-Server-App läuft wieder — Home Assistant verbindet sich innerhalb von 10 Minuten; lade Matter neu, um sofort zu verbinden.",
+    zwave_down: "Z-Wave JS nicht erreichbar — prüfe, ob die Z-Wave-JS-App bzw. dein eigener Server läuft und der Z-Wave-Stick eingesteckt ist.",
+    zwave_back: "Die Z-Wave-JS-App läuft wieder — Home Assistant verbindet sich innerhalb von 10 Minuten; lade Z-Wave JS neu, um sofort zu verbinden.",
+  },
+  groupAdvice: {
+    thread: "Prüfe deinen Thread-Border-Router oder das IPv6-Netzwerk von Home Assistant.",
+    matter_network: "Der Matter-Server läuft, erreicht aber keines davon — prüfe das Netzwerk von Home Assistant (Matter braucht IPv6).",
   },
   haSays: (reason) => `HA meldet: ${reason}`,
   openDevice: "Gerät öffnen",
@@ -688,6 +717,14 @@ const nl: GoneStrings = {
     reauth: "Je moet opnieuw inloggen.",
     setup_error: "Instellen mislukt — het probeert niet zelf opnieuw.",
     migration_error: "De instellingen konden na een update niet worden bijgewerkt.",
+    matter_down: "Matter Server niet bereikbaar — controleer of de Matter Server-app of je eigen server draait. Home Assistant maakt zelf weer verbinding.",
+    matter_back: "De Matter Server-app draait weer — Home Assistant maakt binnen 10 minuten verbinding; herlaad Matter om meteen te verbinden.",
+    zwave_down: "Z-Wave JS niet bereikbaar — controleer of de Z-Wave JS-app of je eigen server draait en de Z-Wave-stick erin zit.",
+    zwave_back: "De Z-Wave JS-app draait weer — Home Assistant maakt binnen 10 minuten verbinding; herlaad Z-Wave JS om meteen te verbinden.",
+  },
+  groupAdvice: {
+    thread: "Controleer je Thread-borderrouter of het IPv6-netwerk van Home Assistant.",
+    matter_network: "De Matter Server draait maar bereikt er geen — controleer het netwerk van Home Assistant (Matter heeft IPv6 nodig).",
   },
   haSays: (reason) => `HA meldt: ${reason}`,
   openDevice: "Apparaat openen",
@@ -846,6 +883,14 @@ const fr: GoneStrings = {
     reauth: "Vous devez vous reconnecter.",
     setup_error: "Échec de la configuration — pas de nouvel essai automatique.",
     migration_error: "Ses réglages n'ont pas pu être mis à jour après une mise à jour.",
+    matter_down: "Matter Server injoignable — vérifiez que l'app Matter Server ou votre propre serveur fonctionne. Home Assistant se reconnecte tout seul.",
+    matter_back: "L'app Matter Server fonctionne à nouveau — Home Assistant se reconnecte dans les 10 minutes ; rechargez Matter pour vous reconnecter tout de suite.",
+    zwave_down: "Z-Wave JS injoignable — vérifiez que l'app Z-Wave JS ou votre propre serveur fonctionne et que la clé Z-Wave est branchée.",
+    zwave_back: "L'app Z-Wave JS fonctionne à nouveau — Home Assistant se reconnecte dans les 10 minutes ; rechargez Z-Wave JS pour vous reconnecter tout de suite.",
+  },
+  groupAdvice: {
+    thread: "Vérifiez votre routeur de bordure Thread ou le réseau IPv6 de Home Assistant.",
+    matter_network: "Le Matter Server fonctionne mais n'en joint aucun — vérifiez le réseau de Home Assistant (Matter a besoin d'IPv6).",
   },
   haSays: (reason) => `HA indique : ${reason}`,
   openDevice: "Ouvrir l'appareil",
@@ -1014,6 +1059,14 @@ const pl: GoneStrings = {
     reauth: "Musisz zalogować się ponownie.",
     setup_error: "Konfiguracja nie powiodła się — nie ponowi próby sama.",
     migration_error: "Po aktualizacji nie udało się zaktualizować jej ustawień.",
+    matter_down: "Brak połączenia z Matter Server — sprawdź, czy działa aplikacja Matter Server lub Twój własny serwer. Home Assistant sam połączy się ponownie.",
+    matter_back: "Aplikacja Matter Server znów działa — Home Assistant połączy się w ciągu 10 minut; przeładuj Matter, aby połączyć od razu.",
+    zwave_down: "Brak połączenia z Z-Wave JS — sprawdź, czy działa aplikacja Z-Wave JS lub Twój własny serwer i czy stick Z-Wave jest podłączony.",
+    zwave_back: "Aplikacja Z-Wave JS znów działa — Home Assistant połączy się w ciągu 10 minut; przeładuj Z-Wave JS, aby połączyć od razu.",
+  },
+  groupAdvice: {
+    thread: "Sprawdź router brzegowy Thread lub sieć IPv6 Home Assistanta.",
+    matter_network: "Matter Server działa, ale nie dociera do żadnego z nich — sprawdź sieć Home Assistanta (Matter wymaga IPv6).",
   },
   haSays: (reason) => `HA podaje: ${reason}`,
   openDevice: "Otwórz urządzenie",
@@ -1173,6 +1226,14 @@ const es: GoneStrings = {
     reauth: "Tienes que volver a iniciar sesión.",
     setup_error: "No se pudo configurar — no lo reintentará solo.",
     migration_error: "No se pudieron actualizar sus ajustes tras una actualización.",
+    matter_down: "No se llega a Matter Server — comprueba que la app Matter Server o tu propio servidor esté en marcha. Home Assistant se reconecta solo.",
+    matter_back: "La app Matter Server vuelve a funcionar — Home Assistant se reconecta en 10 minutos como mucho; recarga Matter para conectar ya.",
+    zwave_down: "No se llega a Z-Wave JS — comprueba que la app Z-Wave JS o tu propio servidor esté en marcha y que el stick Z-Wave esté conectado.",
+    zwave_back: "La app Z-Wave JS vuelve a funcionar — Home Assistant se reconecta en 10 minutos como mucho; recarga Z-Wave JS para conectar ya.",
+  },
+  groupAdvice: {
+    thread: "Comprueba tu router de borde Thread o la red IPv6 de Home Assistant.",
+    matter_network: "Matter Server funciona pero no llega a ninguno — comprueba la red de Home Assistant (Matter necesita IPv6).",
   },
   haSays: (reason) => `HA indica: ${reason}`,
   openDevice: "Abrir dispositivo",
@@ -1333,6 +1394,14 @@ const pt: GoneStrings = {
     reauth: "Tem de iniciar sessão de novo.",
     setup_error: "A configuração falhou — não volta a tentar sozinha.",
     migration_error: "Não foi possível atualizar as definições depois de uma atualização.",
+    matter_down: "Sem ligação ao Matter Server — verifique se a app Matter Server ou o seu próprio servidor está a funcionar. O Home Assistant volta a ligar-se sozinho.",
+    matter_back: "A app Matter Server voltou a funcionar — o Home Assistant liga-se dentro de 10 minutos; recarregue o Matter para ligar já.",
+    zwave_down: "Sem ligação ao Z-Wave JS — verifique se a app Z-Wave JS ou o seu próprio servidor está a funcionar e se a pen Z-Wave está ligada.",
+    zwave_back: "A app Z-Wave JS voltou a funcionar — o Home Assistant liga-se dentro de 10 minutos; recarregue o Z-Wave JS para ligar já.",
+  },
+  groupAdvice: {
+    thread: "Verifique o seu router de fronteira Thread ou a rede IPv6 do Home Assistant.",
+    matter_network: "O Matter Server funciona mas não chega a nenhum — verifique a rede do Home Assistant (o Matter precisa de IPv6).",
   },
   haSays: (reason) => `O HA diz: ${reason}`,
   openDevice: "Abrir dispositivo",
@@ -1493,6 +1562,14 @@ const ptBR: GoneStrings = {
     reauth: "Você precisa entrar de novo.",
     setup_error: "A configuração falhou — não tenta de novo sozinha.",
     migration_error: "Não foi possível atualizar as configurações depois de uma atualização.",
+    matter_down: "Sem conexão com o Matter Server — verifique se o app Matter Server ou o seu próprio servidor está funcionando. O Home Assistant se reconecta sozinho.",
+    matter_back: "O app Matter Server voltou a funcionar — o Home Assistant se reconecta em até 10 minutos; recarregue o Matter para conectar na hora.",
+    zwave_down: "Sem conexão com o Z-Wave JS — verifique se o app Z-Wave JS ou o seu próprio servidor está funcionando e se o stick Z-Wave está conectado.",
+    zwave_back: "O app Z-Wave JS voltou a funcionar — o Home Assistant se reconecta em até 10 minutos; recarregue o Z-Wave JS para conectar na hora.",
+  },
+  groupAdvice: {
+    thread: "Verifique seu roteador de borda Thread ou a rede IPv6 do Home Assistant.",
+    matter_network: "O Matter Server funciona mas não alcança nenhum — verifique a rede do Home Assistant (o Matter precisa de IPv6).",
   },
   haSays: (reason) => `O HA diz: ${reason}`,
   openDevice: "Abrir dispositivo",
@@ -1596,4 +1673,9 @@ export function goneStrings(language: string | undefined): GoneStrings {
     glued.set(base, g);
   }
   return g;
+}
+
+/** 0.7.4: what a group of Matter devices offline together says under its row (its hint), if anything. */
+export function groupAdvice(x: { hint?: string | null }, g: GoneStrings): string | null {
+  return x.hint === "thread" || x.hint === "matter_network" ? g.groupAdvice[x.hint] : null;
 }

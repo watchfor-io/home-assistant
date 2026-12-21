@@ -2,7 +2,7 @@
 
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { hasGoneFacts } from "./gone";
-import { goneStrings } from "./gone-i18n";
+import { goneStrings, groupAdvice } from "./gone-i18n";
 import { pendingSentence, watchStateWord } from "./pending";
 import { alarmOffline, cantCheck, heldLine } from "./cant-check";
 import { watchNames } from "./item-phrase";
@@ -13,7 +13,7 @@ import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./
 import { askWaiting, fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
 import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate } from "./format";
-import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
+import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, rowDevices, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
@@ -717,6 +717,20 @@ export class WatchforDetail extends LitElement {
       .items .grp .items {
         margin: 6px 0 0 20px;
       }
+      /* 0.7.4: where to look, a line of its own under a group of Matter devices offline together (in line with its
+         name: the 16 px icon and the 8 px gap). */
+      .items .grp summary {
+        flex-wrap: wrap;
+        row-gap: 2px;
+      }
+      .items .grp summary > .gnote {
+        order: 1;
+        flex-basis: 100%;
+        padding-inline-start: 24px;
+        font-size: var(--wf-fs-s);
+        color: var(--wf-text2);
+        overflow-wrap: anywhere;
+      }
       .grp summary {
         list-style: none;
       }
@@ -893,6 +907,16 @@ export class WatchforDetail extends LitElement {
         }
         footer {
           padding: 12px 16px 16px;
+        }
+        /* 0.7.4: a group's count goes under its name (it squeezed the name), then where to look. */
+        .items .grp summary > .s {
+          order: 1;
+          flex-basis: 100%;
+          padding-inline-start: 24px;
+          white-space: normal;
+        }
+        .items .grp summary > .gnote {
+          order: 2;
         }
         /* A long hint ("TV — probably switched off") goes under the name. */
         .items li.line {
@@ -1237,8 +1261,10 @@ export class WatchforDetail extends LitElement {
           const g = item ? ghostFor(item.key, lineKey(x)) : undefined;
           if (g) return ghostRow(g);
           if (x.members) {
+            // 0.7.4: Matter devices offline together say where to look, under the group's name.
+            const advice = groupAdvice(x, goneStrings(lang));
             return html`<li class="grp"><details>
-                <summary>${icon(ICONS.devices)}<span class="n">${x.name}</span><span class="s">${t.groupOffline(x.members.length)}</span>${icon(ICONS.chevronDown, "icon chev")}</summary>
+                <summary>${icon(ICONS.devices)}<span class="n">${x.name}</span><span class="s">${t.groupOffline(rowDevices(x))}</span>${icon(ICONS.chevronDown, "icon chev")}${advice ? html`<span class="gnote">${advice}</span>` : nothing}</summary>
                 <ul class="items">${x.members.map((m) => html`<li>${icon(ICONS.devices)}<span class="n">${m.name}</span>
                   <span class="s">${sinceLabel(m.sinceMs, now, t, lang, h12) ?? ""}</span></li>`)}</ul>
               </details></li>`;

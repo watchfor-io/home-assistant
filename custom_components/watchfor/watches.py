@@ -103,6 +103,17 @@ from .home_report import (
     battery_pct,
     binary_battery_level,
 )
+from .matter import (
+    GROUP_THREAD,
+    MATTER_DOMAIN,
+    SERVER_APPS,
+    MatterGroup,
+    count_nodes,
+    matter_group,
+    matter_networks,
+    network_of,
+    root_device,
+)
 from .report import (
     KIND_ATTRIBUTE,
     KIND_BACKUP,
@@ -438,6 +449,12 @@ class Grace:
     what: str
     # When it alerts if it still reads so (the earliest).
     until: datetime
+    # 0.7.4: an app that should start at boot and is stopped, inside its 20
+    # minutes ("app_not_started": not seen running since Home Assistant
+    # started; "app_stopped"), and how many: the card says it in its own
+    # words ("… hasn't started yet (it should start at boot)").
+    kind: str = ""
+    count: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1406,6 +1423,14 @@ class DeviceHealthEvaluator(Evaluator):
         self.decisions = EntryDecisions.from_options(options)
         self.snoozed_entries = dict(options.get(CONF_SNOOZED_ENTRIES) or {})
         self.rearmed_entries: set[str] = set()
+        # 0.7.4: whether a server's app (the Matter Server, Z-Wave JS) runs
+        # right now, by its slug, as the Supervisor says (the manager's
+        # AddonWatch asks it; None: not known, or no Supervisor).
+        self.app_running: Callable[[str, datetime], bool | None] = _app_unknown
+        # 0.7.4: the network each Matter device is on (kept until a registry
+        # changes), and the Matter devices offline together right now.
+        self._networks: dict[str, str] = {}
+        self.matter: MatterGroup | None = None
         # 0.6.5: integrations that can't reach their device and haven't run
         # for a week (leftovers): never a problem, but never silent either.
         # For the card only ("Still offline after 12 days: remove it or fix
@@ -1670,6 +1695,7 @@ class DeviceHealthEvaluator(Evaluator):
         for device_id, _, platform in result.values():
             devices_of.setdefault(platform, set()).add(device_id)
         self._integration_devices = {p: len(d) for p, d in devices_of.items()}
+        self._networks = matter_networks(self.hass)
         self._coordinators = async_find_coordinators(self.hass)
         running = [
             item.domain
@@ -1865,6 +1891,55 @@ class DeviceHealthEvaluator(Evaluator):
             self._battery_rows_unsub = None
         super().stop()
 
+    def _server_state(self, domain: str, now: datetime) -> tuple[str, str] | None:
+        """A server's integration: its line's text and the card's code (0.7.4).
+
+        Matter and Z-Wave JS, whose devices hang off one server: "matter_stuck"
+        ("check that the Matter Server app or server is running") and, for the
+        card, "matter_down". With its app running again (the Supervisor says
+        so) while Home Assistant waits to try again (up to 10 minutes after a
+        long outage): "matter_retrying" and "matter_back". None for any other
+        integration.
+        """
+        slug = SERVER_APPS.get(domain)
+        if slug is None:
+            return None
+        name = "matter" if domain == MATTER_DOMAIN else "zwave"
+        if self.app_running(slug, now) is True:
+            return f"{name}_retrying", f"{name}_back"
+        return f"{name}_stuck", f"{name}_down"
+
+    def _matter_group(
+        self,
+        unavailable: list[tuple[datetime, str, str]],
+        platform_of: dict[str, str],
+        per_device: dict[str, list[State]],
+    ) -> MatterGroup | None:
+        """Matter devices offline together (0.7.4): on Thread only, or all of them."""
+        devices = dr.async_get(self.hass)
+        return matter_group(
+            (
+                (since, device_id)
+                for since, _, device_id in unavailable
+                if platform_of.get(device_id) == MATTER_DOMAIN
+            ),
+            (
+                device_id
+                for device_id, states in per_device.items()
+                if states and platform_of.get(device_id) == MATTER_DOMAIN
+            ),
+            lambda device_id: network_of(devices, self._networks, device_id),
+            lambda device_id: root_device(devices, device_id),
+        )
+
+    def _matter_group_name(self, group: MatterGroup) -> str:
+        """The group's row: "Thread", or Matter's own name."""
+        return (
+            "Thread"
+            if group.kind == GROUP_THREAD
+            else integration_name(self.hass, MATTER_DOMAIN)
+        )
+
     def _abandoned(
         self,
         unavailable: list[tuple[datetime, str, str]],
@@ -1884,7 +1959,10 @@ class DeviceHealthEvaluator(Evaluator):
         for platform, rows in sorted(gone.items()):
             times = [since for since, _ in rows]
             if (
-                len(rows) >= ABANDON_MIN_DEVICES
+                # 0.7.4: Matter is a hub (its devices offline together are an
+                # outage, said by _matter_group), never "moved elsewhere".
+                platform != MATTER_DOMAIN
+                and len(rows) >= ABANDON_MIN_DEVICES
                 and len(rows) >= ABANDON_SHARE * watched[platform]
                 and max(times) - min(times) <= ABANDON_WINDOW
             ):
@@ -2595,7 +2673,8 @@ class DeviceHealthEvaluator(Evaluator):
             StuckIntegration(
                 stuck_domain[entry_id],
                 integration_name(hass, stuck_domain[entry_id]),
-                len(stuck_devices),
+                # 0.7.4: a node's child devices (its endpoints) count once.
+                count_nodes(devices, stuck_devices),
                 self._failing_since[entry_id],
                 entry_id,
                 self._entry_label(entry_id, stuck_domain[entry_id], stuck_devices),
@@ -2611,19 +2690,22 @@ class DeviceHealthEvaluator(Evaluator):
             # What to do about it, in the line itself: a move leaves the old
             # integration behind, a removed device its entry, and only the
             # owner can retire them.
+            server = self._server_state(failed.domain, now)
             stuck_parts.append(
                 # 0.7: Z-Wave JS that lost its server or stick reads like the
-                # Zigbee coordinator does (an outage, never a move).
+                # Zigbee coordinator does (an outage, never a move); 0.7.4:
+                # Matter too, and either with its app running again says
+                # Home Assistant tries again within 10 minutes.
                 describe.text(
                     self.lang,
-                    "zwave_stuck",
+                    server[0],
                     integration=failed.name,
                     since=describe.text(
                         self.lang, "since", time=describe.format_time(failed.since, now)
                     ),
                     count=count,
                 )
-                if failed.domain == ZWAVE_DOMAIN
+                if server
                 else describe.text(
                     self.lang,
                     "entry_stuck",
@@ -2649,12 +2731,15 @@ class DeviceHealthEvaluator(Evaluator):
                     if failed.label
                     else failed.name,
                     state="down",
+                    # 0.7.4: a hub that can't reach its server: how many
+                    # devices can't report (the card counts them offline).
+                    value=failed.count if server else None,
                     since=failed.since,
                     integration=failed.domain,
                     **(
                         entry_card_facts(
                             entry,
-                            ENTRY_UNREACHABLE,
+                            server[1] if server else ENTRY_UNREACHABLE,
                             entry_devices(hass, failed.entry_id),
                         )
                         if entry is not None
@@ -2662,6 +2747,17 @@ class DeviceHealthEvaluator(Evaluator):
                     ),
                 )
             )
+        # 0.7.4: many Matter devices offline together: one line that says
+        # where to look (before the abandoned grouping, which never takes
+        # Matter's).
+        self.matter = self._matter_group(unavailable, platform_of, per_device)
+        if self.matter is not None:
+            group_name = self._matter_group_name(self.matter)
+            in_group = set(self.matter.device_ids)
+            for device_id in in_group:
+                if (index := item_of.get(device_id)) is not None:
+                    items[index] = replace(items[index], group=group_name)
+            unavailable = [u for u in unavailable if u[2] not in in_group]
         abandoned = self._abandoned(unavailable, platform_of, per_device)
         if abandoned:
             grouped = {d: a for a in abandoned for d in a[1]}
@@ -2990,6 +3086,35 @@ class DeviceHealthEvaluator(Evaluator):
                         icon="mdi:zigbee",
                     )
                 )
+        if self.matter is not None:
+            problems += 1
+            matter = self.matter
+            parts.append(
+                describe.text(
+                    self.lang,
+                    "thread_devices_offline"
+                    if matter.kind == GROUP_THREAD
+                    else "matter_network_down",
+                    since=describe.text(
+                        self.lang, "since", time=describe.format_time(matter.since, now)
+                    ),
+                    count=describe.plural(self.lang, "device", matter.count),
+                )
+            )
+            items.append(
+                ReportItem(
+                    kind=KIND_INTEGRATION,
+                    ok=False,
+                    name=self._matter_group_name(matter),
+                    state="offline",
+                    value=matter.count,
+                    since=matter.since,
+                    integration=MATTER_DOMAIN,
+                    icon="mdi:devices",
+                    # The card says where to look under the group's row.
+                    hint=matter.kind,
+                )
+            )
         if unavailable:
             # "Hallway motion: offline · Shelly plug: offline · +2 more".
             parts.append(
@@ -3162,6 +3287,11 @@ REPAIR_GRACE: Final = timedelta(minutes=10)
 START_GRACE: Final = timedelta(minutes=5)
 
 
+def _app_unknown(_slug: str, _now: datetime) -> bool | None:
+    """No Supervisor to ask (or not wired): whether an app runs isn't known."""
+    return None
+
+
 def _covers_nothing(_: str) -> bool:
     """Device health off (or not told yet): it covers no integration."""
     return False
@@ -3177,7 +3307,6 @@ REBOOT_REQUIRED: Final = "issue_system_reboot_required"
 NOT_RECORDING_AFTER: Final = timedelta(minutes=10)
 # 0.7: unexpected restarts this many within 24 hours are a warning.
 RESTARTS_WARN_AT: Final = 2
-ZWAVE_DOMAIN: Final = "zwave_js"
 
 
 def on_sd_card(hass: HomeAssistant) -> bool:
@@ -3214,6 +3343,10 @@ class HealthNews:
     items: tuple[ReportItem, ...] = ()
     lines: tuple[str, ...] = ()
     held: bool = False
+    # 0.7.4: bad but not reported yet by design (an app stopped for less
+    # than its 20 minutes): System health is "checking" on the card, never OK.
+    # For the card only, as WatchResult.grace: no news in itself.
+    grace: Grace | None = field(default=None, compare=False)
 
 
 # A source: (now, starting, language) → what it found.
@@ -3559,12 +3692,14 @@ class SystemHealthEvaluator(Evaluator):
                         detail=describe.text(self.lang, f"restarts_hint{sd}"),
                     )
                 )
+        grace: Grace | None = None
         for source in self.sources:
             news = source(now, starting, self.lang)
             held = held or news.held
             problems += len(news.items)
             parts.extend(news.lines)
             items.extend(news.items)
+            grace = grace or news.grace
         if parts:
             return WatchResult(False, ". ".join(parts), problems, tuple(items))
         if held:
@@ -3582,8 +3717,11 @@ class SystemHealthEvaluator(Evaluator):
                 pending=PENDING_STARTING,
                 until=ends,
             )
+        # 0.7.4: OK to WatchFor, but an app counting towards its report: the
+        # card says "checking" and what it waits for (it said "OK" while an
+        # app that should start at boot was stopped for 20 minutes).
         return WatchResult(
-            True, describe.text(self.lang, "system_ok"), items=tuple(items)
+            True, describe.text(self.lang, "system_ok"), items=tuple(items), grace=grace
         )
 
     def _recorder(self, now: datetime, starting: bool) -> ReportItem | None:

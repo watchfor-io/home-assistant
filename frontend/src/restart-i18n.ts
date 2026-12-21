@@ -25,6 +25,12 @@ export interface RestartStrings {
   graceLine(name: string, what: string | null, minutes: number): string;
   /** Its dialog: when WatchFor alerts if it still reads so (`time` null: in how many minutes). */
   pendGrace(name: string, what: string | null, minutes: number, time: string | null): string;
+  /**
+   * 0.7.4: its dialog for apps that should start at boot and are stopped (System health said "OK" for their 20
+   * minutes): "Paradox Alarm Interface hasn't started yet (it should start at boot). If it's still stopped at 15:56,
+   * WatchFor alerts." `started`: seen running since Home Assistant started (then "is stopped"); `count`: how many.
+   */
+  pendApp(name: string, count: number, started: boolean, minutes: number, time: string | null): string;
 }
 
 /** "9 of 12" stays on one line where the line wraps. */
@@ -40,6 +46,12 @@ const en: RestartStrings = {
   graceLine: (name, what, minutes) => `checking ${name}${what ? ` — ${what},` : " —"} waiting ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
     `Checking ${name}${what ? ` — ${what}` : ""}. If it still is ${time ? `at ${time}` : `in ${nb(`${minutes} min`)}`}, WatchFor alerts.`,
+  pendApp: (name, count, started, minutes, time) => {
+    const one = count <= 1;
+    const at = time ? `at ${time}` : `in ${nb(`${minutes} min`)}`;
+    const now = started ? (one ? "is stopped" : "are stopped") : one ? "hasn't started yet" : "haven't started yet";
+    return `${name} ${now} (${one ? "it" : "they"} should start at boot). If ${one ? "it's" : "they're"} still stopped ${at}, WatchFor alerts.`;
+  },
 };
 
 const lt: RestartStrings = {
@@ -52,6 +64,12 @@ const lt: RestartStrings = {
   graceLine: (name, what, minutes) => `tikrinama: ${name}${what ? ` – ${what},` : " –"} laukiama ${nb(`${minutes} min.`)}`,
   pendGrace: (name, what, minutes, time) =>
     `Tikrinama: ${name}${what ? ` – ${what}` : ""}. Jei taip bus ir ${time ?? `po ${nb(`${minutes} min.`)}`}, WatchFor įspės.`,
+  pendApp: (name, count, started, minutes, time) => {
+    const one = count <= 1;
+    const at = time ?? `po ${nb(`${minutes} min.`)}`;
+    const now = started ? (one ? "sustabdyta" : "sustabdytos") : "dar nepasileido";
+    return `${name} ${now} (${one ? "ji turėtų" : "jos turėtų"} pasileisti kartu su sistema). Jei ${at} ${one ? "ji vis dar bus sustabdyta" : "jos vis dar bus sustabdytos"}, WatchFor įspės.`;
+  },
 };
 
 const de: RestartStrings = {
@@ -64,6 +82,12 @@ const de: RestartStrings = {
   graceLine: (name, what, minutes) => `wird geprüft: ${name}${what ? ` — ${what},` : " —"} ${nb(`${minutes} Min.`)} Wartezeit`,
   pendGrace: (name, what, minutes, time) =>
     `Wird geprüft: ${name}${what ? ` — ${what}` : ""}. Ist es ${time ? clockOr(time, "um", "am") : `in ${nb(`${minutes} Min.`)}`} noch so, alarmiert WatchFor.`,
+  pendApp: (name, count, started, minutes, time) => {
+    const one = count <= 1;
+    const at = time ? clockOr(time, "um", "am") : `in ${nb(`${minutes} Min.`)}`;
+    const now = started ? (one ? "ist gestoppt" : "sind gestoppt") : one ? "ist noch nicht gestartet" : "sind noch nicht gestartet";
+    return `${name} ${now} (${one ? "sollte" : "sollten"} beim Systemstart starten). ${one ? "Ist sie" : "Sind sie"} ${at} noch gestoppt, alarmiert WatchFor.`;
+  },
 };
 
 const nl: RestartStrings = {
@@ -76,6 +100,12 @@ const nl: RestartStrings = {
   graceLine: (name, what, minutes) => `controle: ${name}${what ? ` — ${what},` : " —"} ${nb(`${minutes} min`)} wachten`,
   pendGrace: (name, what, minutes, time) =>
     `Controle: ${name}${what ? ` — ${what}` : ""}. Is het ${time ? clockOr(time, "om", "op") : `over ${nb(`${minutes} min`)}`} nog zo, dan waarschuwt WatchFor.`,
+  pendApp: (name, count, started, minutes, time) => {
+    const one = count <= 1;
+    const at = time ? clockOr(time, "om", "op") : `over ${nb(`${minutes} min`)}`;
+    const now = started ? (one ? "is gestopt" : "zijn gestopt") : one ? "is nog niet gestart" : "zijn nog niet gestart";
+    return `${name} ${now} (${one ? "hoort" : "horen"} bij het opstarten te starten). ${one ? "Is hij" : "Zijn ze"} ${at} nog gestopt, dan waarschuwt WatchFor.`;
+  },
 };
 
 const fr: RestartStrings = {
@@ -88,6 +118,12 @@ const fr: RestartStrings = {
   graceLine: (name, what, minutes) => `vérification de ${name}${what ? ` — ${what},` : " —"} attente de ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
     `Vérification de ${name}${what ? ` — ${what}` : ""}. Si c'est toujours le cas ${time ? clockOr(time, "à", "le") : `dans ${nb(`${minutes} min`)}`}, WatchFor alerte.`,
+  pendApp: (name, count, started, minutes, time) => {
+    const one = count <= 1;
+    const at = time ? clockOr(time, "à", "le") : `dans ${nb(`${minutes} min`)}`;
+    const now = started ? (one ? "est arrêtée" : "sont arrêtées") : one ? "n'a pas encore démarré" : "n'ont pas encore démarré";
+    return `${name} ${now} (${one ? "elle devrait" : "elles devraient"} démarrer avec le système). Si ${one ? "elle est" : "elles sont"} toujours ${one ? "arrêtée" : "arrêtées"} ${at}, WatchFor alerte.`;
+  },
 };
 
 const pl: RestartStrings = {
@@ -100,6 +136,12 @@ const pl: RestartStrings = {
   graceLine: (name, what, minutes) => `sprawdzanie: ${name}${what ? ` — ${what},` : " —"} czekanie ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
     `Sprawdzanie: ${name}${what ? ` — ${what}` : ""}. Jeśli ${time ? clockOr(time, "o", "") : `za ${nb(`${minutes} min`)}`} nadal tak będzie, WatchFor zaalarmuje.`,
+  pendApp: (name, count, started, minutes, time) => {
+    const one = count <= 1;
+    const at = time ? clockOr(time, "o", "") : `za ${nb(`${minutes} min`)}`;
+    const now = started ? (one ? "jest zatrzymana" : "są zatrzymane") : one ? "jeszcze się nie uruchomiła" : "jeszcze się nie uruchomiły";
+    return `${name}: ${now} (${one ? "powinna" : "powinny"} uruchamiać się przy starcie systemu). Jeśli ${at} ${one ? "nadal będzie zatrzymana" : "nadal będą zatrzymane"}, WatchFor zaalarmuje.`;
+  },
 };
 
 const es: RestartStrings = {
@@ -112,6 +154,12 @@ const es: RestartStrings = {
   graceLine: (name, what, minutes) => `comprobando ${name}${what ? ` — ${what},` : " —"} esperando ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
     `Comprobando ${name}${what ? ` — ${what}` : ""}. Si sigue así ${time ? clockOr(time, "a las", "el") : `en ${nb(`${minutes} min`)}`}, WatchFor avisa.`,
+  pendApp: (name, count, started, minutes, time) => {
+    const one = count <= 1;
+    const at = time ? clockOr(time, "a las", "el") : `en ${nb(`${minutes} min`)}`;
+    const now = started ? (one ? "está detenida" : "están detenidas") : one ? "aún no se ha iniciado" : "aún no se han iniciado";
+    return `${name} ${now} (${one ? "debería" : "deberían"} iniciarse con el sistema). Si ${one ? "sigue detenida" : "siguen detenidas"} ${at}, WatchFor avisa.`;
+  },
 };
 
 const pt: RestartStrings = {
@@ -124,6 +172,12 @@ const pt: RestartStrings = {
   graceLine: (name, what, minutes) => `a verificar ${name}${what ? ` — ${what},` : " —"} a aguardar ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
     `A verificar ${name}${what ? ` — ${what}` : ""}. Se continuar assim ${time ? clockOr(time, "às", "a") : `daqui a ${nb(`${minutes} min`)}`}, o WatchFor alerta.`,
+  pendApp: (name, count, started, minutes, time) => {
+    const one = count <= 1;
+    const at = time ? clockOr(time, "às", "a") : `daqui a ${nb(`${minutes} min`)}`;
+    const now = started ? (one ? "está parada" : "estão paradas") : one ? "ainda não arrancou" : "ainda não arrancaram";
+    return `${name} ${now} (${one ? "devia" : "deviam"} iniciar com o sistema). Se ${one ? "continuar parada" : "continuarem paradas"} ${at}, o WatchFor alerta.`;
+  },
 };
 
 const ptBR: RestartStrings = {
@@ -136,6 +190,12 @@ const ptBR: RestartStrings = {
   graceLine: (name, what, minutes) => `verificando ${name}${what ? ` — ${what},` : " —"} aguardando ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
     `Verificando ${name}${what ? ` — ${what}` : ""}. Se continuar assim ${time ? clockOr(time, "às", "em") : `em ${nb(`${minutes} min`)}`}, o WatchFor alerta.`,
+  pendApp: (name, count, started, minutes, time) => {
+    const one = count <= 1;
+    const at = time ? clockOr(time, "às", "em") : `em ${nb(`${minutes} min`)}`;
+    const now = started ? (one ? "está parado" : "estão parados") : one ? "ainda não iniciou" : "ainda não iniciaram";
+    return `${name} ${now} (${one ? "deveria" : "deveriam"} iniciar com o sistema). Se ${one ? "continuar parado" : "continuarem parados"} ${at}, o WatchFor alerta.`;
+  },
 };
 
 export const RESTART_LANGS: Record<string, RestartStrings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };

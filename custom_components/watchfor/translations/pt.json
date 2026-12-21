@@ -979,6 +979,40 @@
         }
       }
     },
+    "matter_down": {
+      "title": "{name} offline: {devices} sem ligação",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} offline",
+            "description": "{name} não chega ao Matter Server {since}, por isso {counted}. Verifique se a app Matter Server (Definições › Aplicações) ou o seu próprio servidor Matter está a funcionar. Assim que estiver, o Home Assistant volta a ligar-se sozinho dentro de 10 minutos; recarregue {name} em **Definições › Dispositivos e serviços** ([abrir]({entry_url})) para ligar já.\n\nOu deixe de vigiar os seus dispositivos aqui (pode anular em Configurar).",
+            "menu_options": {
+              "stop_watching": "Deixar de vigiar os dispositivos de {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Não foi possível alterar: {error}"
+        }
+      }
+    },
+    "zwave_down": {
+      "title": "{name} offline: {devices} sem ligação",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} offline",
+            "description": "{name} não chega ao Z-Wave JS {since}, por isso {counted}. Verifique se a app Z-Wave JS (Definições › Aplicações) ou o seu próprio servidor Z-Wave JS está a funcionar e se a pen Z-Wave está ligada. Assim que estiver, o Home Assistant volta a ligar-se sozinho dentro de 10 minutos; recarregue {name} em **Definições › Dispositivos e serviços** ([abrir]({entry_url})) para ligar já.\n\nOu deixe de vigiar os seus dispositivos aqui (pode anular em Configurar).",
+            "menu_options": {
+              "stop_watching": "Deixar de vigiar os dispositivos de {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Não foi possível alterar: {error}"
+        }
+      }
+    },
     "integration_down": {
       "title": "{name} não está a funcionar: {devices} sem ligação",
       "fix_flow": {

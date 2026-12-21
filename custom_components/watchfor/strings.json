@@ -979,6 +979,40 @@
         }
       }
     },
+    "matter_down": {
+      "title": "{name} offline: {devices} can't report",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} offline",
+            "description": "{name} can't reach the Matter Server {since}, so {counted}. Check that the Matter Server app (Settings › Apps) or your own Matter server is running. Once it is, Home Assistant reconnects on its own within 10 minutes; reload {name} in **Settings › Devices & services** ([open it]({entry_url})) to reconnect at once.\n\nOr stop watching its devices here (undo it under Configure).",
+            "menu_options": {
+              "stop_watching": "Stop watching {name}'s devices"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Couldn't change it: {error}"
+        }
+      }
+    },
+    "zwave_down": {
+      "title": "{name} offline: {devices} can't report",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} offline",
+            "description": "{name} can't reach Z-Wave JS {since}, so {counted}. Check that the Z-Wave JS app (Settings › Apps) or your own Z-Wave JS server is running and the Z-Wave stick is plugged in. Once it is, Home Assistant reconnects on its own within 10 minutes; reload {name} in **Settings › Devices & services** ([open it]({entry_url})) to reconnect at once.\n\nOr stop watching its devices here (undo it under Configure).",
+            "menu_options": {
+              "stop_watching": "Stop watching {name}'s devices"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Couldn't change it: {error}"
+        }
+      }
+    },
     "integration_down": {
       "title": "{name} isn't running: {devices} can't report",
       "fix_flow": {

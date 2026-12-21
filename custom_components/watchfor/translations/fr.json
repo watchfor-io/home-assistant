@@ -979,6 +979,40 @@
         }
       }
     },
+    "matter_down": {
+      "title": "{name} hors ligne : {devices} sans connexion",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} hors ligne",
+            "description": "{name} ne joint plus le Matter Server {since}, {counted}. Vérifiez que l'app Matter Server (Paramètres › Applications) ou votre propre serveur Matter fonctionne. Dès qu'il fonctionne, Home Assistant se reconnecte tout seul dans les 10 minutes ; rechargez {name} dans **Paramètres › Appareils et services** ([l'ouvrir]({entry_url})) pour vous reconnecter tout de suite.\n\nOu arrêtez ici de surveiller ses appareils (annulable dans Configurer).",
+            "menu_options": {
+              "stop_watching": "Ne plus surveiller les appareils de {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Impossible d'appliquer ce choix : {error}"
+        }
+      }
+    },
+    "zwave_down": {
+      "title": "{name} hors ligne : {devices} sans connexion",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} hors ligne",
+            "description": "{name} ne joint plus Z-Wave JS {since}, {counted}. Vérifiez que l'app Z-Wave JS (Paramètres › Applications) ou votre propre serveur Z-Wave JS fonctionne et que la clé Z-Wave est branchée. Dès qu'il fonctionne, Home Assistant se reconnecte tout seul dans les 10 minutes ; rechargez {name} dans **Paramètres › Appareils et services** ([l'ouvrir]({entry_url})) pour vous reconnecter tout de suite.\n\nOu arrêtez ici de surveiller ses appareils (annulable dans Configurer).",
+            "menu_options": {
+              "stop_watching": "Ne plus surveiller les appareils de {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Impossible d'appliquer ce choix : {error}"
+        }
+      }
+    },
     "integration_down": {
       "title": "{name} ne fonctionne pas : {devices} sans connexion",
       "fix_flow": {

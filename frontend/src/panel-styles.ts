@@ -582,6 +582,19 @@ export const panelStyles = css`
   .dev-list .grp details[open] .chev {
     transform: rotate(180deg);
   }
+  /* 0.7.4: where to look, a line of its own under a group of Matter devices offline together (in line with its
+     name: the 18 px icon and the 8 px gap). */
+  .dev-list .grp details > summary {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .dev-list .grp summary > .gnote {
+    order: 1;
+    flex-basis: 100%;
+    padding-inline-start: 26px;
+    color: var(--wf-text2);
+    overflow-wrap: anywhere;
+  }
   .dev-list .grp ul {
     margin: 4px 0 0 26px;
     padding: 0;
@@ -2336,6 +2349,30 @@ export const panelStyles = css`
     .dev-list li > watchfor-ignore {
       grid-column: 3;
       grid-row: 1 / span 2;
+    }
+    /* 0.7.4: a group's devices are one name each (the rule above squeezed it into the icon's 18 px: "Ga ra ge"); its
+       count and since go under its name, the chevron stays on the right. */
+    .dev-list .grp ul li:not(.ghost):not(.grp):not(.more-note):not(.ent) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .dev-list .grp details > summary {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      column-gap: 8px;
+      row-gap: 2px;
+    }
+    .dev-list .grp summary > .ds {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .dev-list .grp summary > .chev {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    .dev-list .grp summary > .gnote {
+      grid-column: 2;
+      grid-row: 3;
+      padding-inline-start: 0;
     }
     /* 0.7.2: an error spike or a stopped app keeps Open app and Ignore side by side. */
     .dev-list li.said:not(.ghost):not(.grp):not(.more-note):not(.ent) {

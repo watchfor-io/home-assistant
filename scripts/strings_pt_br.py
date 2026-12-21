@@ -745,6 +745,36 @@ S = {
                 "abort": {"failed": "Não foi possível alterar: {error}"},
             },
         },
+        "matter_down": {
+            "title": "{name} offline: {devices} sem conexão",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} offline",
+                        "description": "{name} não alcança o Matter Server {since}, então {counted}. Verifique se o app Matter Server (Configurações › Aplicativos) ou o seu próprio servidor Matter está funcionando. Assim que estiver, o Home Assistant se reconecta sozinho em até 10 minutos; recarregue {name} em **Configurações › Dispositivos e serviços** ([abrir]({entry_url})) para reconectar na hora.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
+                        "menu_options": {
+                            "stop_watching": "Parar de monitorar os dispositivos de {name}",
+                        },
+                    }
+                },
+                "abort": {"failed": "Não foi possível alterar: {error}"},
+            },
+        },
+        "zwave_down": {
+            "title": "{name} offline: {devices} sem conexão",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{name} offline",
+                        "description": "{name} não alcança o Z-Wave JS {since}, então {counted}. Verifique se o app Z-Wave JS (Configurações › Aplicativos) ou o seu próprio servidor Z-Wave JS está funcionando e se o stick Z-Wave está conectado. Assim que estiver, o Home Assistant se reconecta sozinho em até 10 minutos; recarregue {name} em **Configurações › Dispositivos e serviços** ([abrir]({entry_url})) para reconectar na hora.\n\nOu pare de monitorar os dispositivos dela aqui (dá para desfazer em Configurar).",
+                        "menu_options": {
+                            "stop_watching": "Parar de monitorar os dispositivos de {name}",
+                        },
+                    }
+                },
+                "abort": {"failed": "Não foi possível alterar: {error}"},
+            },
+        },
         "integration_down": {
             "title": "{name} não está em execução: {devices} sem conexão",
             "fix_flow": {

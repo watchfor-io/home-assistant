@@ -11,7 +11,7 @@ import type { WatchforConfirm } from "./confirm";
 import { integrationPath, openSettings, setSettings, watchSettingsSection, type SettingsSection, type WatchforSettings, type WatchRow } from "./settings";
 import type { WatchforDetail } from "./detail";
 import { absoluteTime, capitalize, checkTime, clockTime, compactDuration, formatPercent, formatUptime, hour12Of, longDate, noteTimeZones, numberLocale, prettyTarget, profileTimes, relativeTime, toMillis } from "./format";
-import { expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
+import { expiryMonitor, expiryTone, GROUP_ORDER, isAliveWatch, monitorGroup, rowDevices, sinceLabel, watchIconKey, type DetailItem, type Expiry, type GroupId, type UnreportedExpiry, type WatchDetails } from "./groups";
 import { batteryRowWord, rowName } from "./row-words";
 import {
   batteryFilters,
@@ -74,7 +74,7 @@ import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
 import { confirmIn } from "./confirm";
 import { hasGoneFacts } from "./gone";
-import { goneStrings } from "./gone-i18n";
+import { goneStrings, groupAdvice } from "./gone-i18n";
 import { checkingWord, graceLine, pendingTileNote, startingIncidentLines, startingLine, stillChecking, watchStateWord } from "./pending";
 import { zigbeeHeldLine, zigbeeHeldState } from "./zigbee-held";
 import { itemPhrase, lowerFirst, phraseOn, watchNames, type ItemPhrase } from "./item-phrase";
@@ -2720,8 +2720,10 @@ export class WatchforPanelCard extends LitElement {
       const g = ghostFor(i.key, lineKey(x));
       if (g) return ghostRow(g);
       if (x.members) {
+        // 0.7.4: Matter devices offline together say where to look, under the group's name (open or shut).
+        const advice = groupAdvice(x, goneStrings(this._lang));
         return html`<li class="grp"><details>
-          <summary>${icon(ICONS.devices)}<span class="dn">${x.name}</span><span class="ds">${t.groupOffline(x.members.length)}${x.sinceMs ? ` · ${sinceLabel(x.sinceMs, this._now, t, this._lang, this._h12)}` : ""}</span>${icon(ICONS.chevronDown, "icon chev")}</summary>
+          <summary>${icon(ICONS.devices)}<span class="dn">${x.name}</span><span class="ds">${t.groupOffline(rowDevices(x))}${x.sinceMs ? ` · ${sinceLabel(x.sinceMs, this._now, t, this._lang, this._h12)}` : ""}</span>${icon(ICONS.chevronDown, "icon chev")}${advice ? html`<span class="gnote">${advice}</span>` : nothing}</summary>
           <ul>${x.members.map((m) => html`<li>${m.entityId
             ? html`<button class="link" @click=${() => fire(this, "hass-more-info", { entityId: m.entityId })}>${m.name}</button>`
             : html`<span class="dn">${m.name}</span>`}</li>`)}</ul>

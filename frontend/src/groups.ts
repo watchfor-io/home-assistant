@@ -426,6 +426,21 @@ export function quietItems(w: WfWatch): DetailItem[] {
     }));
 }
 
+/** 0.7.4: a failing integration's states that mean its server is away (Matter Server, Z-Wave JS), or back. */
+const SERVER_DOWN = new Set(["matter_down", "matter_back", "zwave_down", "zwave_back"]);
+
+/**
+ * 0.7.4: how many devices an offline row stands for. A group's or a hub's that can't reach its server: the count
+ * its row says (Matter counts a node with its endpoints once: "4 devices", never its 6 entries; a group of more
+ * than the card's 100 rows keeps its count). Anything else: one.
+ */
+export function rowDevices(x: Pick<DetailItem, "kind" | "members" | "num" | "entryId">): number {
+  const counted = typeof x.num === "number" && x.num > 0 ? x.num : null;
+  if (x.members?.length) return counted ?? x.members.length;
+  if (x.kind === "offline" && x.entryId && counted) return counted;
+  return 1;
+}
+
 export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
   // Quiet (not counted) lines are no problem: see quietItems().
   if (Array.isArray(w.items) && w.items.some((x) => !!x && !x.quiet && x.kind !== "removed")) {
@@ -464,7 +479,8 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
         if (x.entry_id) {
           // 0.6.5: an integration that can't reach its device is a device offline ("1 device offline"), not an
           // integration failing; the row still says what fails and offers its fixes.
-          if (x.entry_state === "unreachable") item.kind = "offline";
+          // 0.7.4: Matter or Z-Wave JS that can't reach its server: its devices offline (as many as its row says).
+          if (x.entry_state === "unreachable" || SERVER_DOWN.has(x.entry_state ?? "")) item.kind = "offline";
           item.entryId = x.entry_id;
           item.title = x.title ?? null;
           item.entryState = x.entry_state ?? null;
@@ -481,14 +497,16 @@ export function watchDetails(w: WfWatch, now: number): WatchDetails | null {
       if (members.length) {
         item.kind = "offline";
         item.members = members;
-        counts.offline = (counts.offline ?? 0) + members.length;
+        counts.offline = (counts.offline ?? 0) + rowDevices(item);
+      } else if (item.kind === "offline") {
+        counts.offline = (counts.offline ?? 0) + rowDevices(item);
       } else if (item.kind === "restarts") {
         // How many restarts (the row's value), not how many rows: "2 unexpected restarts in the last 24 hours".
         counts.restarts = (counts.restarts ?? 0) + (typeof item.num === "number" && item.num > 0 ? item.num : 1);
       } else counts[item.kind] = (counts[item.kind] ?? 0) + 1;
       items.push(item);
     }
-    const shown = items.reduce((n, x) => n + (x.members?.length ?? 1), 0);
+    const shown = items.reduce((n, x) => n + rowDevices(x), 0);
     const total = typeof w.problems === "number" && w.problems > shown ? w.problems : items.length;
     return { counts, items, total, partial: total > items.length };
   }

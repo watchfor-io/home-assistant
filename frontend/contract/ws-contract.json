@@ -171,6 +171,8 @@
       "grace_until?": "string",
       "grace_name?": "string",
       "grace_what?": "string|null",
+      "grace_kind?": "string",
+      "grace_count?": "integer",
       "back?": "integer",
       "total?": "integer",
       "back_unit?": "'devices'|'sensors'",

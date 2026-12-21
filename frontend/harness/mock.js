@@ -3,6 +3,8 @@
 // QA 0.7.1: what it sends is shaped by the real payloads (real-shapes.js, fixtures/real): the real ids, every field.
 import { REAL_CHOICES, keyOf, realBackupWatch, realEntries, realZigbeeWatch, statusId, undoFor, zigbeeReason, zigbeeRow } from "./real-shapes.js";
 import realStatus from "./fixtures/real/status.json" with { type: "json" };
+import V074_APPS from "../test/fixtures/v074-app-grace.json" with { type: "json" };
+import V074_MATTER from "../test/fixtures/v074-matter.json" with { type: "json" };
 
 /* ------------------------------------------------------------------ */
 /* ha-card stand-in (same styles as HA's ha-card) */
@@ -1664,6 +1666,31 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
           ? [{ id: 5304, title: "Checkout API: Down", monitor_id: "not-shown-2", monitor_name: "Checkout API", rule_name: "Down", check_key: null, severity: "critical", acknowledged: false, started_at: new Date(Date.now() - 40 * 60_000).toISOString(), reason: "Timeout from 2 locations", url: "https://watchfor.io/dashboard/organization/incidents/5304" }]
           : []),
       ];
+    }
+    // 0.7.4: ?v074=thread|network|matter_down|matter_back: Device health with Matter devices offline, as the
+    // integration sends it (test/fixtures/v074-matter.json, written by tests/test_v074_matter.py; its times moved to
+    // now). ?v074=app_not_started|app_stopped|app_two: System health checking an app that should start at boot
+    // (test/fixtures/v074-app-grace.json, tests/test_v074_app_grace.py; its minutes from now).
+    const v074 = qs.get("v074");
+    if (v074) {
+      const lt = language === "lt" ? "lt" : "en";
+      const app = { app_not_started: `not_started_${lt}`, app_stopped: "stopped_en", app_two: "two_en" }[v074];
+      if (app) {
+        const sys = (e.watches ?? []).find((w) => w.id === "system_health");
+        const { id: _id, pending_until, grace_until, ...fields } = V074_APPS[app];
+        const at = (min) => new Date(Date.now() + min * 60_000).toISOString();
+        if (sys) Object.assign(sys, { ...fields, severity: "warning", pending_until: at(pending_until), grace_until: at(grace_until) });
+      } else {
+        const dh = (e.watches ?? []).find((w) => w.id === "device_health");
+        const real = V074_MATTER[`${v074}_${lt}`];
+        if (dh && real) {
+          // The fixture's look was 16 minutes after its devices went (17 for "back"): now.
+          const looked = Date.parse("2026-12-11T12:00:00Z") + (v074 === "matter_back" ? 18 : v074.startsWith("matter") ? 17 : 16) * 60_000;
+          const moved = (iso) => (iso ? new Date(Date.parse(iso) - looked + Date.now()).toISOString() : iso);
+          const { id: _id, name: _name, kind: _kind, icon: _icon, icon_hint: _hint, ...fields } = real;
+          Object.assign(dh, { ...fields, items: real.items.map((x) => ({ ...x, since: moved(x.since) })) });
+        }
+      }
     }
     if (qs.get("sysrows") === "1") {
       const sys = (e.watches ?? []).find((w) => w.id === "system_health");
