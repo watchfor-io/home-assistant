@@ -138,9 +138,10 @@ def matter_group(
 ) -> MatterGroup | None:
     """Whether the Matter devices offline say where to look, and which ones.
 
-    ``offline``: (since, device id) of the watched Matter devices offline for
-    the "gone after" time; ``watched``: every watched Matter device with a
-    state (its integration running). Counted by node.
+    ``offline``: (since, device id) of the watched Matter devices offline
+    (Device health passes them once enough are offline for the "gone after"
+    time); ``watched``: every watched Matter device with a state (its
+    integration running). Counted by node.
 
     - Thread: at least GROUP_MIN Thread nodes offline, GROUP_SHARE of them,
       while the Wi-Fi ones (if any) mostly aren't: the Thread ones.

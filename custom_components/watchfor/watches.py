@@ -104,6 +104,7 @@ from .home_report import (
     binary_battery_level,
 )
 from .matter import (
+    GROUP_MIN,
     GROUP_THREAD,
     MATTER_DOMAIN,
     SERVER_APPS,
@@ -1921,15 +1922,33 @@ class DeviceHealthEvaluator(Evaluator):
         unavailable: list[tuple[datetime, str, str]],
         platform_of: dict[str, str],
         per_device: dict[str, list[State]],
+        offline_now: dict[str, datetime],
     ) -> MatterGroup | None:
-        """Matter devices offline together (0.7.4): on Thread only, or all of them."""
+        """Matter devices offline together (0.7.4): on Thread only, or all of them.
+
+        Once at least GROUP_MIN of them are offline for the "gone after"
+        time, the others offline right now count with them: on a real Home
+        Assistant the Matter Server marks its devices offline over almost
+        4 minutes (each at its own subscription's timeout, a sleepy sensor
+        last), so the group is one line from the start, never two devices
+        named alone for a few minutes first.
+        """
         devices = dr.async_get(self.hass)
+        gone = {
+            device_id: since
+            for since, _, device_id in unavailable
+            if platform_of.get(device_id) == MATTER_DOMAIN
+        }
+        if count_nodes(devices, gone) < GROUP_MIN:
+            return None
+        left_out = {device_id for device_id, _, _ in self.media_left_out}
+        going = {
+            device_id: since
+            for device_id, since in offline_now.items()
+            if platform_of.get(device_id) == MATTER_DOMAIN and device_id not in left_out
+        }
         return matter_group(
-            (
-                (since, device_id)
-                for since, _, device_id in unavailable
-                if platform_of.get(device_id) == MATTER_DOMAIN
-            ),
+            ((since, device_id) for device_id, since in (going | gone).items()),
             (
                 device_id
                 for device_id, states in per_device.items()
@@ -2756,7 +2775,9 @@ class DeviceHealthEvaluator(Evaluator):
         # 0.7.4: many Matter devices offline together: one line that says
         # where to look (before the abandoned grouping, which never takes
         # Matter's).
-        self.matter = self._matter_group(unavailable, platform_of, per_device)
+        self.matter = self._matter_group(
+            unavailable, platform_of, per_device, offline_now
+        )
         if self.matter is not None:
             group_name = self._matter_group_name(self.matter)
             in_group = set(self.matter.device_ids)

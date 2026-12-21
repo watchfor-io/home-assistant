@@ -199,18 +199,75 @@ def _down(
 # ------------------------------------------------------------- the registry
 
 
-def test_the_recorded_registry_says_the_networks() -> None:
-    """The fixture is what a real Home Assistant registered (matter.js devices)."""
-    recorded = json.loads((FIXTURES / "entity_registry.json").read_text())
-    keys = {e["translation_key"] for e in recorded if e["translation_key"]}
-    assert set(THREAD) <= keys
-    assert "wifi_rssi" in keys
-    for entry in recorded:
-        if entry["translation_key"] in (*THREAD, "wifi_rssi"):
-            # Disabled by Matter itself, diagnostic: only in the registry.
-            assert entry["disabled_by"] == "integration"
-            assert entry["entity_category"] == "diagnostic"
-            assert entry["platform"] == "matter"
+async def test_the_recorded_registry_says_the_networks(hass: HomeAssistant) -> None:
+    """What a real Home Assistant registered for the rig's matter.js devices.
+
+    Matter's own Thread and Wi-Fi sensors (disabled by Matter, diagnostic:
+    only in the registry) say each device's network; a child device and a
+    bridged one say none of their own (they inherit theirs).
+    """
+    recorded = json.loads((FIXTURES / "registry.json").read_text())
+    for entity in recorded["entities"]:
+        if entity["translation_key"] in (*THREAD, "wifi_rssi"):
+            assert entity["disabled_by"] == "integration"
+            assert entity["entity_category"] == "diagnostic"
+    entry = MockConfigEntry(domain="matter")
+    entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    ids: dict[str, str] = {}
+    names: dict[str, str] = {}
+    # Parents and bridges first.
+    for device in sorted(
+        recorded["devices"],
+        key=lambda d: bool(d["parent_device_id"] or d["via_device_id"]),
+    ):
+        if device["parent_device_id"]:
+            made = devices.async_get_or_create_child(
+                config_entry_id=entry.entry_id,
+                identifiers={("matter", device["id"])},
+                name=device["name"],
+                parent_device_id=ids[device["parent_device_id"]],
+            )
+        else:
+            made = devices.async_get_or_create(
+                config_entry_id=entry.entry_id,
+                identifiers={("matter", device["id"])},
+                name=device["name"],
+                model=device["model"],
+                via_device_id=(
+                    ids[device["via_device_id"]] if device["via_device_id"] else None
+                ),
+            )
+        ids[device["id"]] = made.id
+        names[made.id] = device["name"]
+    entities = er.async_get(hass)
+    for entity in recorded["entities"]:
+        entities.async_get_or_create(
+            entity["domain"],
+            "matter",
+            entity["entity_id"],
+            device_id=ids[entity["device_id"]],
+            config_entry=entry,
+            translation_key=entity["translation_key"],
+            entity_category=EntityCategory(entity["entity_category"])
+            if entity["entity_category"]
+            else None,
+            disabled_by=er.RegistryEntryDisabler(entity["disabled_by"])
+            if entity["disabled_by"]
+            else None,
+        )
+    networks = matter_networks(hass)
+    assert {names[d]: n for d, n in networks.items()} == {
+        "Hall light": "thread",
+        "Desk plug": "thread",
+        "Front door sensor": "thread",
+        "Kettle plug": "wifi",
+    }
+    by_name = {v: k for k, v in names.items()}
+    assert network_of(devices, networks, by_name["Left"]) == ""
+    assert device_label(devices, by_name["Left"]) == "Power strip Left"
+    assert count_nodes(devices, [by_name["Left"], by_name["Right"]]) == 1
+    assert network_of(devices, networks, by_name["Garden light"]) == ""
 
 
 async def test_networks_from_the_registry(hass: HomeAssistant, rig: Rig) -> None:
@@ -560,6 +617,43 @@ async def test_thread_devices_offline_together(
     assert evaluator.abandoned == {}
     assert evaluator.matter is not None
     assert evaluator.matter.kind == GROUP_THREAD
+
+
+async def test_the_server_marks_them_offline_over_minutes(
+    hass: HomeAssistant, rig: Rig, freezer: FrozenDateTimeFactory
+) -> None:
+    """The rig: 7 devices power-cut at once went "unavailable" from 82 s to
+    279 s (each at its subscription's timeout). Once 3 are offline for the
+    "gone after" time, the others offline now are in the group: one line."""
+    for name in ("Strip", "Bridge", "Ceiling"):
+        rig.node(name, "wifi")
+    for name in ("Kettle", "Hall", "Desk", "Door"):
+        rig.node(name, "thread")
+    evaluator = _health(hass)
+    freezer.move_to(NOW)
+    rig.set("on")
+    evaluator.evaluate(NOW)
+    for name, seconds in (("Strip", 82), ("Bridge", 84), ("Ceiling", 88)):
+        freezer.move_to(NOW + timedelta(seconds=seconds))
+        rig.set("unavailable", name)
+    for name, seconds in (("Kettle", 141), ("Hall", 164), ("Desk", 172)):
+        freezer.move_to(NOW + timedelta(seconds=seconds))
+        rig.set("unavailable", name)
+    # 2 of them past the 15 minutes: said one by one (not enough to say more).
+    at = NOW + timedelta(minutes=15, seconds=85)
+    freezer.move_to(at)
+    result = evaluator.evaluate(at)
+    assert evaluator.matter is None
+    assert result.reason == "Strip: offline · Bridge: offline"
+    # The third: all 6 offline now, one line (the sleepy sensor still reports).
+    at = NOW + timedelta(minutes=15, seconds=90)
+    freezer.move_to(at)
+    result = evaluator.evaluate(at)
+    assert evaluator.matter is not None
+    assert (evaluator.matter.kind, evaluator.matter.count) == ("matter_network", 6)
+    assert result.reason.startswith("Matter devices offline since ")
+    assert "(6 devices can't report)" in result.reason
+    assert evaluator.matter.since == NOW + timedelta(seconds=82)
 
 
 async def test_matter_devices_offline_on_every_network(

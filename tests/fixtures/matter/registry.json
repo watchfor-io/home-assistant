@@ -1,0 +1,514 @@
+{
+  "_about": "Home Assistant 2026.12.2 + Matter Server 1.6.2 + matter.js 0.18.2 virtual devices: the Matter devices and entities as Home Assistant registered them (defaults, nothing enabled by hand). Hall light, Desk plug and Front door sensor report Thread; Kettle plug Wi-Fi; the rest Ethernet.",
+  "devices": [
+    {
+      "id": "dff5af02480feffeda9a2ebcefaab0a6",
+      "name": "Ceiling light",
+      "model": "Rig light",
+      "via_device_id": null,
+      "parent_device_id": null
+    },
+    {
+      "id": "2d86143006bb172d2ecce117022f1496",
+      "name": "Desk plug",
+      "model": "Rig plug",
+      "via_device_id": null,
+      "parent_device_id": null
+    },
+    {
+      "id": "97a2d7f7a4854c54107d35816da9364b",
+      "name": "Front door sensor",
+      "model": "Rig contact",
+      "via_device_id": null,
+      "parent_device_id": null
+    },
+    {
+      "id": "882d1b76eba0e5d45599331c82b23458",
+      "name": "Garden light",
+      "model": "Rig bridged light",
+      "via_device_id": "3c9443abc26b7315a04d3195436720fd",
+      "parent_device_id": null
+    },
+    {
+      "id": "05e2ee3d33a30a767b63ff1a2aab09e5",
+      "name": "Hall light",
+      "model": "Rig light",
+      "via_device_id": null,
+      "parent_device_id": null
+    },
+    {
+      "id": "ac97bd8897fc6ef82b9974dab7d0f156",
+      "name": "Kettle plug",
+      "model": "Rig plug",
+      "via_device_id": null,
+      "parent_device_id": null
+    },
+    {
+      "id": "05f83ed9c2f9b5df423f07b484318cd9",
+      "name": "Left",
+      "model": null,
+      "via_device_id": null,
+      "parent_device_id": "14b8b668a305e3a772c3ece9ad2d75ce"
+    },
+    {
+      "id": "3c9443abc26b7315a04d3195436720fd",
+      "name": "Light bridge",
+      "model": "Rig bridge",
+      "via_device_id": null,
+      "parent_device_id": null
+    },
+    {
+      "id": "0c2b3c6250668714b5f03e656765e635",
+      "name": "Porch light",
+      "model": "Rig bridged light",
+      "via_device_id": "3c9443abc26b7315a04d3195436720fd",
+      "parent_device_id": null
+    },
+    {
+      "id": "14b8b668a305e3a772c3ece9ad2d75ce",
+      "name": "Power strip",
+      "model": "Rig dual-plug",
+      "via_device_id": null,
+      "parent_device_id": null
+    },
+    {
+      "id": "22b8b29d7066bf3fc89616c3c9f497eb",
+      "name": "Right",
+      "model": null,
+      "via_device_id": null,
+      "parent_device_id": "14b8b668a305e3a772c3ece9ad2d75ce"
+    }
+  ],
+  "entities": [
+    {
+      "entity_id": "binary_sensor.front_door_sensor",
+      "domain": "binary_sensor",
+      "platform": "matter",
+      "translation_key": "door",
+      "device_id": "97a2d7f7a4854c54107d35816da9364b",
+      "disabled_by": null,
+      "entity_category": null,
+      "original_device_class": "door"
+    },
+    {
+      "entity_id": "binary_sensor.front_door_sensor_battery",
+      "domain": "binary_sensor",
+      "platform": "matter",
+      "translation_key": null,
+      "device_id": "97a2d7f7a4854c54107d35816da9364b",
+      "disabled_by": null,
+      "entity_category": "diagnostic",
+      "original_device_class": "battery"
+    },
+    {
+      "entity_id": "light.ceiling_light",
+      "domain": "light",
+      "platform": "matter",
+      "translation_key": "light",
+      "device_id": "dff5af02480feffeda9a2ebcefaab0a6",
+      "disabled_by": null,
+      "entity_category": null,
+      "original_device_class": null
+    },
+    {
+      "entity_id": "light.garden_light",
+      "domain": "light",
+      "platform": "matter",
+      "translation_key": "light",
+      "device_id": "882d1b76eba0e5d45599331c82b23458",
+      "disabled_by": null,
+      "entity_category": null,
+      "original_device_class": null
+    },
+    {
+      "entity_id": "light.hall_light",
+      "domain": "light",
+      "platform": "matter",
+      "translation_key": "light",
+      "device_id": "05e2ee3d33a30a767b63ff1a2aab09e5",
+      "disabled_by": null,
+      "entity_category": null,
+      "original_device_class": null
+    },
+    {
+      "entity_id": "light.porch_light",
+      "domain": "light",
+      "platform": "matter",
+      "translation_key": "light",
+      "device_id": "0c2b3c6250668714b5f03e656765e635",
+      "disabled_by": null,
+      "entity_category": null,
+      "original_device_class": null
+    },
+    {
+      "entity_id": "select.ceiling_light_power_on_behavior",
+      "domain": "select",
+      "platform": "matter",
+      "translation_key": "startup_on_off",
+      "device_id": "dff5af02480feffeda9a2ebcefaab0a6",
+      "disabled_by": null,
+      "entity_category": "config",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "select.desk_plug_power_on_behavior",
+      "domain": "select",
+      "platform": "matter",
+      "translation_key": "startup_on_off",
+      "device_id": "2d86143006bb172d2ecce117022f1496",
+      "disabled_by": null,
+      "entity_category": "config",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "select.garden_light_power_on_behavior",
+      "domain": "select",
+      "platform": "matter",
+      "translation_key": "startup_on_off",
+      "device_id": "882d1b76eba0e5d45599331c82b23458",
+      "disabled_by": null,
+      "entity_category": "config",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "select.hall_light_power_on_behavior",
+      "domain": "select",
+      "platform": "matter",
+      "translation_key": "startup_on_off",
+      "device_id": "05e2ee3d33a30a767b63ff1a2aab09e5",
+      "disabled_by": null,
+      "entity_category": "config",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "select.kettle_plug_power_on_behavior",
+      "domain": "select",
+      "platform": "matter",
+      "translation_key": "startup_on_off",
+      "device_id": "ac97bd8897fc6ef82b9974dab7d0f156",
+      "disabled_by": null,
+      "entity_category": "config",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "select.porch_light_power_on_behavior",
+      "domain": "select",
+      "platform": "matter",
+      "translation_key": "startup_on_off",
+      "device_id": "0c2b3c6250668714b5f03e656765e635",
+      "disabled_by": null,
+      "entity_category": "config",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "select.power_strip_left_power_on_behavior",
+      "domain": "select",
+      "platform": "matter",
+      "translation_key": "startup_on_off",
+      "device_id": "05f83ed9c2f9b5df423f07b484318cd9",
+      "disabled_by": null,
+      "entity_category": "config",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "select.power_strip_right_power_on_behavior",
+      "domain": "select",
+      "platform": "matter",
+      "translation_key": "startup_on_off",
+      "device_id": "22b8b29d7066bf3fc89616c3c9f497eb",
+      "disabled_by": null,
+      "entity_category": "config",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.ceiling_light_reboot_count",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "reboot_count",
+      "device_id": "dff5af02480feffeda9a2ebcefaab0a6",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.ceiling_light_uptime",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "uptime",
+      "device_id": "dff5af02480feffeda9a2ebcefaab0a6",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "uptime"
+    },
+    {
+      "entity_id": "sensor.desk_plug_reboot_count",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "reboot_count",
+      "device_id": "2d86143006bb172d2ecce117022f1496",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.desk_plug_thread_channel",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "thread_channel",
+      "device_id": "2d86143006bb172d2ecce117022f1496",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.desk_plug_thread_network_name",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "thread_network_name",
+      "device_id": "2d86143006bb172d2ecce117022f1496",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.desk_plug_thread_routing_role",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "thread_routing_role",
+      "device_id": "2d86143006bb172d2ecce117022f1496",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "enum"
+    },
+    {
+      "entity_id": "sensor.desk_plug_uptime",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "uptime",
+      "device_id": "2d86143006bb172d2ecce117022f1496",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "uptime"
+    },
+    {
+      "entity_id": "sensor.front_door_sensor_battery",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": null,
+      "device_id": "97a2d7f7a4854c54107d35816da9364b",
+      "disabled_by": null,
+      "entity_category": "diagnostic",
+      "original_device_class": "battery"
+    },
+    {
+      "entity_id": "sensor.front_door_sensor_reboot_count",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "reboot_count",
+      "device_id": "97a2d7f7a4854c54107d35816da9364b",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.front_door_sensor_thread_channel",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "thread_channel",
+      "device_id": "97a2d7f7a4854c54107d35816da9364b",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.front_door_sensor_thread_network_name",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "thread_network_name",
+      "device_id": "97a2d7f7a4854c54107d35816da9364b",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.front_door_sensor_thread_routing_role",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "thread_routing_role",
+      "device_id": "97a2d7f7a4854c54107d35816da9364b",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "enum"
+    },
+    {
+      "entity_id": "sensor.front_door_sensor_uptime",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "uptime",
+      "device_id": "97a2d7f7a4854c54107d35816da9364b",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "uptime"
+    },
+    {
+      "entity_id": "sensor.hall_light_reboot_count",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "reboot_count",
+      "device_id": "05e2ee3d33a30a767b63ff1a2aab09e5",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.hall_light_thread_channel",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "thread_channel",
+      "device_id": "05e2ee3d33a30a767b63ff1a2aab09e5",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.hall_light_thread_network_name",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "thread_network_name",
+      "device_id": "05e2ee3d33a30a767b63ff1a2aab09e5",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.hall_light_thread_routing_role",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "thread_routing_role",
+      "device_id": "05e2ee3d33a30a767b63ff1a2aab09e5",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "enum"
+    },
+    {
+      "entity_id": "sensor.hall_light_uptime",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "uptime",
+      "device_id": "05e2ee3d33a30a767b63ff1a2aab09e5",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "uptime"
+    },
+    {
+      "entity_id": "sensor.kettle_plug_reboot_count",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "reboot_count",
+      "device_id": "ac97bd8897fc6ef82b9974dab7d0f156",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.kettle_plug_uptime",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "uptime",
+      "device_id": "ac97bd8897fc6ef82b9974dab7d0f156",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "uptime"
+    },
+    {
+      "entity_id": "sensor.kettle_plug_wi_fi_rssi",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "wifi_rssi",
+      "device_id": "ac97bd8897fc6ef82b9974dab7d0f156",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "signal_strength"
+    },
+    {
+      "entity_id": "sensor.light_bridge_reboot_count",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "reboot_count",
+      "device_id": "3c9443abc26b7315a04d3195436720fd",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.light_bridge_uptime",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "uptime",
+      "device_id": "3c9443abc26b7315a04d3195436720fd",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "uptime"
+    },
+    {
+      "entity_id": "sensor.power_strip_reboot_count",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "reboot_count",
+      "device_id": "14b8b668a305e3a772c3ece9ad2d75ce",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": null
+    },
+    {
+      "entity_id": "sensor.power_strip_uptime",
+      "domain": "sensor",
+      "platform": "matter",
+      "translation_key": "uptime",
+      "device_id": "14b8b668a305e3a772c3ece9ad2d75ce",
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "original_device_class": "uptime"
+    },
+    {
+      "entity_id": "switch.desk_plug",
+      "domain": "switch",
+      "platform": "matter",
+      "translation_key": "switch",
+      "device_id": "2d86143006bb172d2ecce117022f1496",
+      "disabled_by": null,
+      "entity_category": null,
+      "original_device_class": "outlet"
+    },
+    {
+      "entity_id": "switch.kettle_plug",
+      "domain": "switch",
+      "platform": "matter",
+      "translation_key": "switch",
+      "device_id": "ac97bd8897fc6ef82b9974dab7d0f156",
+      "disabled_by": null,
+      "entity_category": null,
+      "original_device_class": "outlet"
+    },
+    {
+      "entity_id": "switch.power_strip_left",
+      "domain": "switch",
+      "platform": "matter",
+      "translation_key": "switch",
+      "device_id": "05f83ed9c2f9b5df423f07b484318cd9",
+      "disabled_by": null,
+      "entity_category": null,
+      "original_device_class": "outlet"
+    },
+    {
+      "entity_id": "switch.power_strip_right",
+      "domain": "switch",
+      "platform": "matter",
+      "translation_key": "switch",
+      "device_id": "22b8b29d7066bf3fc89616c3c9f497eb",
+      "disabled_by": null,
+      "entity_category": null,
+      "original_device_class": "outlet"
+    }
+  ]
+}
