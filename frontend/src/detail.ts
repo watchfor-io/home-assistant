@@ -8,17 +8,17 @@ import { alarmOffline, cantCheck, heldLine } from "./cant-check";
 import { watchNames } from "./item-phrase";
 import { glueText } from "./nbsp";
 import { cantCheckStrings } from "./cant-check-i18n";
-import { heroWords } from "./hero-words";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
-import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate, toMillis } from "./format";
+import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate } from "./format";
 import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
 import { automateOptions, automateTarget, automationDraft, navigatePath, openAutomationEditor, type AutomateTarget } from "./automate";
 import { confirmIn, type WatchforConfirm } from "./confirm";
+import { incidentWhen } from "./incident-when";
 import { appPage, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
 import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection, type WatchRow } from "./settings";
 import { hasResponseTime, isCritical, isRunTime, itemIncident, severityTone, type Item } from "./model";
@@ -1353,28 +1353,18 @@ export class WatchforDetail extends LitElement {
     open = false,
   ): TemplateResult {
     const t = this.t;
-    const g = goneStrings(languageOf(this.hass));
-    const start = toMillis(x.started_at ?? null);
-    const end = toMillis(x.resolved_at ?? null);
-    const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
     // As everywhere (and the history bars above): missing or "critical" is red; "warning", "info" (a low battery): amber.
     // QA batch 8: an "info" one is called Info (never "Warning"), in the same amber.
     const critical = isCritical(x.severity);
     const sev = critical ? "error" : "warning";
     const sevText = critical ? t.severityCritical : String(x.severity ?? "").toLowerCase() === "info" ? t.severityInfo : t.severityWarning;
     const url = safeUrl(x.url ?? null);
-    const when = relativeTime(x.started_at ?? null, Date.now(), t);
-    // QA 3: "opened 1 h ago · lasted 59 min" (never "1 h ago · 59 min").
-    const hw = heroWords(languageOf(this.hass));
+    // QA 3, 0.7.3 (owner, B1): "opened 1 h ago · lasted 59 min"; an open one "open for 25 min", its start on hover.
+    const w = incidentWhen(x.started_at, x.resolved_at, Date.now(), languageOf(this.hass), open);
     return html`<li class="inc">
       <span class="sev tone-${sev}" title=${sevText}>${icon(ICONS.incident)}<span class="visually-hidden">${sevText}${t.colon}</span></span>
       <span class="n">${title}${why && why !== title ? html`<span class="why">${why}</span>` : nothing}</span>
-      <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${open ? html`<span class="open-now">${g.openNow}</span> · ` : nothing}${[
-        when ? hw.opened(when) : null,
-        dur ? (end === null ? hw.openFor(dur) : hw.lasted(dur)) : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")}</span>
+      <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${w.open ? html`<span class="open-now">${w.text}</span>` : w.text}</span>
       ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
     </li>`;
   }

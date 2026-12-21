@@ -2179,6 +2179,13 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
                 { id: 6256, title: "System health", rule_name: "System health", reason: "1 integration failing", severity: "warning", status: "firing", started_at: iso(tNow - 52 * 60_000), resolved_at: null, url: `${DASH}6256` },
                 { id: 6248, title: "System health", rule_name: "System health", reason: "1 update waiting", severity: "warning", status: "resolved", started_at: iso(tNow - 9 * 3_600_000), resolved_at: iso(tNow - 9 * 3_600_000 + 445 * 60_000), url: `${DASH}6248` },
               ]
+            : msg.watch === "device_health" && new URLSearchParams(location.search).get("openinc") === "2"
+              ? [
+                  // 0.7.3 (B1): two open, one from today and one from yesterday, and a closed one.
+                  { id: 6264, title: "Devices offline", rule_name: "Devices offline", check_key: "device_health", reason: "3 devices offline", severity: "critical", status: "firing", started_at: iso(tNow - 25 * 60_000), resolved_at: null, url: `${DASH}6264` },
+                  { id: 6260, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "firing", started_at: iso(tNow - 26 * 3_600_000), resolved_at: null, url: `${DASH}6260` },
+                  { id: 6259, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "resolved", started_at: iso(tNow - 30 * 3_600_000), resolved_at: iso(tNow - 30 * 3_600_000 + 72 * 60_000), url: `${DASH}6259` },
+                ]
             : msg.watch === "device_health"
               ? [
                   // QA batch 8 (real HA): a low battery is an "info" incident.

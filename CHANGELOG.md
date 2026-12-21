@@ -28,6 +28,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   What and where is listed once, in Needs attention. The tiles show counts,
   never names, and Home health says "Checking" while nothing is judged yet
   (never "0 of 8 OK").
+- An open incident in a watch's Recent incidents says how long it has been
+  open ("open for 25 min"); when it started is on hover.
 - Lithuanian: "1 reikia dėmesio" puts the count first, like the other
   languages, so it never wraps alone onto its own line. Spanish: the
   Servers tile says "En línea".
