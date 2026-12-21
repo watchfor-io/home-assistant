@@ -393,12 +393,14 @@ async def test_zigbee_watch_zha_ran_before_a_restart(
     evaluator.hold_until = NOW + timedelta(minutes=10)
     await evaluator.async_start(MagicMock())
     assert evaluator.memory.data["zha_ran"] == [key]
-    # Counted from the start, before anything is judged: in its grace at
-    # first (the start's hold holds the home meanwhile), never "Online".
+    # Counted from the start, before anything is judged (the shared record,
+    # for Device health); within the start's hold it may still be starting:
+    # it waits, never "Online", never down 2 min after the start (stage QA).
     assert zha_ran(hass, coordinator)
-    result = evaluator.evaluate(NOW)
-    assert result.ok is True
-    assert result.grace is not None
+    for minutes in (0, 3, 9):
+        result = evaluator.evaluate(NOW + timedelta(minutes=minutes))
+        assert (result.ok, result.pending) == (None, PENDING_ZIGBEE), minutes
+        assert result.grace is None
     # The hold over: down since the start, so past its grace at once.
     result = evaluator.evaluate(NOW + timedelta(minutes=10))
     assert (result.ok, result.reason, result.pending) == (
@@ -409,6 +411,38 @@ async def test_zigbee_watch_zha_ran_before_a_restart(
     # Turned off: it forgets which ZHA it saw running.
     evaluator.forget_down()
     assert "zha_ran" not in evaluator.memory.data
+    evaluator.stop()
+
+
+async def test_zigbee_watch_zha_ran_before_back_within_the_hold(
+    hass: HomeAssistant,
+    make_entry: Callable[..., MockConfigEntry],
+    frozen: FrozenDateTimeFactory,
+) -> None:
+    """A slow ZHA back within the start's hold is online, never alerted (0.7.3 stage QA).
+
+    Once it ran in this start, it is judged as any coordinator again: down
+    later within the hold, it gets its 2 minutes' grace, then it is down.
+    """
+    slow = make_entry("zha", ConfigEntryState.SETUP_RETRY)
+    key = f"zha:{slow.entry_id}"
+    evaluator = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
+    evaluator.memory.data = {"down_since": {}, "zha_ran": [key]}
+    evaluator.booted_at = NOW
+    evaluator.hold_until = NOW + timedelta(minutes=15)
+    await evaluator.async_start(MagicMock())
+    assert evaluator.evaluate(NOW + timedelta(minutes=4)).pending == PENDING_ZIGBEE
+    # Up after 5 minutes (a big mesh): online, off the shared record.
+    frozen.move_to(NOW + timedelta(minutes=5))
+    slow.mock_state(hass, ConfigEntryState.LOADED)
+    result = evaluator.evaluate(NOW + timedelta(minutes=5))
+    assert (result.ok, result.reason) == (True, "Online: ZHA")
+    # Down again within the hold: its grace, then down (it ran in this start).
+    slow.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    result = evaluator.evaluate(NOW + timedelta(minutes=6))
+    assert (result.ok, result.grace is not None) == (True, True)
+    result = evaluator.evaluate(NOW + timedelta(minutes=9))
+    assert result.ok is False
     evaluator.stop()
 
 

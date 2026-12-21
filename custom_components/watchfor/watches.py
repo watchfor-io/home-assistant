@@ -3641,6 +3641,8 @@ class ZigbeeEvaluator(Evaluator):
         self._down_since: dict[str, datetime] = {}
         # 0.7.3 review: the ZHA coordinators seen running on this install.
         self._ran_ever: set[str] = set()
+        # Those of them not back at this start (on the shared ZHA-down record).
+        self._start_down: set[str] = set()
         self._state_unsub: CALLBACK_TYPE | None = None
         # Since when the home has told WatchFor of this problem (QA final).
         self.problem_since: Callable[[], datetime | None] = lambda: None
@@ -3687,17 +3689,16 @@ class ZigbeeEvaluator(Evaluator):
         # down from the start, in the shared record, before anything is
         # judged: Device health holds its devices behind it (never "ZHA isn't
         # running … disable or delete it" at the end of the start's hold), and
-        # this watch says it's down once the hold is over (0.7.2's ZHA down).
+        # this watch says it's down once the hold is over (0.7.2's ZHA down;
+        # within the hold it waits, see evaluate).
         ran_now = self.hass.data.get(ZHA_RAN, {})
         since = self.booted_at or dt_util.utcnow()
-        note_zha_down(
-            self.hass,
-            {
-                key: since
-                for key in self._ran_ever
-                if key not in ran_now and zha_still_down(self.hass, key)
-            },
-        )
+        self._start_down = {
+            key
+            for key in self._ran_ever
+            if key not in ran_now and zha_still_down(self.hass, key)
+        }
+        note_zha_down(self.hass, dict.fromkeys(self._start_down, since))
         return {
             "down_since": {k: v.isoformat() for k, v in self._down_since.items()},
             **({"zha_ran": sorted(self._ran_ever)} if self._ran_ever else {}),
@@ -3805,8 +3806,11 @@ class ZigbeeEvaluator(Evaluator):
 
     @override
     def evaluate(self, now: datetime) -> WatchResult:
-        if self.booted_at is not None and self.hold_until is not None:
-            self.start_hold(now, self.booted_at, self.hold_until)
+        holding = (
+            self.booted_at is not None
+            and self.hold_until is not None
+            and self.start_hold(now, self.booted_at, self.hold_until)
+        )
         coordinators = self.coordinators
         if not coordinators and self._none_selected:
             return WatchResult(
@@ -3848,6 +3852,18 @@ class ZigbeeEvaluator(Evaluator):
                 # 0.7.2 review: seen running since Home Assistant started, as
                 # Device health and the watches count it (kept through a
                 # reload of this home).
+                continue
+            if (
+                holding
+                and status.online is False
+                and status.detail != REPAIR
+                and coordinator.key in self._start_down
+                and coordinator.key not in self.hass.data.get(ZHA_RAN, {})
+            ):
+                # 0.7.3 stage QA: one that ran before the restart and isn't
+                # back yet may still be starting (a big mesh, a slow radio):
+                # within the start's hold it waits, as before; down since the
+                # start once the hold is over (never 2 min after the start).
                 continue
             if status.online is None:
                 continue

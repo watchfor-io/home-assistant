@@ -310,6 +310,18 @@ for (const [lang, h12, line] of [
   await pg.close();
 }
 
+// 0.7.3 stage QA: a title ending in a full stop ("antes de las 7:00 a. m.") gets no second one in the chip's tooltip.
+{
+  const pg = await open("variant=allok&missed=today&lang=es");
+  await pg.evaluate(() => window.__hassChanged({ locale: { language: "es", number_format: "language", time_format: "12" } }));
+  await pg.waitForTimeout(500);
+  const chip = card(pg, 2).locator(".att-panel li.att-row", { hasText: "Bins out by 7" }).locator("button.go-inc").first();
+  const tip = (await chip.getAttribute("title").catch(() => null)) ?? "";
+  check("es 12 h: the chip's tooltip says 'a. m.' with one full stop, never 'a. m..'", /a\. m\. Mostrar en Incidentes abiertos$/.test(tip) && !/\.\./.test(tip), tip);
+  check("…and its accessible name the same", (await chip.getAttribute("aria-label").catch(() => null)) === tip);
+  await pg.close();
+}
+
 // 0.7.3 QA: the event happened since, its incident still open (WatchFor closes it on its next check): still the card's
 // words, never the integration's sentence once the watch's own missed row is gone.
 {

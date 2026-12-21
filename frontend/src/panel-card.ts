@@ -1420,7 +1420,9 @@ export class WatchforPanelCard extends LitElement {
     const keep = [inc.wfTitle ?? "", ...names];
     const title = inc.title ? glueText(profileTimes(inc.title, this._hass?.locale, keep, inc.startedAt ?? undefined) ?? inc.title, names) : null;
     const label = `${t.incidentOpen} · ${state}${title ? ` — ${title}` : ""}`;
-    return html`<button class="chip inc go-inc tone-${tone}" title=${`${label}. ${t.showInIncidents}`} aria-label=${`${label}. ${t.showInIncidents}`} @click=${() => this._showIncident(inc.show, i)}>${icon(ICONS.incident)}<span class="ct">${t.incidentOpen}<span class="inc-state">&nbsp;· ${state}</span></span></button>`;
+    // 0.7.3 stage QA: one full stop after a title that ends in one ("antes de las 7:54 a. m.", never "a. m..").
+    const tip = `${label}${/[.!?…]$/.test(label) ? "" : "."} ${t.showInIncidents}`;
+    return html`<button class="chip inc go-inc tone-${tone}" title=${tip} aria-label=${tip} @click=${() => this._showIncident(inc.show, i)}>${icon(ICONS.incident)}<span class="ct">${t.incidentOpen}<span class="inc-state">&nbsp;· ${state}</span></span></button>`;
   }
 
   private _showIncident(id: string | number | null, i: Item): void {

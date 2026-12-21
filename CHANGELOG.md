@@ -91,9 +91,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   says "not running" under its count, not "checking". A ZHA the watch has
   seen running on this install (kept across restarts) that doesn't come back
   after a restart, a radio lost in an update, is down once the start's hold
-  is over: one alert, on the Zigbee coordinator watch (Device health doesn't
-  count the coordinator's devices offline too), as when ZHA stops while
-  Home Assistant runs.
+  is over (within it, a slow radio may still be starting: it waits): one
+  alert, on the Zigbee coordinator watch (Device health doesn't count the
+  coordinator's devices offline too), as when ZHA stops while Home Assistant
+  runs.
 
 ### Known
 
@@ -118,7 +119,9 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - With Home Assistant's language different from your profile's, the
   integration's own sentences on tiles and in dialogs ("Hall door: closed",
   "ZHA hasn't run since Home Assistant started") stay in Home Assistant's
-  language; incident names follow your profile.
+  language; incident names follow your profile. After you change Home
+  Assistant's language, closed incidents written before keep the words of
+  the day.
 
 ## 0.7.2 — 2026-12-20
 
