@@ -274,8 +274,8 @@ for (const [lang, prob, inc] of [
 }
 
 // 0.7.3 review: a deadline the event missed: its open incident in the dialog's Recent incidents says what its tile
-// says, in the card's words and the profile's time format; the closed one keeps what WatchFor kept.
-// (07:00 today, or yesterday's before 07:00: dated then.)
+// says, in the card's words and the profile's time format. 0.7.3 QA: everywhere its incident is named (Open incidents,
+// the dialog's band), and the closed one too (missed_time). (07:00 today, or yesterday's before 07:00: dated then.)
 for (const [lang, h12, line] of [
   ["lt", "0", /Neįvyko iki (\d\d-\d\d )?07:00/],
   ["en", "1", /Did not happen by ([A-Z][a-z]{2} \d{1,2}, )?7:00 AM/],
@@ -290,20 +290,41 @@ for (const [lang, h12, line] of [
   const said = tileText.match(line)?.[0] ?? null;
   check(`${lang}: the missed watch's tile says '${line.source}'`, said !== null, tileText);
   if (lang === "lt") {
-    // Its incident names it as WatchFor does (the card words the miss itself), never the integration's English sentence.
+    // Its incident leads with the card's own words for the miss, under the watch's name, never the integration's English.
     const incCard = (await card(pg, 1).locator("li.inc-row").allTextContents()).join(" | ").replace(/\s+/g, " ");
-    check("lt: Open incidents never shows the integration's English sentence", incCard.includes("Bins out by 7") && !/Did not happen/.test(incCard), incCard.slice(0, 200));
+    check("lt: Open incidents leads with 'Neįvyko iki', the watch's name under it, never the integration's English", /Neįvyko iki/.test(incCard) && incCard.includes("Bins out by 7") && !/Did not happen/.test(incCard), incCard.slice(0, 200));
   }
   await tile.click();
   await pg.waitForTimeout(900);
   if (lang === "lt") {
     const band = await text(pg.locator("watchfor-detail .incident .grow"));
-    check("…the dialog's band names it too, never in English", band.startsWith("Bins out by 7") && !/Did not happen/.test(band), band);
+    check("…the dialog's band says it too, never in English", /^Neįvyko iki/.test(band) && !/Did not happen/.test(band), band);
   }
   const rows = pg.locator("watchfor-detail .winc li.inc");
   const first = await text(rows.first());
   check(`…its open incident in Recent incidents says the same ('${said}')`, said !== null && first.includes(said), first);
   check("…and the closed one is still listed", (await rows.count()) === 2, String(await rows.count()));
+  const closed = await text(rows.nth(1));
+  check("…in the card's words too, dated (never the integration's sentence)", line.test(closed) && (lang === "en" || !/Did not happen/.test(closed)), closed);
+  await pg.keyboard.press("Escape");
+  await pg.close();
+}
+
+// 0.7.3 QA: the event happened since, its incident still open (WatchFor closes it on its next check): still the card's
+// words, never the integration's sentence once the watch's own missed row is gone.
+{
+  const pg = await open("variant=allok&missed=today&happened=1&lang=lt");
+  const incCard = (await card(pg, 1).locator("li.inc-row").allTextContents()).join(" | ").replace(/\s+/g, " ");
+  check("lt, happened since: Open incidents still 'Neįvyko iki 07:00', never English", /Neįvyko iki (\d\d-\d\d )?07:00/.test(incCard) && !/Did not happen/.test(incCard), incCard.slice(0, 200));
+  const tile = card(pg, 2).locator(`button.wtile[data-watch="${statusId("watch_bins")}"]`);
+  const tileNow = await text(tile);
+  check("…its tile no longer says the miss (OK again, the incident closing)", !/Neįvyko/.test(tileNow), tileNow);
+  await tile.click();
+  await pg.waitForTimeout(900);
+  const band = await text(pg.locator("watchfor-detail .incident .grow"));
+  check("…the dialog's band the same", /^Neįvyko iki/.test(band) && !/Did not happen/.test(band), band);
+  const first = await text(pg.locator("watchfor-detail .winc li.inc").first());
+  check("…and its Recent incidents", /Neįvyko iki/.test(first) && !/Did not happen/.test(first), first);
   await pg.keyboard.press("Escape");
   await pg.close();
 }

@@ -355,6 +355,11 @@ def build_entry_payload(
                 # 0.7.3 review: its reason is the home's own words (the card
                 # leads with them), never WatchFor's fixed English.
                 "home_words": runtime.heartbeats.home.home_words(incident),
+                # 0.7.3 QA: the language its title and reason are in (the
+                # card names it in the user's when theirs differs), and the
+                # deadline a "must happen by" watch's incident missed.
+                "lang": lang,
+                "missed_time": runtime.heartbeats.home.missed_time(incident),
                 "severity": incident.severity,
                 "acknowledged": incident.status == "acknowledged",
                 "started_at": incident.started_at.isoformat()

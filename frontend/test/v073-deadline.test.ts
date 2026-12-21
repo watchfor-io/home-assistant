@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MISSED_LANGS, missedDeadline, missedLine } from "../src/deadline";
-import { clockTime } from "../src/format";
+import { clockTime, profileTimes } from "../src/format";
 import { LANGS, strings } from "../src/i18n";
 import { itemPhrase, phraseOn, type PhraseCtx } from "../src/item-phrase";
 import { baseFor } from "../src/overview";
@@ -55,6 +55,10 @@ describe("0.7.3: a missed deadline in the user's words", () => {
     expect(missedLine("es", "1:00\u00a0p.\u00a0m.")).toBe("No ocurrió antes de la 1:00\u00a0p.\u00a0m.");
     expect(missedLine("pt", "1:00")).toBe("Não aconteceu até à 1:00");
     expect(missedLine("pt", "11:00")).toBe("Não aconteceu até às 11:00");
+    // In the profile's 12-hour format, as any other "antes de las" (format.ts cues).
+    const h12 = { language: "es", time_format: "12" };
+    expect(profileTimes(missedLine("es", "01:00"), h12)).toMatch(/^No ocurrió antes de la 1:00\u00a0a\.\s?m\.$/);
+    expect(profileTimes(missedLine("pt", "01:00"), { language: "pt", time_format: "12" })).toMatch(/^Não aconteceu até à 1:00/);
   });
 
   it("the row's time, never the integration's sentence: in the card's language and the profile's format", () => {

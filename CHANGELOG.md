@@ -68,7 +68,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   open" beside the Lithuanian words). WatchFor's name for it is in the
   *Open in WatchFor* tooltip. Monitor and server incidents keep WatchFor's
   names, and so do Home Assistant offline, sensors gone, and every check of
-  a home in private mode (WatchFor words those itself, in English).
+  a home in private mode (WatchFor words those itself, in English). A
+  "must happen by" watch's incident says what it missed in your words and
+  time format ("Neįvyko iki 06:00"), open or closed, also once the event
+  happened. With Home Assistant set to another language than your profile,
+  an incident is named after its check in your language
+  ("Paliktos atviros durys ar langas"), what happened under it.
 - A watch OK again with its critical incident still open: Home health says
   "1 problem", as the top of the dashboard does, with "9 of 9 OK · 1
   incident open" under it (it said "1 needs attention").
@@ -106,9 +111,14 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - With two WatchFor entries on different WatchFor servers, a row's
   "Incident open" chip finds its incident in Open incidents by its number
   only, which both servers can use. Planned for 0.7.4.
-- Older, closed incidents of a "must happen by" watch keep the words they
-  were written in, Home Assistant's language and 24 hours, in the watch's
-  Recent incidents ("Did not happen by 07:00"). Planned for 0.7.4.
+- System health's "Integrations not loading" also names a ZHA that the
+  Zigbee coordinator watch already reports as down, so one lost radio opens
+  two incidents (the Zigbee watch's, then System health's). Planned for
+  0.7.4.
+- With Home Assistant's language different from your profile's, the
+  integration's own sentences on tiles and in dialogs ("Hall door: closed",
+  "ZHA hasn't run since Home Assistant started") stay in Home Assistant's
+  language; incident names follow your profile.
 
 ## 0.7.2 — 2026-12-20
 

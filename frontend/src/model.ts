@@ -167,7 +167,7 @@ function pickIncident(list: WfIncident[], w?: WfWatch, language?: string): Shown
   const newest = (a: WfIncident, b: WfIncident) => (toMillis(b.started_at ?? null) ?? 0) - (toMillis(a.started_at ?? null) ?? 0);
   const x = [...list].sort((a, b) => Number(!!a.acknowledged) - Number(!!b.acknowledged) || newest(a, b))[0]!;
   // 0.7.3: one of the watch's checks, known by key: the card's words, in its language (incident-lead.ts).
-  const lead = w && language ? homeIncidentLead(w, x.check_key, x.reason, language, x.home_words) : null;
+  const lead = w && language ? homeIncidentLead(w, x.check_key, x.reason, language, x.home_words, x) : null;
   return {
     id: x.id,
     title: lead?.text ?? x.title ?? null,

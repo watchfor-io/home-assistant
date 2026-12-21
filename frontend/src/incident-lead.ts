@@ -8,8 +8,9 @@
  * link's tooltip. Monitors, hosts and an incident without a key the card knows keep WatchFor's title, as before.
  */
 
-import { missedDeadline } from "./deadline";
-import type { WfWatch } from "./types";
+import { missedDeadline, missedLine } from "./deadline";
+import type { WfIncident, WfWatch } from "./types";
+import { watchDisplayName } from "./watch-names";
 
 export type DeviceCheck = "devices_offline" | "batteries_low" | "batteries_critical";
 
@@ -65,11 +66,12 @@ export interface IncidentLead {
  * (no key, another watch's, an older WatchFor) or has nothing to say (no reason): WatchFor's title then.
  */
 export function homeIncidentLead(
-  w: Pick<WfWatch, "id" | "check_keys" | "check_names" | "items">,
+  w: Pick<WfWatch, "id" | "name" | "kind" | "check_keys" | "check_names" | "items">,
   checkKey: string | null | undefined,
   reason: string | null | undefined,
   lang: string,
   homeWords?: boolean | null,
+  written?: Pick<WfIncident, "lang" | "missed_time"> | null,
 ): IncidentLead | null {
   if (!checkKey) return null;
   const device = deviceCheckOf(w, checkKey);
@@ -78,9 +80,16 @@ export function homeIncidentLead(
   // The home's own liveness ("alive": a missed heartbeat, reports that stopped): its reason is WatchFor's root cause, in
   // English ("No alive ping within the expected window"), so WatchFor's title stays.
   if (checkKey === "alive" || w.id === "alive") return null;
-  // A deadline the event missed: the card words it itself under the watch's own name (deadline.ts), never the
+  // 0.7.3 QA: a "must happen by" watch's incident: the card's own words for the deadline it missed, open or closed,
+  // also once the event happened ("Neįvyko iki 06:00"; the time put in the profile's format as any reason's), never the
   // integration's sentence in Home Assistant's language and 24 hours.
+  if (written?.missed_time) return { text: missedLine(lang, written.missed_time), from: "reason" };
+  // An older integration (no missed_time): while it is missed, the watch's own name (deadline.ts words it).
   if (missedDeadline(w) !== null) return null;
+  // 0.7.3 QA: written in another language than the card's (Home Assistant in English, the profile in Lithuanian): the
+  // check's name in the card's language, what happened under it, as Device health's checks.
+  const base = (x: string) => x.toLowerCase().split("-")[0];
+  if (written?.lang && base(written.lang) !== base(lang)) return { text: watchDisplayName(w, lang), from: "label" };
   // 0.7.3 review: not the home's own words (its sensors gone, WatchFor's fallback, a private home's counts): WatchFor's
   // fixed English, so its title in the card's language stays ("…: jutikliai dingo").
   if (homeWords === false) return null;

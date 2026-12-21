@@ -66,6 +66,30 @@ describe("homeIncidentLead", () => {
     const rows = base("lt", [inc(5121, { title: "Paliktos atviros durys ar langas: jutikliai dingo", rule_name: "Door or window left open: sensors gone", check_key: "door_window", home_words: false, reason: "Sensors gone from Home Assistant" })]).incidents;
     expect(rows.find((r) => String(r.id) === "5121")).toMatchObject({ title: "Paliktos atviros durys ar langas: jutikliai dingo", lead: null });
   });
+  it("a deadline's incident (missed_time): the card's own words, open or closed, also once it happened (0.7.3 QA)", () => {
+    const bins = { ...door, id: "watch_bins", name: "Bins out by 7", state: "ok", reason: "Happened 06:12", check_keys: ["watch_bins"] } as WfWatch;
+    expect(homeIncidentLead(bins, "watch_bins", "Did not happen by 06:00", "lt", true, { lang: "en", missed_time: "06:00" })).toEqual({ text: "Neįvyko iki 06:00", from: "reason" });
+    expect(homeIncidentLead(bins, "watch_bins", "Did not happen by 01:00", "es", true, { lang: "es", missed_time: "01:00" })).toEqual({ text: "No ocurrió antes de la 01:00", from: "reason" });
+    // The Open incidents row says it too, and its reason line is the card's (never "Did not happen by 06:00").
+    const rows = baseFor(
+      { entries: [{ ...payload([]).entries[0]!, watches: [bins], incidents: [inc(7301, { title: "Maple Street: Bins out by 7", rule_name: "Bins out by 7", check_key: "watch_bins", reason: "Did not happen by 06:00", home_words: true, lang: "en", missed_time: "06:00" })] }] },
+      { tags: [] },
+      strings("lt"),
+      "lt",
+      "lt",
+    )!.incidents;
+    expect(rows[0]).toMatchObject({ title: "Neįvyko iki 06:00", lead: "reason", reason: "Neįvyko iki 06:00" });
+  });
+  it("written in another language than the card's: the check's name in the card's language (0.7.3 QA)", () => {
+    const leak = { ...door, id: "watch_leak", name: "Water leak", kind: "custom", check_keys: ["water_leak"] } as WfWatch;
+    expect(homeIncidentLead(leak, "water_leak", "Bathroom sensor: wet", "lt", true, { lang: "en" })).toEqual({ text: "Vandens nuotėkis", from: "label" });
+    expect(homeIncidentLead(door, "door_window", "Hall door: closed", "lt", true, { lang: "en" })).toEqual({ text: "Paliktos atviros durys ar langas", from: "label" });
+    const sys = { ...door, id: "system_health", name: "System health", kind: "preset", check_keys: ["system_health"] } as WfWatch;
+    expect(homeIncidentLead(sys, "system_health", "Integrations not loading: ZHA (retrying)", "es", true, { lang: "en" })?.from).toBe("label");
+    // The same language (a region of it too): what happened, as before.
+    expect(homeIncidentLead(door, "door_window", "Durų kontaktas: atidaryta", "lt", true, { lang: "lt" })).toEqual({ text: "Durų kontaktas: atidaryta", from: "reason" });
+    expect(homeIncidentLead(door, "door_window", "Contacto: abierto", "pt-BR", true, { lang: "pt" })).toEqual({ text: "Contacto: abierto", from: "reason" });
+  });
   it("a deadline the event missed: the card's own missed line, never the integration's sentence (0.7.3 review)", () => {
     const coffee = {
       id: "watch_coffee",

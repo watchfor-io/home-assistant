@@ -204,7 +204,7 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       const source = byIncident.get(key) ?? (x.monitor_id && !onHome ? (byMonitor.get(`${e.entry_id}|${x.monitor_id}`) ?? null) : null);
       const wfTitle = x.title || x.monitor_name || String(x.id);
       // 0.7.3: one of its watch's checks, known by key: the card's words, in its language (incident-lead.ts).
-      const lead = onHome && source?.kind === "watches" ? homeIncidentLead(source.w, x.check_key, x.reason, lang, x.home_words) : null;
+      const lead = onHome && source?.kind === "watches" ? homeIncidentLead(source.w, x.check_key, x.reason, lang, x.home_words, x) : null;
       rows.push({
         key,
         id: x.id,
@@ -216,7 +216,8 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
         startedAt: x.started_at ?? null,
         severity: x.severity ?? null,
         url: x.url ?? null,
-        reason: x.reason ?? null,
+        // 0.7.3 QA: a deadline's incident: what it missed in the card's words (incident-lead.ts), never Home Assistant's.
+        reason: x.missed_time && lead?.from === "reason" ? lead.text : (x.reason ?? null),
         monitorName: x.monitor_name ?? null,
         ...(onHome ? { home: x.monitor_name ?? null, rule: x.rule_name ?? null, checkKey: x.check_key ?? null } : {}),
         source,

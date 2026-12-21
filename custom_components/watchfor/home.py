@@ -31,6 +31,7 @@ from datetime import datetime, timedelta
 from functools import partial
 import hashlib
 import json
+import re
 import secrets
 import time
 from typing import TYPE_CHECKING, Any, Final
@@ -497,6 +498,9 @@ def home_key(spec: WatchSpec) -> str:
 # WatchFor's own line for a home check's problem when Home Assistant sent no
 # summary (its incident's "detected"): English, never this home's words.
 WATCHFOR_PROBLEM_LINE: Final = "Home Assistant reports a problem"
+
+# A clock time as the home's "must happen by" sentence writes it ("06:00").
+_CLOCK_RE: Final = re.compile(r"\b([01]\d|2[0-3]):([0-5]\d)\b")
 
 
 def key_map(options: Mapping[str, Any]) -> dict[str, str]:
@@ -3230,6 +3234,36 @@ class HomeChannel:
             and bool(said)
             and said != WATCHFOR_PROBLEM_LINE
         )
+
+    def missed_time(self, incident: Any) -> str | None:
+        """The deadline a "must happen by" watch's incident missed ("06:00"), else None.
+
+        0.7.3 QA: the card words it itself, in the user's language and time
+        format, open or closed, also once the event happened (the incident's
+        reason is this home's sentence of that day, in its language). The
+        time as the incident said it; a private home's (WatchFor's counts,
+        no time) the watch's deadline.
+        """
+        if (
+            self.rule_label(incident) is None
+            or getattr(incident, "check_kind", None) != "problem"
+        ):
+            return None
+        key = getattr(incident, "check_key", None)
+        for raw in self.entry.options.get(CONF_WATCHES) or []:
+            spec = WatchSpec.from_dict(raw)
+            if home_key(spec) != key:
+                continue
+            if not spec.is_schedule:
+                return None
+            said = getattr(incident, "reason", None) or getattr(
+                incident, "detected", None
+            )
+            if found := _CLOCK_RE.search(str(said or "")):
+                return f"{found[1]}:{found[2]}"
+            hour, _, minute = spec.deadline.partition(":")
+            return f"{int(hour):02d}:{int(minute or 0):02d}"
+        return None
 
     def check_names(self) -> dict[str, list[str]]:
         """Runner key → the names its checks are registered with (0.6.5).

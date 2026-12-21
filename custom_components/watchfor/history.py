@@ -281,6 +281,8 @@ async def async_watch_incidents(
                 # name in the language of the day it was made.
                 "check_key": i.check_key,
                 "home_words": home.home_words(i),
+                "lang": lang,
+                "missed_time": home.missed_time(i),
                 "reason": i.reason or i.detected or None,
                 "severity": i.severity,
                 "status": i.status,

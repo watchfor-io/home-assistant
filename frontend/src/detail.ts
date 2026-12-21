@@ -59,6 +59,9 @@ export interface WatchIncidents {
     check_key?: string | null;
     /** 0.7.3 review: `reason` is the home's own words (see WfIncident). */
     home_words?: boolean | null;
+    /** 0.7.3 QA: see WfIncident. */
+    lang?: string | null;
+    missed_time?: string | null;
     reason?: string | null;
     severity?: string | null;
     status?: string | null;
@@ -1410,8 +1413,10 @@ export class WatchforDetail extends LitElement {
             // format (deadline.ts), never the integration's sentence in Home Assistant's language and 24 hours.
             const missed = watch && !x.resolved_at && (!x.check_key || (watch.check_keys ?? []).includes(x.check_key)) ? missedDeadline(watch) : null;
             const missedAt = missed !== null ? clockTime(missed, this.hass?.locale, Date.now()) : null;
-            const reason = missedAt ? missedLine(lang, missedAt) : profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at);
-            const lead = watch ? homeIncidentLead(watch, x.check_key, x.reason, lang, x.home_words) : null;
+            const lead = watch ? homeIncidentLead(watch, x.check_key, x.reason, lang, x.home_words, x) : null;
+            // 0.7.3 QA: a deadline's incident in the card's words (incident-lead.ts), open or closed.
+            const said = x.missed_time && lead?.from === "reason" ? lead.text : x.reason;
+            const reason = missedAt && !x.missed_time ? missedLine(lang, missedAt) : profileTimes(said, this.hass?.locale, this._keep(x), x.started_at);
             const title =
               lead?.from === "label"
                 ? lead.text

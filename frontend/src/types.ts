@@ -37,6 +37,10 @@ export interface WfIncident {
    * fixed English ("Sensors gone from Home Assistant", its fallback, a private home's counts).
    */
   home_words?: boolean | null;
+  /** 0.7.3 QA: the language its title and reason are in (Home Assistant's); the card names it in the user's when it differs. */
+  lang?: string | null;
+  /** 0.7.3 QA: a "must happen by" watch's incident: the deadline it missed ("06:00"), worded by the card. */
+  missed_time?: string | null;
   severity?: string | null;
   acknowledged?: boolean | null;
   started_at?: string | null;

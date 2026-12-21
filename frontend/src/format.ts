@@ -360,7 +360,7 @@ export const TIME_CUES: readonly string[] = [
   "aconteceu", "arrivé", "até", "avant", "back-up", "backup", "bem-sucedida", "bem-sucedido", "bis", "correcta",
   "depuis", "desde", "from", "gebeurd", "happened", "iki", "kopija", "nastąpiło", "nuo", "ocurrió", "od", "passiert",
   "réussie", "seit", "since", "sinds", "vanaf", "vóór", "vėliausiai", "zapasowa", "įvyko",
-  "tardar a las", "até às", "back, at", "antes de las", "desde las", "expected by", "happen by", "máximo às",
+  "tardar a las", "até às", "até à", "back, at", "antes de las", "antes de la", "desde las", "expected by", "happen by", "máximo às",
   "najpóźniej o", "nastąpiło do", "oczekiwane do", "partir das", "partir de", "spätestens um", "tard à", "tardar às",
   "uiterlijk om", "wird ab",
 ];
@@ -368,7 +368,7 @@ const cuePattern = (cue: string) => cue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").r
 // 0.7.2 review (round 6): cues whose last word only takes a clock time (an article or "at": es "antes de las", pt "até
 // às", "a partir das", fr "avant", "à", de "um", nl "om", pl "o"): a date there reads wrong ("antes de las 19 dic,
 // 07:00"), so the time after them stays without one (the incident's row says the day it opened).
-const CLOCK_ONLY = /(?:^|[\s(])(?:las|às|as|das|à|avant|um|om|o)\s?:?\s$/iu;
+const CLOCK_ONLY = /(?:^|[\s(])(?:las|la|às|as|das|à|avant|um|om|o)\s?:?\s$/iu;
 // French "depuis" right before the time (describe.py: "depuis {time}"), never "depuis le".
 const DEPUIS = /(?:^|[\s(])depuis\s$/iu;
 // The cue, a colon after it if any (French puts a space before it), a space; or "(".
