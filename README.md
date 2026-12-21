@@ -831,7 +831,7 @@ scripts/                      dev environment, translations, release zip
 
 ```bash
 # Python: tests, lint, types
-uv venv --python 3.14 .venv && uv pip install --python .venv/bin/python -r requirements_test.txt
+uv venv --python 3.14 .venv && uv pip install --python .venv/bin/python -r requirements_test.txt -c constraints_test.txt
 .venv/bin/pytest --cov=custom_components.watchfor --cov-fail-under=100
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy custom_components/watchfor
 
