@@ -210,7 +210,7 @@ describe("several open incidents on one monitor (one per alert rule)", () => {
   const base = baseFor(two, { tags: [] }, t, "en", "en")!;
   const api = base.items.find((i) => i.name === "Shop API")!;
   it("counts all of them and acts on the one nobody acknowledged", () => {
-    expect(itemIncidents(base, api)).toEqual({ count: 2, ackedCount: 1, acked: false, title: "Shop API: Response time", ackTarget: 2, target: null, critical: true });
+    expect(itemIncidents(base, api)).toEqual({ count: 2, ackedCount: 1, acked: false, title: "Shop API: Response time", wfTitle: "Shop API: Response time", startedAt: "2026-12-12T11:00:00Z", ackTarget: 2, target: null, critical: true, show: 2 });
   });
   it("never calls the item acknowledged while one isn't, and the pulse stays red", () => {
     expect(pulseState(base)).toEqual({ state: "problem", ping: true });

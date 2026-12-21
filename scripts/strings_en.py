@@ -1470,6 +1470,24 @@ S["options"]["error"]["value_number"] = "Enter a number, like 20 or 4.5."
 S["options"]["error"]["value_required"] = "Fill this in."
 S["options"]["error"]["too_long"] = "That's too long. Shorten it."
 
+# 0.7.3: WatchFor no longer adds a dashboard itself (HACS review). Setup says
+# how to add it, in Home Assistant's own words for the buttons.
+_DASHBOARD_TIP = "**Your WatchFor dashboard:** open [Settings › Dashboards](/config/lovelace/dashboards), press **Add dashboard**, pick **WatchFor** and press **Create**. It builds itself from this home."
+for _step in (S["config"]["step"]["package"], S["options"]["step"]["monitors"]):
+    _step["data"].pop("sidebar_dashboard")
+    _step["data_description"].pop("sidebar_dashboard")
+S["options"]["step"]["init"]["menu_option_descriptions"]["monitors"] = (
+    "Which WatchFor monitors become devices here."
+)
+_visible = S["options"]["step"]["monitors"]["data_description"]
+assert "the sidebar dashboard" in _visible["monitors_visible_to"]
+_visible["monitors_visible_to"] = _visible["monitors_visible_to"].replace(
+    "the sidebar dashboard", "the WatchFor dashboard"
+)
+for _key, _text in S["config"]["create_entry"].items():
+    _head, _sep, _rest = _text.partition("\n\n")
+    S["config"]["create_entry"][_key] = _head + "\n\n" + _DASHBOARD_TIP + _sep + _rest
+
 if __name__ == "__main__":
     for _sensor in S["entity"]["sensor"].values():
         _sensor.pop("unit_of_measurement", None)

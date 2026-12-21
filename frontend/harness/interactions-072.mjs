@@ -32,7 +32,8 @@ const garageWent = (pg, lang, h12) =>
     ([lang, h12]) => {
       const went = new Date(globalThis.__zh072Went);
       const day = (d) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-      const opts = { hour: "2-digit", minute: "2-digit", hour12: h12 };
+      // A 12-hour clock has no leading zero ("1:54 AM"), as the card and Home Assistant write it.
+      const opts = { hour: h12 ? "numeric" : "2-digit", minute: "2-digit", hour12: h12 };
       if (day(went) !== day(new Date())) Object.assign(opts, { month: "short", day: "numeric" });
       return new Intl.DateTimeFormat(lang, opts).format(went).replace(/\s+/gu, " ");
     },
@@ -56,11 +57,13 @@ const deepActive = (pg) =>
 {
   const pg = await open("sys072=1");
   const head = await text(card(pg, 0).locator(".headline"));
-  check("the headline: System health — 2 error spikes · 2 apps stopped", head.endsWith("System health — 2 error spikes · 2 apps stopped"), head);
+  // 0.7.3 (owner, variant A1): the hero a status, no names; the words are on the tile and in Needs attention.
+  check("the headline: 'Degraded', no names", head.endsWith("Degraded") && !/System health|error spikes/.test(head), head);
   const tile = await text(card(pg, 2).locator('button.wtile[data-watch="system_health"] .ws'));
   check("System health's tile: 2 error spikes · 2 apps stopped (never '4 problems')", tile === "2 error spikes · 2 apps stopped", tile);
   const kpi = await text(card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" }).locator(".k-sub"));
-  check("the Home health tile's line too: System health — 2 error spikes · 2 apps stopped", kpi === "System health — 2 error spikes · 2 apps stopped", kpi);
+  // 0.7.3 (owner, variant A1): the tile counts, never names.
+  check("the Home health tile counts: '8 watches', no names", kpi === "8 watches", kpi);
   const att = sysRow(pg);
   check("Needs attention: the same words", (await text(att.locator(".att-sum"))) === "2 error spikes · 2 apps stopped", await text(att.locator(".att-sum")));
   const list = att.locator(".dev-list li.said");
@@ -187,8 +190,8 @@ const deepActive = (pg) =>
 
 // ---------------------------------------------------------------- Lithuanian and German
 for (const [lang, head, first, app] of [
-  ["lt", "Sistemos būklė — 2 klaidų šuoliai · 2 programėlės sustabdytos", "Tuya 312 klaidų per paskutinę valandą Paprastai apie 4 – patikrinkite žurnalą", "Mosquitto broker Sustabdyta Ji turėtų pasileisti kartu su sistema – paleiskite ją skiltyje Nustatymai › Programėlės"],
-  ["de", "Systemzustand — 2 Fehlerspitzen · 2 Apps gestoppt", "Tuya 312 Fehler in der letzten Stunde Sonst etwa 4 – prüfe die Protokolle", "Mosquitto broker Gestoppt Sollte beim Systemstart starten – starte sie unter Einstellungen › Apps"],
+  ["lt", "Veikia su trikdžiais", "Tuya 312 klaidų per paskutinę valandą Paprastai apie 4 – patikrinkite žurnalą", "Mosquitto broker Sustabdyta Ji turėtų pasileisti kartu su sistema – paleiskite ją skiltyje Nustatymai › Programėlės"],
+  ["de", "Eingeschränkt", "Tuya 312 Fehler in der letzten Stunde Sonst etwa 4 – prüfe die Protokolle", "Mosquitto broker Gestoppt Sollte beim Systemstart starten – starte sie unter Einstellungen › Apps"],
 ]) {
   const pg = await open(`sys072=1&lang=${lang}`);
   const h = await text(card(pg, 0).locator(".headline"));
@@ -315,8 +318,8 @@ for (const lang of ["en", "lt", "de"]) {
   const inc = card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first();
   const why = await text(inc.locator(".inc-why"));
   check("Open incidents: the time on the day it was written, in the browser's zone", why === expected.text.replace(/\s+/gu, " ") && !expected.future, `${why} | expected ${expected.text}`);
-  const sub = await text(card(pg, 0).locator(".subline"));
-  check("…and the hero says the same", sub.includes(expected.text.replace(/\s+/gu, " ")), `${sub} | expected ${expected.text}`);
+  // 0.7.3 (owner, variant A1): nothing under the hero any more (the incident's words are on its row, above).
+  check("…and nothing under the hero", (await card(pg, 0).locator(".subline").count()) === 0);
   // QA final: when it opened, never a second "since" on the row.
   const side = await text(inc.locator(".since").first());
   check("…its row says when it opened ('opened …'), one 'since' on the row", /^opened \S/u.test(side) && ((await text(inc)).match(/\bsince\b/gu) ?? []).length === 1, `${side} | ${await text(inc)}`);
@@ -342,7 +345,7 @@ for (const lang of ["en", "lt", "de"]) {
 {
   const pg = await open("zh072=partly&zigbee=offline");
   const head = await text(card(pg, 0).locator(".headline"));
-  check("…the hero names the bridge the Zigbee watch reports, never 'All good'", /Zigbee/u.test(head) && !/All good/u.test(head), head);
+  check("…the hero a status, never the bridge's name, never 'All good' (0.7.3)", !/Zigbee/u.test(head) && !/All good/u.test(head), head);
   const tile = card(pg, 2).locator('button.wtile[data-watch="device_health"]').first();
   const ws = tile.locator(".ws");
   check("Device health partly held: 'Not checked: 5 of 7 (Zigbee2MQTT Bridge offline)'", (await text(ws)) === "Not checked: 5 of 7 (Zigbee2MQTT Bridge offline)", await text(ws));
@@ -393,7 +396,7 @@ for (const [q, want] of [["zh072=alone", "grace"], ["zh072=alone-held", "grace"]
     );
   } else {
     check(`${q}: Device health reports the bridge, amber`, /Zigbee2MQTT Bridge/u.test(ws) && tileTone === "warning", `${ws} · ${tileTone}`);
-    check(`${q}: …and the hero names it`, /Device health|Zigbee2MQTT Bridge/u.test(head), head);
+    check(`${q}: …and the hero says 'Degraded', no names (0.7.3)`, /Degraded$/u.test(head) && !/Device health|Zigbee2MQTT Bridge/u.test(head), head);
   }
   await pg.close();
 }

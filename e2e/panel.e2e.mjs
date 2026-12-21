@@ -85,7 +85,7 @@ pg.on("pageerror", (e) => errors.push(e.message));
 screenshotEachStep((path) => pg.screenshot({ path, timeout: 10000 }));
 const card = (n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention + Home health, 3 monitors, 4 servers
 const openPanel = async () => {
-  await pg.goto(`${BASE}/watchfor/0`);
+  await pg.goto(`${BASE}/dashboard-watchfor/0`);
   await pg.locator("watchfor-panel-card").nth(4).waitFor({ timeout: 30000 });
   await pg.waitForTimeout(1500);
 };
@@ -539,8 +539,9 @@ await step("Acknowledge on the open incident → WatchFor is told (POST /inciden
 await step("…the row says someone's on it (after the next refresh)", async () => {
   const ok = await until(async () => (await status())?.incidents?.some((i) => i.id === 4242 && i.acknowledged), { timeout: 60000, every: 2000 });
   await openPanel();
-  const shown = await cardText(card(0));
-  return { ok: ok && /Mail server · acknowledged/.test(shown) && (await card(1).getByRole("button", { name: "Acknowledge" }).count()) === 0, extra: shown.slice(0, 200) };
+  // 0.7.3: the hero names nothing (a word and a count); the Open incidents card says it, once.
+  const shown = await cardText(card(1));
+  return { ok: ok && /1 open incident · acknowledged/.test(shown) && /Mail server/.test(shown) && (await card(1).getByRole("button", { name: "Acknowledge" }).count()) === 0, extra: shown.slice(0, 200) };
 });
 
 /* ------------------------------------------------------------------ */

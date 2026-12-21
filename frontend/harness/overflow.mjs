@@ -432,8 +432,8 @@ if (run("units"))
           return { seen, bad };
         }, READ_AT);
         const label = `units ${lang}/${theme}/${width}`;
-        // Never vacuous: the reading is in Home health's tile and in the watch's tile.
-        const missing = [".kpi .k-sub", ".wtile .ws"].filter((sel) => !res.seen[sel]);
+        // Never vacuous: the reading is in the watch's tile (0.7.3, owner A1: Home health's tile counts, never names it).
+        const missing = [".wtile .ws"].filter((sel) => !res.seen[sel]);
         if (missing.length || res.bad.length) {
           unitsBad++;
           console.log(`FAIL  ${label}: ${[...res.bad, ...missing.map((m) => `${m}: "-5 °C" not found`)].slice(0, 5).join("; ")}`);

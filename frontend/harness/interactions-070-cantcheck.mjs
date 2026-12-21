@@ -33,8 +33,9 @@ const TIME = "(?:[^,]+, )?\\d{1,2}:\\d{2}";
 // ---------------------------------------------------------------- three watches can't check
 {
   const pg = await open("variant=cantcheck");
-  check("the headline names a Safety watch first: 'Water leak +2 can't check' (never All good)", (await text(card(pg, 0).locator(".headline"))).endsWith("Water leak +2 can't check"), await text(card(pg, 0).locator(".headline")));
-  check("…why, and since when (the longest out)", new RegExp(`^Their sensors are unavailable · since ${TIME}$`).test(await text(card(pg, 0).locator(".subline"))), await text(card(pg, 0).locator(".subline")));
+  // 0.7.3 (owner, variant A1): a check that can't run is Degraded, never All good; names only in Needs attention.
+  check("the headline: Degraded (never All good), no names", (await text(card(pg, 0).locator(".headline"))).endsWith("Degraded") && (await card(pg, 0).locator(".subline").count()) === 0, await text(card(pg, 0).locator(".headline")));
+  check("…Needs attention names the Safety watch first, why and since when", (await text(cantRow(pg).locator(".att-name"))).startsWith("Water leak"), await text(cantRow(pg).locator(".att-name")));
   check("…a calm amber dot (a Safety watch), no ping", (await card(pg, 0).locator(".pulse.s-warning").count()) === 1 && (await card(pg, 0).locator(".pulse.ping").count()) === 0);
   check("Home health: 6 of 9 OK · 3 can't check", (await text(healthKpi(pg).locator(".k-value"))) === "6 of 9 OK" && (await text(healthKpi(pg).locator(".k-sub"))) === "3 can't check", `${await text(healthKpi(pg).locator(".k-value"))} · ${await text(healthKpi(pg).locator(".k-sub"))}`);
   check("…amber, not red", ((await healthKpi(pg).getAttribute("class")) ?? "").includes("tone-warning"));
@@ -104,11 +105,11 @@ const TIME = "(?:[^,]+, )?\\d{1,2}:\\d{2}";
   const ghost = row.locator("li.ghost");
   check("…the line says so, with Undo", (await ghost.count()) === 1 && (await text(ghost.locator(".ghost-t"))) === "Bathroom leak sensor ignored until it's back" && (await ghost.getByRole("button", { name: "Undo" }).count()) === 1, await text(ghost));
   await pg.waitForTimeout(700);
-  check("…and once Home Assistant has it: two left", (await text(card(pg, 0).locator(".headline"))).endsWith("Door or window left open +1 can't check"), await text(card(pg, 0).locator(".headline")));
+  check("…and once Home Assistant has it: two left", (await text(cantRow(pg).locator(".att-name"))).startsWith("Door or window left open") && (await text(card(pg, 0).locator(".headline"))).endsWith("Degraded"), await text(cantRow(pg).locator(".att-name")));
   check("…its Undo shows once, in this line (no row of its own for Water leak)", (await card(pg, 2).locator(".att-panel li.ghost").count()) === 1 && (await card(pg, 2).locator(".att-panel li.att-row", { hasText: "No sensors left to check" }).count()) === 0, String(await card(pg, 2).locator(".att-panel li.ghost").count()));
   await ghost.getByRole("button", { name: "Undo" }).click();
   await pg.waitForTimeout(900);
-  check("Undo counts it again", JSON.stringify((await sentSet()).at(-1)) === JSON.stringify({ unsnooze_sensor: ["binary_sensor.bathroom_leak_water_leak"] }) && (await text(card(pg, 0).locator(".headline"))).endsWith("Water leak +2 can't check"), JSON.stringify((await sentSet()).at(-1)));
+  check("Undo counts it again", JSON.stringify((await sentSet()).at(-1)) === JSON.stringify({ unsnooze_sensor: ["binary_sensor.bathroom_leak_water_leak"] }) && (await text(cantRow(pg).locator(".att-name"))).startsWith("Water leak"), JSON.stringify((await sentSet()).at(-1)));
   await row.getByRole("button", { name: "Ignore: Front door, Back door" }).click();
   await pg.waitForTimeout(200);
   await row.locator("watchfor-ignore").nth(1).getByRole("menuitem", { name: /For 24 hours/ }).click();
@@ -160,7 +161,8 @@ for (const [variant, tone, first] of [
   const tileFirst = (await text(card(pg, 2).locator("button.wtile .wn").first())).trim();
   check(
     `${variant}: the hero, Home health and Needs attention agree on tone (${tone}) and order (${first} first)`,
-    pulse.includes("s-warning") && lineTone === tone && kpiTone === tone && head.includes(first) && lineFirst === first && tileFirst === first,
+    // 0.7.3: the hero says Degraded (no names); the order is Needs attention's and the tiles'.
+    pulse.includes("s-warning") && lineTone === tone && kpiTone === tone && head.endsWith("Degraded") && lineFirst === first && tileFirst === first,
     JSON.stringify({ pulse, lineTone, kpiTone, head, lineFirst, tileFirst }),
   );
   await pg.close();
@@ -194,25 +196,25 @@ for (const [variant, lang] of ["en", "lt", "de"].flatMap((l) => [["cantcheck", l
   const pg = await open("variant=cantcheck-start");
   // QA 0.7.1 (a fresh install on stage): never "All good" while Home health isn't; the hero says what the tile says, calm.
   const head = await text(card(pg, 0).locator(".headline"));
-  const sub = await text(card(pg, 0).locator(".subline"));
-  check("Home Assistant just started: no 'can't check' yet, never 'All good' — what Home health says", /Home health: \d+ of \d+ OK$/.test(head) && /sensor unavailable: Water leak, Freezer too warm/.test(sub), `${head} | ${sub}`);
+  // 0.7.3 (variant A1): not judged yet: a status word, never All good, never Degraded; no names.
+  check("Home Assistant just started: no 'can't check' yet, never 'All good' — 'Checking'", head.endsWith("Checking") && (await card(pg, 0).locator(".subline").count()) === 0, head);
   check("…a calm grey dot (nothing wrong yet, nothing known fine either)", ((await card(pg, 0).locator(".hero .pulse").getAttribute("class")) ?? "").includes("s-none"));
   check("…no grouped line", (await cantRow(pg).count()) === 0);
-  check("…Home health keeps the watches' own words", /sensor unavailable: Water leak, Freezer too warm/.test(await text(healthKpi(pg).locator(".k-sub"))), await text(healthKpi(pg).locator(".k-sub")));
+  check("…Home health counts them, no names (0.7.3)", (await text(healthKpi(pg).locator(".k-sub"))) === "2 sensors unavailable", await text(healthKpi(pg).locator(".k-sub")));
   await pg.close();
 }
 {
   const pg = await open("variant=cantcheck-blip");
   const head = await text(card(pg, 0).locator(".headline"));
-  check("a sensor unavailable for 2 minutes: no nudge yet, and no 'All good' either", /Home health: \d+ of \d+ OK$/.test(head) && (await cantRow(pg).count()) === 0, head);
+  check("a sensor unavailable for 2 minutes: no nudge yet, and no 'All good' either — 'Checking'", head.endsWith("Checking") && (await cantRow(pg).count()) === 0, head);
   await pg.close();
 }
 
 // ---------------------------------------------------------------- one watch, not a Safety one: amber (0.7.2 QA final)
 {
   const pg = await open("variant=cantcheck-one");
-  check("one watch: 'Freezer too warm can't check'", (await text(card(pg, 0).locator(".headline"))).endsWith("Freezer too warm can't check"));
-  check("…'Its sensor is unavailable · since …'", new RegExp(`^Its sensor is unavailable · since ${TIME}$`).test(await text(card(pg, 0).locator(".subline"))), await text(card(pg, 0).locator(".subline")));
+  // 0.7.3 (variant A1): Degraded; "Freezer too warm can't check" with why and since when in Needs attention.
+  check("one watch: Degraded, the watch in Needs attention", (await text(card(pg, 0).locator(".headline"))).endsWith("Degraded") && (await text(cantRow(pg).locator(".att-name"))).startsWith("Freezer too warm"), await text(card(pg, 0).locator(".headline")));
   check("…an amber dot (any watch that can't check)", (await card(pg, 0).locator(".pulse.s-warning").count()) === 1);
   check("Home health: 8 of 9 OK · 1 can't check, amber", (await text(healthKpi(pg).locator(".k-value"))) === "8 of 9 OK" && (await text(healthKpi(pg).locator(".k-sub"))) === "1 can't check" && ((await healthKpi(pg).getAttribute("class")) ?? "").includes("tone-warning"));
   const row = cantRow(pg);
@@ -229,8 +231,9 @@ for (const [variant, lang] of ["en", "lt", "de"].flatMap((l) => [["cantcheck", l
   const pg = await open("variant=cantcheck-problem");
   const head = await text(card(pg, 0).locator(".headline"));
   // QA 0.7.1 (real shapes): Device health is always a warning; the problem is a critical watch of your own.
-  check("a problem leads the headline", /^Problem: 1 problem|1 problem/.test(head) && head.includes("Appliance reports a problem"), head);
-  check("…'3 can't check' under it", (await text(card(pg, 0).locator(".subline"))).endsWith("3 can't check"), await text(card(pg, 0).locator(".subline")));
+  // 0.7.3 (variant A1): the problem counted, never named; nothing under it (the tile counts the 3 that can't check).
+  check("a problem leads the headline: 1 problem", head.endsWith("1 problem") && (await card(pg, 0).locator(".subline").count()) === 0, head);
+  check("…'3 can't check' on the Home health tile", (await text(healthKpi(pg).locator(".k-sub"))).includes("3 can't check"), await text(healthKpi(pg).locator(".k-sub")));
   const rows = await card(pg, 2).locator(".att-panel li.att-row").evaluateAll((els) => els.map((e) => (e.classList.contains("cant-row") ? "cant" : "row")));
   check("Needs attention: the problem first, then the Safety nudge", rows[0] === "row" && rows.includes("cant"), rows.join(","));
   check("…the header stays red (a problem)", ((await card(pg, 2).locator(".att-panel .ph").getAttribute("class")) ?? "").includes("tone-error"));
@@ -246,12 +249,12 @@ for (const [variant, lang] of ["en", "lt", "de"].flatMap((l) => [["cantcheck", l
 {
   const pg = await open("variant=cantcheck&lang=lt");
   // Batch 3: a suggestion's name is shown in Home Assistant's language ("Vandens nuotėkis").
-  check("Lithuanian: 'Vandens nuotėkis +2: negalima patikrinti'", (await text(card(pg, 0).locator(".headline"))).endsWith("Vandens nuotėkis +2: negalima patikrinti"), await text(card(pg, 0).locator(".headline")));
+  check("Lithuanian: 'Veikia su trikdžiais'; 'Vandens nuotėkis +2' in Needs attention", (await text(card(pg, 0).locator(".headline"))).endsWith("Veikia su trikdžiais") && (await text(cantRow(pg).locator(".att-name"))).startsWith("Vandens nuotėkis"), await text(card(pg, 0).locator(".headline")));
   await pg.close();
 }
 {
   const pg = await open("variant=cantcheck&lang=de");
-  check("German: 'Wasserleck +2: Prüfen nicht möglich'", (await text(card(pg, 0).locator(".headline"))).endsWith("Wasserleck +2: Prüfen nicht möglich"), await text(card(pg, 0).locator(".headline")));
+  check("German: 'Eingeschränkt'; 'Wasserleck +2' in Needs attention", (await text(card(pg, 0).locator(".headline"))).endsWith("Eingeschränkt") && (await text(cantRow(pg).locator(".att-name"))).startsWith("Wasserleck"), await text(card(pg, 0).locator(".headline")));
   check("…Hausstatus: 6 von 9 OK · 3 können nicht prüfen", (await text(healthKpi(pg).locator(".k-sub"))) === "3 können nicht prüfen", await text(healthKpi(pg).locator(".k-sub")));
   await pg.close();
 }

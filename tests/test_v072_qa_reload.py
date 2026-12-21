@@ -313,11 +313,12 @@ async def test_a_hold_turned_on_mid_outage_keeps_the_incident_until_back(
     freezer: FrozenDateTimeFactory,
     z2m: SimpleZ2M,
 ) -> None:
-    """Can't check, then the Zigbee watch turned on: not checked (WatchFor keeps "sensors gone"), OK once back.
+    """Can't check, then the Zigbee watch turned on: not checked, WatchFor still told "sensors gone", OK once back.
 
     Never the watch's alarm, never OK while held: the "sensors gone" incident
-    stays open until the bridge is back and each sensor reads fine (0.7.3:
-    say "sensors gone" again while held, see the PR's Known list).
+    stays open until the bridge is back and each sensor reads fine. 0.7.3:
+    "sensors gone" is said again while held (0.7.2 said "unknown", and
+    WatchFor's home page showed that beside the open incident).
     """
     leak, fridge = sensors(hass, z2m)
     online(hass, z2m, leak, fridge)
@@ -334,11 +335,10 @@ async def test_a_hold_turned_on_mid_outage_keeps_the_incident_until_back(
     assert held
     for check in held:
         for key in KEYS:
-            assert check[key]["status"] == "unknown", check[key]
-            assert (
-                check[key]["summary"]
-                == "Zigbee2MQTT Bridge offline: sensor not checked"
-            )
+            assert said(check[key]) == GONE, check[key]
+            assert check[key]["summary"].endswith(CAUSE), check[key]
+            assert check[key].get("pending") is None
+    # The card says it is held ("Not checked").
     assert {row(entry, k)["pending"] for k in KEYS} == {"zigbee_away"}
     # 0.7.2 QA: of how many in all (the card: "Not checked: 1 of 1 (…)").
     for key in KEYS:

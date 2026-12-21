@@ -142,9 +142,11 @@ for (const variant of ["sysint", "sysint-long"]) {
 // dh-checks). Both rows said the watch's combined "1 device offline · 1 low battery". Each says its own check's problems
 // now, in the user's language; a check OK again while its incident is still open says so (dh-checks-ok).
 const OWN = {
-  en: { off: "Coffee plug: offline", low: "Hallway motion: 15 %", closing: "OK again — closing the incident", dh: "Device health" },
-  lt: { off: "Coffee plug: be ryšio", low: "Hallway motion: 15 %", closing: "Vėl gerai — incidentas uždaromas", dh: "Prietaisų būklė" },
-  de: { off: "Coffee plug: offline", low: "Hallway motion: 15 %", closing: "Wieder OK — der Vorfall wird geschlossen", dh: "Gerätezustand" },
+  // 0.7.3: each row's title is its check's label in the card's language (incident-lead.ts), WatchFor's English title only
+  // in the Open in WatchFor tooltip.
+  en: { off: "Coffee plug: offline", low: "Hallway motion: 15 %", closing: "OK again — closing the incident", dh: "Device health", offT: "Devices offline", lowT: "Low batteries" },
+  lt: { off: "Coffee plug: be ryšio", low: "Hallway motion: 15 %", closing: "Vėl gerai — incidentas uždaromas", dh: "Prietaisų būklė", offT: "Prietaisai be ryšio", lowT: "Senkančios baterijos" },
+  de: { off: "Coffee plug: offline", low: "Hallway motion: 15 %", closing: "Wieder OK — der Vorfall wird geschlossen", dh: "Gerätezustand", offT: "Geräte offline", lowT: "Schwache Batterien" },
 };
 const plain = (text) => (text ?? "").replace(/\s+/g, " ").trim();
 for (const [lang, want] of Object.entries(OWN)) {
@@ -156,11 +158,11 @@ for (const [lang, want] of Object.entries(OWN)) {
       await pg.waitForFunction(() => window.__wf?.ready === true);
       await pg.waitForTimeout(600);
       const why = async (rule) => {
-        const row = card(pg, 1).locator(".inc-row").filter({ has: pg.locator(".inc-title", { hasText: rule }) });
+        const row = card(pg, 1).locator(".inc-row").filter({ has: pg.locator(".inc-title", { hasText: new RegExp(`^\\s*${rule}\\s*$`) }) });
         return (await row.count()) === 1 ? plain(await row.locator(".inc-why").first().textContent()) : "(no row)";
       };
-      const off = await why("Devices offline");
-      const low = await why("Low batteries");
+      const off = await why(want.offT);
+      const low = await why(want.lowT);
       const att = card(pg, 2).locator(".att-row").filter({ has: pg.locator(".att-name", { hasText: want.dh }) });
       const combined = (await att.count()) ? plain(await att.locator(".att-sum").first().textContent()) : "";
       const label = `Open incidents ${variant} ${lang} ${width}`;

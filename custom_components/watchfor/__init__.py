@@ -30,7 +30,6 @@ from homeassistant.helpers import (
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.config_entry_oauth2_flow import OAuth2Session
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from . import describe
@@ -64,7 +63,7 @@ from .const import (
     legacy_monitor_ids,
 )
 from .coordinator import WatchForConfigEntry, WatchForCoordinator
-from .dashboard import async_remove_dashboard, async_sync_dashboard
+from .dashboard import async_dismiss_dashboard_tip, async_show_dashboard_tip
 from .entity import device_model, org_device_name
 from .errorlog import async_remove_error_log
 from .extras import DashboardExtras, async_remove_extras
@@ -230,6 +229,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
     if entry.unique_id in fresh:
         fresh.discard(entry.unique_id)
         coordinator.async_hold_new_devices(NEW_DEVICE_HOLD_SECONDS)
+        # 0.7.3: WatchFor no longer adds a dashboard itself; a note says how.
+        async_show_dashboard_tip(hass)
     await coordinator.async_config_entry_first_refresh()
     # 0.7.1 review: a quiet reload goes on from the urgencies last read.
     entry.async_on_unload(coordinator.async_hand_over)
@@ -277,14 +278,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
     entry.async_on_unload(coordinator.async_add_listener(status_changed))
     status_changed()
 
-    @callback
-    def started(_: HomeAssistant) -> None:
-        # Dashboards are ready once Home Assistant has started.
-        entry.async_create_background_task(
-            hass, async_sync_dashboard(hass, entry), "watchfor sidebar dashboard"
-        )
-
-    entry.async_on_unload(async_at_started(hass, started))
     # Home Assistant's language changed: built-in watches' names and every
     # text in the new one. A reload (quiet: same boot, last verdicts).
     language = hass.config.language
@@ -347,8 +340,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
 async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> None:
     """Delete (or pause) the home and the from-outside checks this entry made.
 
-    Also removes the sidebar dashboard this entry created (never a dashboard
-    the person made).
+    Never a dashboard: one an earlier version added is the person's (0.7.3).
     """
     async_stop_home_pinger(hass, entry.entry_id)
     async_delete_issues(hass, entry.entry_id)
@@ -389,7 +381,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     await async_remove_memory(hass, entry.entry_id)
     await async_remove_shared_memory(hass, entry.entry_id)
     await async_remove_extras(hass, entry.entry_id)
-    await async_remove_dashboard(hass, entry)
+    # A dashboard an earlier version added is the person's: never removed.
+    # The note on adding one is the install's: it goes with the last entry.
+    if not others:
+        async_dismiss_dashboard_tip(hass)
     await async_remove_home_store(hass, entry.entry_id)
     await async_remove_restarts(hass, entry.entry_id)
     await async_remove_error_log(hass, entry.entry_id)

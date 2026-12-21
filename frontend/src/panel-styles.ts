@@ -940,10 +940,8 @@ export const panelStyles = css`
     line-height: 1.25;
     font-variant-numeric: tabular-nums;
   }
-  .kpi.tone-error .k-value,
-  .kpi.tone-warning .k-value {
-    color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
-  }
+  /* 0.7.3 (owner's colour restraint F): a tile's value stays in the text colour ("1 needs attention"); its colour is
+     in the small icon, the tint and the border only. */
   /* 0.7: never cut off: "Device health: 123 offline · 41 low batteries" wraps as far as it needs. */
   .k-sub {
     font-size: var(--wf-fs-s);
@@ -956,6 +954,9 @@ export const panelStyles = css`
   .k-part {
     display: inline-block;
     max-width: 100%;
+    /* 0.7.3 (QA, es): a part wider than the tile wraps in even lines ("comprobado / desde fuera ·"), never leaving
+       its last word and the "·" on a line of their own ("comprobado desde / fuera ·"). */
+    text-wrap: balance;
   }
   /* 0.7.1 (owner: straight): a row of tiles shares its rows (subgrid: title, value, line), so a title on two lines in
      one tile keeps every value and line of the row at the same height; the host's bars take the value and line rows. */
@@ -2072,6 +2073,45 @@ export const panelStyles = css`
   .chip.inc .icon {
     flex: none;
   }
+  /* 0.7.3 (owner): a Needs attention row's incident chip is a button: it shows the incident in Open incidents. */
+  button.chip.go-inc {
+    border: 0;
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button.chip.go-inc:hover {
+    background: color-mix(in srgb, var(--tone, var(--wf-neutral)) 24%, transparent);
+  }
+  button.chip.go-inc:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+  /* The incident it shows: focused (a ring only from the keyboard) and flashed once. */
+  .inc-row:focus {
+    outline: none;
+  }
+  .inc-row:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+  .inc-row.flash {
+    animation: wf-inc-flash 1.8s ease-out;
+  }
+  @keyframes wf-inc-flash {
+    0%,
+    35% {
+      background: color-mix(in srgb, var(--tone) 24%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 55%, transparent);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .inc-row.flash {
+      animation: none;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--tone) 55%, transparent);
+    }
+  }
   .wi {
     grid-column: 1 / -1;
     display: flex;
@@ -2207,20 +2247,10 @@ export const panelStyles = css`
     .kpis > :last-child:nth-child(odd) {
       grid-column: 1 / -1;
     }
-    /* 0.7.1 (owner: a chip is one line): an incident's chip on a line of its own (whole), its buttons under it. */
+    /* 0.7.3: the incident's chip and the row's icon buttons on one line (Acknowledge and Resolve are in Open incidents
+       now); the chip wraps whole when it has to (owner: a chip is one line, never a lone arrow under it). */
     .att-row.heavy .att-actions {
-      row-gap: 0;
-    }
-    .att-row.heavy .att-actions::before {
-      content: "";
-      flex-basis: 100%;
-      order: 1;
-    }
-    .att-row.heavy .att-actions > :not(.chip) {
-      order: 2;
-    }
-    .att-row.heavy .att-actions > .chip.inc {
-      margin-bottom: 6px;
+      flex-wrap: nowrap;
     }
     .kpi {
       padding: 10px 12px;

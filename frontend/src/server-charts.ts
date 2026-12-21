@@ -24,6 +24,7 @@ import { strings } from "./i18n";
 import { icon, ICONS } from "./icons";
 import type { HostItem } from "./model";
 import { serverStrings, type ServerStrings } from "./server-i18n";
+import { askWaiting } from "./data";
 import { statusWords } from "./status-words";
 import { baseStyles } from "./styles";
 import type { HomeAssistant } from "./types";
@@ -324,6 +325,7 @@ export class WatchforServerCharts extends LitElement {
     _range: { state: true },
     _data: { state: true },
     _tip: { state: true },
+    _waits: { state: true },
   };
   declare item: HostItem | null;
   /** A new number each time the dialog opens: read again (WatchFor's answer is kept a minute). */
@@ -332,8 +334,12 @@ export class WatchforServerCharts extends LitElement {
   declare _data: Partial<Record<ServerRange, Loaded>>;
   /** The bucket a tooltip shows (by chart), or a time with nothing read. */
   declare _tip: { key: string; i: number; gapAt: number | null } | null;
+  /** 0.7.3: a range waiting out a short "rate_limited": when it is read again by itself (ms epoch). */
+  declare _waits: Partial<Record<ServerRange, number>>;
   hass: HomeAssistant | undefined;
   private _opened = "";
+  /** The countdown's one-second tick while a range waits. */
+  private _ticker: ReturnType<typeof setInterval> | null = null;
   /** Each answer's charts, worked out once (not on every tooltip move). */
   private _models = new WeakMap<ServerChartsPayload, { finer: number | null; model: ServerModel }>();
 
@@ -344,7 +350,28 @@ export class WatchforServerCharts extends LitElement {
     this._range = "24h";
     this._data = {};
     this._tip = null;
+    this._waits = {};
   }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._stopTicker();
+    // Closed: a waiting read is no longer wanted (it checks _opened).
+    this._opened = "";
+  }
+
+  private _stopTicker(): void {
+    if (this._ticker !== null) clearInterval(this._ticker);
+    this._ticker = null;
+  }
+
+  /** Ticks once a second while a range waits (the countdown), then stops. */
+  private _tick = (): void => {
+    const now = Date.now();
+    const left = Object.values(this._waits).some((until) => typeof until === "number" && until > now);
+    if (!left) this._stopTicker();
+    this.requestUpdate();
+  };
 
   private get _lang(): string {
     return languageOf(this.hass);
@@ -387,6 +414,8 @@ export class WatchforServerCharts extends LitElement {
     this._range = "24h";
     this._data = {};
     this._tip = null;
+    this._waits = {};
+    this._stopTicker();
     void this._load("24h");
   }
 
@@ -396,14 +425,27 @@ export class WatchforServerCharts extends LitElement {
     if (!item || !hass) return;
     const opened = this._opened;
     this._data = { ...this._data, [range]: "loading" };
-    let got: Loaded;
-    try {
-      got = await hass.callWS<ServerChartsPayload>({ type: "watchfor/host/metrics", host_id: item.id, range, ...(item.entryId ? { entry_id: item.entryId } : {}) });
-    } catch (err) {
-      const code = err && typeof err === "object" && "code" in err ? String((err as { code: unknown }).code) : "";
-      got = code === "unauthorized" ? "denied" : { host_id: item.id, range, error: code || "unavailable" };
-    }
-    if (opened === this._opened) this._data = { ...this._data, [range]: got };
+    const ask = async (): Promise<ServerChartsPayload | null> => {
+      try {
+        return await hass.callWS<ServerChartsPayload>({ type: "watchfor/host/metrics", host_id: item.id, range, ...(item.entryId ? { entry_id: item.entryId } : {}) });
+      } catch (err) {
+        const code = err && typeof err === "object" && "code" in err ? String((err as { code: unknown }).code) : "";
+        return code === "unauthorized" ? null : { host_id: item.id, range, error: code || "unavailable" };
+      }
+    };
+    // 0.7.3: the integration keeps part of the minute's reads for what a person opens; if this still has to wait,
+    // it stays loading with "… follow in 42 s", counting down, and is read again by itself (data.ts, askWaiting).
+    const answer = await askWaiting(ask, {
+      alive: () => opened === this._opened,
+      onWait: (until) => {
+        this._waits = { ...this._waits, [range]: until };
+        if (this._ticker === null) this._ticker = setInterval(this._tick, 1000);
+      },
+    });
+    if (opened !== this._opened) return;
+    const { [range]: _done, ...waits } = this._waits;
+    this._waits = waits;
+    this._data = { ...this._data, [range]: answer ?? "denied" };
   }
 
   private _pick(range: ServerRange): void {
@@ -578,6 +620,14 @@ export class WatchforServerCharts extends LitElement {
   }
 
   /** While reading: CPU, memory and disk with the poll's numbers. */
+  /** 0.7.3: why it is still loading, counting down (not a live region: the status above says "Loading"). */
+  private _waitNote(): TemplateResult | typeof nothing {
+    const until = this._waits[this._range];
+    if (typeof until !== "number") return nothing;
+    const left = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+    return html`<p class="note wait">${icon("mdi:timer-sand", "icon sm")}<span>${this._s.rateLimited(left)}</span></p>`;
+  }
+
   private _skeleton(offline: boolean): TemplateResult {
     const h = this.item?.h;
     const hs = this._hs;
@@ -630,10 +680,10 @@ export class WatchforServerCharts extends LitElement {
       </div>
       ${offlineNote ? html`<p class="note">${icon("mdi:server-off", "icon sm")}<span>${offlineNote}</span></p>` : nothing}
       ${loading
-        ? html`<span class="visually-hidden" role="status">${s.loading}</span>${this._skeleton(offline)}`
+        ? html`<span class="visually-hidden" role="status">${s.loading}</span>${this._waitNote()}${this._skeleton(offline)}`
         : failed
           ? html`<div class="note err" role="status">
-                <span>${d.error === "rate_limited" ? s.rateLimited(Math.max(1, Math.round(d.retry_after ?? 60))) : s.loadError}</span>
+                <span>${s.loadError}</span>
                 <button class="btn outline" @click=${this._retry}>${icon(ICONS.refresh)}${s.retry}</button>
               </div>
               <slot></slot>`

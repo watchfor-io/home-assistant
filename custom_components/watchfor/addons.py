@@ -69,9 +69,6 @@ STOPPED_STATES: Final = ("stopped", "error")
 SUPERVISOR_EVENT: Final = "supervisor_event"
 # The update entities that stop apps on purpose (the Supervisor's own).
 SUPERVISOR_PLATFORM: Final = "hassio"
-# Home Assistant's copy of the Supervisor's store (a new object at each
-# refresh): the public names are read again only when it changed.
-STORE_DATA: Final = "hassio_store"
 # Jobs that stop apps on purpose (a backup, a restore, an update).
 BUSY_JOB_WORDS: Final = ("backup", "restore", "update")
 # A job whose end never came (an event lost) stops holding after this.
@@ -83,9 +80,21 @@ BUSY_SUPERVISOR_STATES: Final = ("freeze", "setup", "startup", "shutdown", "stop
 BUSY_BACKUP_STATES: Final = ("create_backup", "receive_backup", "restore_backup")
 # The Supervisor's own repair for an app that failed to start at boot.
 BOOT_FAIL_ISSUE: Final = "issue_addon_boot_fail"
+# 0.7.3: apps Home Assistant stops itself when their integration is disabled
+# (Matter's and Z-Wave JS's, by the slug each integration uses, its
+# ADDON_SLUG), their "start at boot" left on: never "app stopped" while every
+# entry of that integration is disabled (the user's choice). Merely failing,
+# or not set up at all: they count as any app.
+PAIRED_INTEGRATIONS: Final = {
+    "core_matter_server": "matter",
+    "core_zwave_js": "zwave_js",
+}
 # Public catalogues: the official repository, and those every Supervisor
 # lists by default (the community's, ESPHome's, Music Assistant's).
 PUBLIC_REPOSITORY: Final = "core"
+# The longest slug taken back from the card (the Supervisor's own limit is
+# 60, its older apps may be a little longer).
+SLUG_MAX: Final = 64
 PUBLIC_REPOSITORY_URLS: Final = frozenset(
     {
         "https://github.com/hassio-addons/repository",
@@ -96,11 +105,17 @@ PUBLIC_REPOSITORY_URLS: Final = frozenset(
 
 
 def _slug(value: Any) -> str:
-    """An app's slug as the card sends it back."""
+    """An app's slug as the card sends it back.
+
+    The Supervisor's own pattern (letters, digits, "-", "_" and "."; 0.7.3:
+    a dot too, as in "e92a3241_paradox_alarm_interface_3.x"), at most 64
+    long; never only dots.
+    """
     if (
         isinstance(value, str)
-        and 0 < len(value) <= 64
-        and all(c.isascii() and (c.isalnum() or c in "_-") for c in value)
+        and 0 < len(value) <= SLUG_MAX
+        and all(c.isascii() and (c.isalnum() or c in "_-.") for c in value)
+        and value.strip(".")
     ):
         return value
     raise probatio.Invalid("not an app")
@@ -163,9 +178,6 @@ class AddonWatch:
         self.background: Callable[[Coroutine[Any, Any, None], str], object] = (
             hass.async_create_background_task
         )
-        # The public names, and the store they were read from.
-        self._names_from: object = None
-        self._names_cache: dict[str, str] = {}
         # Supervisor jobs seen running (uuid → when first seen).
         self.jobs: dict[str, datetime] = {}
         self._unsub: CALLBACK_TYPE | None = None
@@ -259,10 +271,12 @@ class AddonWatch:
         }
 
     def _names(self) -> dict[str, str]:
-        """Public catalogue names; read again only once the store changed."""
-        source = self.hass.data.get(STORE_DATA)
-        if source is not None and source is self._names_from:
-            return self._names_cache
+        """Public catalogue names, from the Supervisor's store.
+
+        0.7.3 (HACS review): through hassio's public get_store only, read
+        while an app is shown (a minute at most), never Home Assistant's
+        own copy in hass.data.
+        """
         try:
             from homeassistant.components.hassio import (  # noqa: PLC0415
                 get_store,
@@ -271,9 +285,7 @@ class AddonWatch:
             store = get_store(self.hass)
         except Exception:  # noqa: BLE001 - the Supervisor not ready
             return {}
-        names = public_names(store) if isinstance(store, Mapping) else {}
-        self._names_from, self._names_cache = source, names
-        return names
+        return public_names(store) if isinstance(store, Mapping) else {}
 
     def news(self, now: datetime, starting: bool, lang: str) -> HealthNews:
         """System health's rows and lines.
@@ -307,6 +319,7 @@ class AddonWatch:
                 and str(info.get("boot") or "") == "auto"
                 and str(info.get("startup") or "") != "once"
                 and slug not in self.ignored | self.snoozed | reported
+                and not self._integration_disabled(slug)
             ):
                 candidates[slug] = info
         before = self.stopped_since
@@ -363,6 +376,14 @@ class AddonWatch:
             lines=tuple(lines),
             held=starting and len(shown) < len(candidates),
         )
+
+    def _integration_disabled(self, slug: str) -> bool:
+        """Its paired integration (PAIRED_INTEGRATIONS) is there, every entry disabled."""
+        domain = PAIRED_INTEGRATIONS.get(slug)
+        if domain is None:
+            return False
+        entries = self.hass.config_entries.async_entries(domain, include_ignore=False)
+        return bool(entries) and all(e.disabled_by is not None for e in entries)
 
     @callback
     def _check(self, slug: str) -> None:

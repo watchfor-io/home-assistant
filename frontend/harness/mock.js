@@ -696,10 +696,15 @@ export function ownerEntries(variant = "") {
     // -acked: someone is on it; -two: and a second door.
     const two = variant === "door-open-two";
     // 0.7.1 review: ?sensor=eBike lock, the sensor's name as its user wrote it (it must never get a capital).
-    const sensor = (typeof location !== "undefined" && new URLSearchParams(location.search).get("sensor")) || "Hall door Contact";
-    const hall = { kind: "entity", ok: false, name: sensor, since: iso(t - 9 * MIN), state: "Open", entity_id: "binary_sensor.hall_door_contact", icon: "mdi:door-open" };
+    // 0.7.3: ?winc=1&lang=lt, a Lithuanian Home Assistant (its sensor named in Lithuanian, its states and the integration's
+    // words in it) whose WatchFor rule was named in English the day it was made.
+    const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
+    const ltHome = q.get("winc") === "1" && q.get("lang") === "lt";
+    const sensor = q.get("sensor") || (ltHome ? "Durų kontaktas" : "Hall door Contact");
+    const opened = ltHome ? "atidaryta" : "open";
+    const hall = { kind: "entity", ok: false, name: sensor, since: iso(t - 9 * MIN), state: ltHome ? "Atidaryta" : "Open", entity_id: "binary_sensor.hall_door_contact", icon: "mdi:door-open" };
     const back = { ...hall, name: "Back door Contact", since: iso(t - 4 * MIN), entity_id: "binary_sensor.back_door_contact" };
-    const reason = two ? `${sensor}: open · Back door Contact: open` : `${sensor}: open`;
+    const reason = two ? `${sensor}: ${opened} · Back door Contact: ${opened}` : `${sensor}: ${opened}`;
     const acked = variant === "door-open-acked";
     incidents = [
       { id: 5120, monitor_id: "home", monitor_name: "Maple Street", title: "Door or window left open", rule_name: "Door or window left open", check_key: "door", acknowledged: acked, severity: "critical", started_at: iso(t - 9 * MIN), reason, url: "https://watchfor.io/dashboard/organization/incidents/5120" },
@@ -962,12 +967,15 @@ export function ownerEntries(variant = "") {
       if (w.id === "freezer") return { ...base, ...unavailable, cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]) };
       return base;
     });
-    // -gone (QA): past the grace WatchFor was told "sensors gone" for Water leak: its gone rule's incident (by key).
+    // -gone (QA): past the grace WatchFor was told "sensors gone" for Water leak: its gone rule's incident (by key),
+    // with WatchFor's own reason, as the integration sends it (0.7.3 review: not the home's words).
     if (variant === "cantcheck-held") {
       incidents = [{ id: 7102, monitor_id: "home", monitor_name: "Maple Street", title: "Water leak", rule_name: "Water leak", check_key: "water", acknowledged: false, severity: "critical", started_at: ago(30), reason: "Bathroom leak sensor: wet", url: "https://watchfor.io/dashboard/organization/incidents/7102" }];
     }
     if (variant === "cantcheck-gone") {
-      incidents = [{ id: 7101, monitor_id: "home", monitor_name: "Maple Street", title: "Water leak: sensors gone", rule_name: "Water leak: sensors gone", check_key: "water", acknowledged: false, severity: "warning", started_at: ago(4), reason: "Bathroom leak sensor offline", url: "https://watchfor.io/dashboard/organization/incidents/7101" }];
+      // Its title as the integration words it, in Home Assistant's language (rule_gone).
+      const ltGone = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "lt";
+      incidents = [{ id: 7101, monitor_id: "home", monitor_name: "Maple Street", title: ltGone ? "Vandens nuotėkis: jutikliai dingo" : "Water leak: sensors gone", rule_name: "Water leak: sensors gone", check_key: "water", acknowledged: false, severity: "warning", started_at: ago(4), reason: "Sensors gone from Home Assistant", home_words: false, url: "https://watchfor.io/dashboard/organization/incidents/7101" }];
     }
     // Sensors ignored earlier: one until it reports again, one for good (Ignored & paused, each with its way back).
     sysFields = {
@@ -1101,8 +1109,61 @@ export function ownerEntries(variant = "") {
     const extra = bigEntries(120)[0].monitors.map((m) => ({ ...m, id: `x-${m.id}`, open_incident: null, status: m.status === "down" ? "degraded" : m.status }));
     mlist = [...mlist, ...extra];
   }
+  // 0.7.3 (QA 2026-12-20): ?missed=today|yesterday, a watch of your own whose event didn't happen by its time. The
+  // integration writes its sentence in Home Assistant's language (English here) and 24 hours; its row says when.
+  // 0.7.3 review: as heartbeats.py sends it (_missed_facts): failing, its event_missing row, its check's key, no pending.
+  // 0.7.3 QA: &happened=1, the event happened since: the watch OK again, its incident still open (WatchFor closes it
+  // on its next check); the incidents carry the deadline they missed (missed_time) and their words' language.
+  const missedMs = missedAtMs(t);
+  if (missedMs) {
+    const at = new Date(missedMs);
+    const hhmm = `${String(at.getHours()).padStart(2, "0")}:00`;
+    const happened = new URLSearchParams(location.search).get("happened") === "1";
+    watchList = [
+      ...watchList,
+      happened
+        ? { id: "watch_bins", name: "Bins out by 7", kind: "custom", state: "ok", severity: "warning", reason: "Happened", problems: 0, check_names: ["Bins out by 7"], check_keys: ["watch_bins"], items: [] }
+        : { id: "watch_bins", name: "Bins out by 7", kind: "custom", state: "failing", severity: "warning", reason: `Did not happen by ${hhmm}`, problems: 1, check_names: ["Bins out by 7"], check_keys: ["watch_bins"], items: [{ kind: "event_missing", ok: false, name: "Bins out by 7", since: iso(at.getTime()) }] },
+    ];
+    // Its WatchFor incident, opened on the ping that said so: the integration's sentence as its reason.
+    incidents = [
+      ...incidents,
+      { id: 7301, monitor_id: "home", monitor_name: "Maple Street", title: "Bins out by 7", rule_name: "Bins out by 7", check_key: "watch_bins", acknowledged: false, severity: "warning", started_at: iso(at.getTime() + 60_000), reason: `Did not happen by ${hhmm}`, home_words: true, lang: "en", missed_time: hhmm, url: "https://watchfor.io/dashboard/organization/incidents/7301" },
+    ];
+  }
+  // 0.7.3: ?zha=notrun, the Zigbee coordinator watch covering only a ZHA that hasn't run since Home Assistant
+  // started, past the start's hold (the integration's words, in Home Assistant's language: the card's here).
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("zha") === "notrun") {
+    watchList = [
+      ...watchList.filter((w) => w.id !== "zigbee"),
+      { id: "zigbee", name: "Zigbee coordinator", kind: "preset", state: "unknown", reason: new URLSearchParams(location.search).get("lang") === "lt" ? "ZHA neveikė nuo Home Assistant paleidimo" : "ZHA hasn't run since Home Assistant started", pending: "zha_not_run", problems: 0, items: [], check_names: ["Zigbee coordinator"], check_keys: ["zigbee"] },
+    ];
+  }
+  // 0.7.3 review: ?sched=1, a "must happen by" watch with nothing missed: WatchFor judges it ("Checked by WatchFor").
+  if (typeof location !== "undefined" && new URLSearchParams(location.search).get("sched") === "1") {
+    watchList = [
+      ...watchList,
+      { id: "watch_bins", name: "Bins out by 7", kind: "custom", state: "unknown", severity: "warning", reason: "Expected by 07:00", pending: "schedule", problems: 0, items: [], check_names: ["Bins out by 7"], check_keys: ["watch_bins"] },
+    ];
+  }
   const open = incidents.length;
   return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: variant === "reading" ? 6 : 0, open_incidents: open, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList, extras, ...sysFields }];
+}
+
+/** ?missed=today|yesterday: when the bins watch's event missed 07:00 (ms), else 0. */
+function missedAtMs(t) {
+  const q = typeof location !== "undefined" ? new URLSearchParams(location.search).get("missed") : null;
+  if (!q) return 0;
+  const at = new Date(t);
+  at.setHours(7, 0, 0, 0);
+  if (q === "yesterday" || at.getTime() > t) at.setDate(at.getDate() - 1);
+  return at.getTime();
+}
+
+/** ?missed=: when the bins watch's event missed its time (ms), else 0 (its watch in the payload, missed or happened). */
+function binsMissed(entries) {
+  const w = entries.flatMap((e) => e.watches ?? []).find((x) => keyOf(x.id) === "watch_bins");
+  return w ? missedAtMs(now()) : 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1454,6 +1515,23 @@ const WATCH_KIND = { alive: "alive", backups: "backups", "w-backups": "backups",
 
 export function createHass({ scenario = "demo", dark = false, language = "en", admin = true, pushMs = 15000, count = 500, rateLimit = false, variant = "" } = {}) {
   let budget = [];
+  // 0.7.3: as the integration (history.py): the card's bars may use 14 of the minute's 20 reads, what a person opens
+  // (a server's charts, a check's details, a dialog's history, a watch's incidents) all 20. ?ratelimit=1 turns it on;
+  // ?busy=N: the first N reads a person makes find the minute full (a 3 s wait each), for the countdown.
+  let busy = Number(new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("busy") || 0);
+  const spend = (onDemand) => {
+    if (onDemand && busy > 0) {
+      busy--;
+      return 3;
+    }
+    if (!rateLimit) return null;
+    const tNow = now();
+    budget = budget.filter((x) => tNow - x < 60_000).sort((a, b) => a - b);
+    const limit = onDemand ? 20 : 14;
+    if (budget.length >= limit) return Math.max(1, Math.ceil((60_000 - (tNow - budget[budget.length - limit])) / 1000));
+    budget.push(tNow);
+    return null;
+  };
   const userData = {};
   const state = { subs: 0, pushes: 0, callWS: 0, history: 0, services: [] };
   let entries = scenario === "big" ? bigEntries(count) : scenario === "owner" ? ownerEntries(variant) : demoEntries(scenario);
@@ -2172,18 +2250,42 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         const DASH = "https://watchfor.io/dashboard/organization/incidents/";
         const home = entries.find((e) => e.home)?.home;
         if (!home) return Promise.resolve({ watch: msg.watch, supported: false, incidents: [], total: 0 });
+        const wait = spend(true);
+        if (wait !== null) return Promise.resolve({ watch: msg.watch, supported: true, error: "rate_limited", retry_after: wait, incidents: [], total: 0 });
         const tNow = now();
         const rows =
           msg.watch === "system_health"
             ? [
-                { id: 6256, title: "System health", rule_name: "System health", reason: "1 integration failing", severity: "warning", status: "firing", started_at: iso(tNow - 52 * 60_000), resolved_at: null, url: `${DASH}6256` },
-                { id: 6248, title: "System health", rule_name: "System health", reason: "1 update waiting", severity: "warning", status: "resolved", started_at: iso(tNow - 9 * 3_600_000), resolved_at: iso(tNow - 9 * 3_600_000 + 445 * 60_000), url: `${DASH}6248` },
+                { id: 6256, title: "System health", rule_name: "System health", check_key: "system_health", reason: "1 integration failing", severity: "warning", status: "firing", started_at: iso(tNow - 52 * 60_000), resolved_at: null, url: `${DASH}6256` },
+                { id: 6248, title: "System health", rule_name: "System health", check_key: "system_health", reason: "1 update waiting", severity: "warning", status: "resolved", started_at: iso(tNow - 9 * 3_600_000), resolved_at: iso(tNow - 9 * 3_600_000 + 445 * 60_000), url: `${DASH}6248` },
               ]
+            : keyOf(msg.watch) === "door" && new URLSearchParams(location.search).get("winc") === "1"
+              ? [
+                  // 0.7.3 (0.7.2 Known): WatchFor's rule named in English the day it was made, on a Lithuanian card;
+                  // its check's key says it is the watch's own: what happened leads, never that name.
+                  { id: 5120, title: "Door or window left open", rule_name: "Door or window left open", check_key: "door_window", reason: new URLSearchParams(location.search).get("lang") === "lt" ? "Durų kontaktas: atidaryta" : "Hall door Contact: open", severity: "critical", status: "firing", started_at: iso(tNow - 9 * 60_000), resolved_at: null, url: `${DASH}5120` },
+                  // An older WatchFor (no key), named after another rule: its name, as before.
+                  { id: 6268, title: "Home Assistant offline", rule_name: "Home Assistant offline", check_key: null, reason: "No heartbeat for 5 min", severity: "critical", status: "resolved", started_at: iso(tNow - 5 * 3_600_000), resolved_at: iso(tNow - 5 * 3_600_000 + 12 * 60_000), url: `${DASH}6268` },
+                ]
+            : keyOf(msg.watch) === "watch_bins" && binsMissed(entries)
+              ? [
+                  // 0.7.3 QA: as the integration sends them, with the deadline they missed (missed_time): the card words
+                  // both itself, open or closed (the integration's sentence is Home Assistant's, 24 hours).
+                  { id: 7301, title: "Bins out by 7", rule_name: "Bins out by 7", check_key: statusId("watch_bins"), reason: "Did not happen by 07:00", home_words: true, lang: "en", missed_time: "07:00", severity: "warning", status: "firing", started_at: iso(binsMissed(entries) + 60_000), resolved_at: null, url: `${DASH}7301` },
+                  { id: 7288, title: "Bins out by 7", rule_name: "Bins out by 7", check_key: statusId("watch_bins"), reason: "Did not happen by 07:00", home_words: true, lang: "en", missed_time: "07:00", severity: "warning", status: "resolved", started_at: iso(binsMissed(entries) - 7 * 86_400_000 + 60_000), resolved_at: iso(binsMissed(entries) - 7 * 86_400_000 + 95 * 60_000), url: `${DASH}7288` },
+                ]
+            : msg.watch === "device_health" && new URLSearchParams(location.search).get("openinc") === "2"
+              ? [
+                  // 0.7.3 (B1): two open, one from today and one from yesterday, and a closed one.
+                  { id: 6264, title: "Devices offline", rule_name: "Devices offline", check_key: "devices_offline", reason: "3 devices offline", severity: "critical", status: "firing", started_at: iso(tNow - 25 * 60_000), resolved_at: null, url: `${DASH}6264` },
+                  { id: 6260, title: "Low batteries", rule_name: "Low batteries", check_key: "batteries_low", reason: "1 low battery", severity: "info", status: "firing", started_at: iso(tNow - 26 * 3_600_000), resolved_at: null, url: `${DASH}6260` },
+                  { id: 6259, title: "Low batteries", rule_name: "Low batteries", check_key: "batteries_low", reason: "1 low battery", severity: "info", status: "resolved", started_at: iso(tNow - 30 * 3_600_000), resolved_at: iso(tNow - 30 * 3_600_000 + 72 * 60_000), url: `${DASH}6259` },
+                ]
             : msg.watch === "device_health"
               ? [
                   // QA batch 8 (real HA): a low battery is an "info" incident.
-                  { id: 6262, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "firing", started_at: iso(tNow - 57 * 60_000), resolved_at: null, url: `${DASH}6262` },
-                  { id: 6259, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "resolved", started_at: iso(tNow - 2 * 3_600_000), resolved_at: iso(tNow - 2 * 3_600_000 + 72 * 60_000), url: `${DASH}6259` },
+                  { id: 6262, title: "Low batteries", rule_name: "Low batteries", check_key: "batteries_low", reason: "1 low battery", severity: "info", status: "firing", started_at: iso(tNow - 57 * 60_000), resolved_at: null, url: `${DASH}6262` },
+                  { id: 6259, title: "Low batteries", rule_name: "Low batteries", check_key: "batteries_low", reason: "1 low battery", severity: "info", status: "resolved", started_at: iso(tNow - 2 * 3_600_000), resolved_at: iso(tNow - 2 * 3_600_000 + 72 * 60_000), url: `${DASH}6259` },
                 ]
               : [];
         state.watchIncidents = [...(state.watchIncidents ?? []), msg];
@@ -2214,6 +2316,7 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       if (msg.type === "watchfor/sensors/fix") return new Promise((res) => setTimeout(() => res({ changed: [`${msg.watch}: ${msg.action}`] }), 200));
       if (msg.type === "watchfor/z2m/availability") return new Promise((res) => setTimeout(() => res({ restart_required: msg.action === "enable" }), 200));
       if (msg.type === "watchfor/silenced/dismiss") return Promise.resolve({ dismissed: msg.signature });
+      if (msg.type === "watchfor/dashboard_opened") return Promise.resolve({ dismissed: "add_dashboard" });
       if (msg.type === "watchfor/tips/dismiss") {
         if (!admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
         state.dismissed = [...(state.dismissed ?? []), msg.tip];
@@ -2231,21 +2334,28 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
       // 0.7.1: a server's charts, read when its dialog opens.
       if (msg.type === "watchfor/host/metrics") {
         state.hostMetrics = [...(state.hostMetrics ?? []), msg];
+        const wait = spend(true);
+        if (wait !== null) {
+          state.limited = (state.limited ?? 0) + 1;
+          return new Promise((res) => setTimeout(() => res({ host_id: msg.host_id, range: msg.range ?? "24h", error: "rate_limited", retry_after: wait }), 80));
+        }
         return serverMetricsCall(msg, new URLSearchParams(location.search));
       }
       if (msg.type === "watchfor/latest") {
         state.latest = (state.latest ?? 0) + 1;
+        const wait = spend(true);
+        if (wait !== null) return Promise.resolve({ monitor_id: msg.monitor_id, error: "rate_limited", retry_after: wait });
         const m = entries.flatMap((e) => e.monitors).find((x) => x.id === msg.monitor_id);
         if (!m) return Promise.reject({ code: "not_found", message: "Unknown monitor" });
         return new Promise((res) => setTimeout(() => res({ monitor_id: m.id, type: m.type, checked_at: iso(now() - 40_000), metrics: latestFor(m) }), 250));
       }
       if (msg.type === "watchfor/history") {
         state.history++;
-        if (rateLimit) {
-          const tNow = now();
-          budget = budget.filter((x) => tNow - x < 60_000);
-          if (budget.length >= 10) return Promise.resolve({ monitor_id: msg.monitor_id, range: msg.range, error: "rate_limited", retry_after: Math.ceil((60_000 - (tNow - budget[0])) / 1000) });
-          budget.push(tNow);
+        state.historyMsgs = [...(state.historyMsgs ?? []), { monitor_id: msg.monitor_id, range: msg.range, on_demand: msg.on_demand === true }];
+        const wait = spend(msg.on_demand === true);
+        if (wait !== null) {
+          state.limited = (state.limited ?? 0) + 1;
+          return Promise.resolve({ monitor_id: msg.monitor_id, range: msg.range, error: "rate_limited", retry_after: wait });
         }
         return new Promise((res) => setTimeout(() => res(demoHistory(msg.monitor_id, msg.range || "24h")), 60));
       }
@@ -2647,6 +2757,8 @@ export function serverHosts(t = now(), fresh = false) {
   ];
 }
 const SERVER_AGENT = { "edge-1": "0.9.2", nas: "0.9.2", backup: "0.9.0", pi: "0.6.1", staging: "0.9.2", fresh: "0.9.2", newest: "0.9.2" };
+// ?scenario=big's servers (node-01…): a current agent each (0.7.3, the budget suite opens one).
+for (let i = 0; i < 24; i++) SERVER_AGENT[`h-${i}`] = "0.9.2";
 // The new servers' first reading, seconds before now (never on a bucket's start, as in QA r6: 13:19 in the 13:15 one).
 export const NEW_SERVER_FIRST_S = { fresh: 7200, newest: 1200 };
 function newServerMetrics(hostId, range, t) {

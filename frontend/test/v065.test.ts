@@ -77,7 +77,7 @@ describe("never a bare Unknown (0.6.5)", () => {
   it("clock times: today without a date, other days with one; 12-hour when asked", () => {
     const now = new Date(2026, 11, 18, 10, 0).getTime();
     expect(clockTime(new Date(2026, 11, 18, 19, 42).getTime(), { language: "en", time_format: "24" }, now)).toBe("19:42");
-    expect(clockTime(new Date(2026, 11, 18, 19, 42).getTime(), { language: "en", time_format: "12" }, now)).toMatch(/07:42\s?PM/);
+    expect(clockTime(new Date(2026, 11, 18, 19, 42).getTime(), { language: "en", time_format: "12" }, now)).toMatch(/(?<!\d)7:42\s?PM/); // 0.7.3: as Home Assistant writes it, never "07:42 PM"
     expect(clockTime(new Date(2026, 11, 19, 7, 5).getTime(), { language: "en", time_format: "24" }, now)).toMatch(/Dec 19.*07:05/);
     expect(clockTime(null, undefined, now)).toBeNull();
     expect(capitalize("checking after restart")).toBe("Checking after restart");

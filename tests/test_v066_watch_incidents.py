@@ -198,6 +198,7 @@ async def test_errors_budget_and_legacy(
         )
     )["result"]
     assert answer["error"] == "rate_limited"
+    assert 0 < answer["retry_after"] <= 60
     answer = await _ws(
         client,
         {
@@ -234,10 +235,18 @@ async def test_not_a_home(
     assert (answer["supported"], answer["incidents"]) == (False, [])
 
 
-def _keyed(incident_id: int, rule: str, metric: str, *, started: str) -> Incident:
+def _keyed(
+    incident_id: int,
+    rule: str,
+    metric: str,
+    *,
+    started: str,
+    detected: str | None = None,
+) -> Incident:
     """A home rule that says the check it judges (its metric), named in some language."""
     return Incident.from_api(
         {
+            **({"root_cause": {"detected": detected}} if detected else {}),
             "id": incident_id,
             "status": "firing",
             "severity": "warning",
@@ -247,6 +256,145 @@ def _keyed(incident_id: int, rule: str, metric: str, *, started: str) -> Inciden
             "started_at": started,
         }
     )
+
+
+async def test_a_reason_in_the_homes_own_words_only(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    home_ping: AsyncMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """0.7.3 review: the card leads with a reason only when it is the home's own words.
+
+    WatchFor's fixed English ("Sensors gone from Home Assistant", its line
+    for an empty summary, a private home's counts) never replaces the
+    check's name in the card's language.
+    """
+    await _setup(hass)
+    mock_client.list_incidents.side_effect = None
+    mock_client.list_incidents.return_value = [
+        _keyed(
+            7101,
+            "Atsarginės kopijos",
+            "metrics['home.check.backups.problem']",
+            started="2026-12-19T22:16:00Z",
+            detected="Paskutinė kopija prieš 9 d.",
+        ),
+        _keyed(
+            7102,
+            "Atsarginės kopijos",
+            "metrics['home.check.backups.problem']",
+            started="2026-12-19T21:16:00Z",
+            detected="Home Assistant reports a problem",
+        ),
+        _keyed(
+            7103,
+            "Atsarginės kopijos: jutikliai dingo",
+            "home.check.backups.gone",
+            started="2026-12-19T20:16:00Z",
+            detected="Sensors gone from Home Assistant",
+        ),
+        _keyed(
+            7104,
+            "Atsarginės kopijos",
+            "metrics['home.check.backups.problem']",
+            started="2026-12-19T19:16:00Z",
+        ),
+    ]
+    client = await hass_ws_client(hass)
+    msg = {"type": "watchfor/watch/incidents", "watch": "backups"}
+    rows = (await _ws(client, msg))["result"]["incidents"]
+    # 0.7.3 QA: the language its words are in (the card names it in the
+    # user's when theirs differs); no deadline here.
+    assert {(i["lang"], i["missed_time"]) for i in rows} == {("en", None)}
+    assert [(i["id"], i["home_words"]) for i in rows] == [
+        (7101, True),
+        (7102, False),
+        (7103, False),
+        (7104, False),
+    ]
+    # A private home: WatchFor rebuilds its summaries (counts, in English).
+    entry = hass.config_entries.async_entries("watchfor")[0]
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_PRIVATE_MODE: True}
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    rows = (await _ws(client, msg))["result"]["incidents"]
+    assert [i["home_words"] for i in rows] == [False] * 4
+
+
+async def test_a_deadline_incident_says_the_time_it_missed(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    home_ping: AsyncMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """0.7.3 QA: a "must happen by" watch's incident carries the deadline it missed.
+
+    The card words it itself (in the user's language and time format), also
+    once the event happened and on closed ones: the time as the incident
+    said it, a private home's (WatchFor's counts, no time) the watch's.
+    """
+    coffee = {
+        "id": "dddddddddddd",
+        "name": "Morning coffee",
+        "target": {"entity_id": ["input_boolean.coffee"]},
+        "condition": "happens_by",
+        "deadline": "7:30",
+        "trigger": "state",
+    }
+    other = {**coffee, "id": "eeeeeeeeeeee", "name": "Hall light", "condition": "on"}
+    other.pop("deadline")
+    await _setup(hass, watches=[coffee, other])
+    mock_client.list_incidents.side_effect = None
+    mock_client.list_incidents.return_value = [
+        _keyed(
+            7201,
+            "Morning coffee",
+            "metrics['home.check.watch_dddddddddddd.problem']",
+            started="2026-12-19T05:35:00Z",
+            detected="Neįvyko iki 06:00",
+        ),
+        _keyed(
+            7202,
+            "Morning coffee: sensors gone",
+            "home.check.watch_dddddddddddd.gone",
+            started="2026-12-18T05:35:00Z",
+            detected="Sensors gone from Home Assistant",
+        ),
+        _keyed(
+            7203,
+            "Morning coffee",
+            "metrics['home.check.watch_dddddddddddd.problem']",
+            started="2026-12-17T05:35:00Z",
+            detected="1 check reports a problem",
+        ),
+    ]
+    client = await hass_ws_client(hass)
+    msg = {"type": "watchfor/watch/incidents", "watch": "watch_dddddddddddd"}
+    rows = (await _ws(client, msg))["result"]["incidents"]
+    assert [(i["id"], i["missed_time"]) for i in rows] == [
+        (7201, "06:00"),
+        (7202, None),
+        (7203, "07:30"),
+    ]
+    home = hass.config_entries.async_entries("watchfor")[0].runtime_data.heartbeats.home
+    hall = _keyed(
+        7204,
+        "Hall light",
+        "metrics['home.check.watch_eeeeeeeeeeee.problem']",
+        started="2026-12-17T05:35:00Z",
+        detected="Hall light: off",
+    )
+    assert home.missed_time(hall) is None
+    gone_check = _keyed(
+        7205,
+        "Nothing",
+        "metrics['home.check.watch_ffffffffffff.problem']",
+        started="2026-12-17T05:35:00Z",
+    )
+    assert home.missed_time(gone_check) is None
 
 
 async def test_a_watch_finds_its_incidents_by_key_after_a_rename(
@@ -290,6 +438,9 @@ async def test_a_watch_finds_its_incidents_by_key_after_a_rename(
         await _ws(client, {"type": "watchfor/watch/incidents", "watch": "backups"})
     )["result"]
     assert [i["id"] for i in backups["incidents"]] == [7001, 7003]
+    # 0.7.3: each row says its check, so the card leads with what happened
+    # (the rule's Lithuanian name on an English card, and the other way round).
+    assert {i["check_key"] for i in backups["incidents"]} == {"backups"}
     health = (
         await _ws(
             client, {"type": "watchfor/watch/incidents", "watch": "system_health"}

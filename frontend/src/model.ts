@@ -7,7 +7,7 @@ import { isAliveWatch } from "./groups";
 import { checkingWord } from "./pending";
 import type { Strings } from "./i18n";
 import type {
-  OpenIncident,
+  ShownIncident,
   ShowKind,
   SortMode,
   StatusFilter,
@@ -18,6 +18,7 @@ import type {
   WfMonitor,
   WfWatch,
 } from "./types";
+import { homeIncidentLead } from "./incident-lead";
 import { watchDisplayName } from "./watch-names";
 
 export type Severity = "problem" | "warning" | "neutral" | "paused" | "ok";
@@ -130,7 +131,7 @@ export interface WatchItem extends ItemBase {
    * 0.7: its open incident on the home's monitor (matched by rule name: WatchFor names a check's rule after the
    * check). Items built by hand may leave it out.
    */
-  incident?: OpenIncident | null;
+  incident?: ShownIncident | null;
   /** 0.7: the ids of its open incidents on the home's monitor. */
   incidentIds?: (string | number)[];
 }
@@ -161,18 +162,28 @@ export function watchIsCritical(w: Pick<WfWatch, "severity">, incidents: readonl
   return isCritical(w.severity);
 }
 
-function pickIncident(list: WfIncident[]): OpenIncident | null {
+function pickIncident(list: WfIncident[], w?: WfWatch, language?: string): ShownIncident | null {
   if (!list.length) return null;
   const newest = (a: WfIncident, b: WfIncident) => (toMillis(b.started_at ?? null) ?? 0) - (toMillis(a.started_at ?? null) ?? 0);
   const x = [...list].sort((a, b) => Number(!!a.acknowledged) - Number(!!b.acknowledged) || newest(a, b))[0]!;
-  return { id: x.id, title: x.title ?? null, started_at: x.started_at ?? null, acknowledged: !!x.acknowledged, severity: x.severity ?? null, url: x.url ?? null };
+  // 0.7.3: one of the watch's checks, known by key: the card's words, in its language (incident-lead.ts).
+  const lead = w && language ? homeIncidentLead(w, x.check_key, x.reason, language, x.home_words, x) : null;
+  return {
+    id: x.id,
+    title: lead?.text ?? x.title ?? null,
+    started_at: x.started_at ?? null,
+    acknowledged: !!x.acknowledged,
+    severity: x.severity ?? null,
+    url: x.url ?? null,
+    ...(lead ? { wf_title: x.title ?? null, lead: lead.from } : {}),
+  };
 }
 
 /**
  * The open incident an item carries: a monitor's own. A watch has none of its own (0.7: one mode): its incidents are
  * the home monitor's, listed in its Details by the names of its checks.
  */
-export function itemIncident(i: Item): OpenIncident | null {
+export function itemIncident(i: Item): ShownIncident | null {
   if (i.kind === "monitors") return i.m.open_incident ?? null;
   if (i.kind === "watches") return i.incident ?? null;
   return null;
@@ -266,7 +277,7 @@ export function watchItem(entryId: string, w: WfWatch, home: readonly WfIncident
   const names = watchRuleNames(w.check_names);
   const keys = new Set((w.check_keys ?? []).filter((k): k is string => typeof k === "string" && !!k));
   const own = home.filter((x) => (x.check_key ? keys.has(x.check_key) : !!x.rule_name && names.has(x.rule_name)));
-  const incident = pickIncident(own);
+  const incident = pickIncident(own, w, language);
   // A failing watch is red only when WatchFor treats it as critical (its open incident's severity, else WatchFor's for
   // the watch: Home Assistant online, Safety); low batteries, a door left open or backups are warnings → amber.
   const critical = watchIsCritical(w, own);

@@ -98,12 +98,3 @@ describe("plural forms", () => {
   });
 });
 
-describe("tile sublines don't repeat the tile's value", () => {
-  it("monitors", () => {
-    const en = strings("en");
-    expect(en.kpiMonitorsSub(0, 0, 36, 0, 36)).toBe("all 36 monitors up");
-    expect(en.kpiMonitorsSub(0, 2, 34, 1, 37)).toBe("37 monitors · 2 need attention · 1 paused");
-    expect(en.kpiMonitorsSub(2, 1, 33, 0, 36)).toBe("33 up · 1 needs attention");
-    expect(strings("lt").kpiMonitorsSub(0, 0, 0, 1, 1)).toBe("monitorių: 1 · pristabdyta: 1");
-  });
-});

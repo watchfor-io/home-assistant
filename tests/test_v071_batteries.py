@@ -12,6 +12,7 @@ from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import (
     area_registry as ar,
@@ -243,3 +244,50 @@ async def test_kept_until_something_changes(
     # Stopped: nothing left listening.
     evaluator.stop()
     assert evaluator._battery_rows_unsub is None
+
+
+async def test_a_car_chargers_state_of_charge_is_no_battery(
+    hass: HomeAssistant, mock_client: MockClient, mock_send_ping: AsyncMock
+) -> None:
+    """A Matter car charger's "State of charge" is the car's, never a low battery (0.7.3).
+
+    Home Assistant gives it device class battery (Matter's ``evse_soc``); a
+    car at 15 % read as a low battery. A Matter device's own battery counts.
+    """
+    from custom_components.watchfor.discovery import battery_count  # noqa: PLC0415
+    from custom_components.watchfor.report import KIND_BATTERY  # noqa: PLC0415
+
+    matter = MockConfigEntry(domain="matter")
+    matter.add_to_hass(hass)
+    matter.mock_state(hass, ConfigEntryState.LOADED)
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    ids: dict[str, str] = {}
+    for key, name, translation_key in (
+        ("evse", "Garage car charger", "evse_soc"),
+        ("lock", "Front door lock", None),
+    ):
+        device = devices.async_get_or_create(
+            config_entry_id=matter.entry_id, identifiers={("matter", key)}, name=name
+        )
+        ids[key] = entities.async_get_or_create(
+            "sensor",
+            "matter",
+            f"{key}-battery",
+            device_id=device.id,
+            config_entry=matter,
+            original_device_class="battery",
+            translation_key=translation_key,
+            suggested_object_id=f"{key}_battery",
+        ).entity_id
+        hass.states.async_set(ids[key], "15", {"device_class": "battery"})
+    assert battery_count(hass) == 1
+    entry = await setup_entry(hass, make_config_entry())
+    rows = _rows(entry)
+    assert [r["name"] for r in rows] == ["Front door lock"]
+    result = entry.runtime_data.heartbeats.runners["device_health"].result
+    assert result is not None
+    low = [i.name for i in result.items if i.kind == KIND_BATTERY]
+    assert low == ["Front door lock"]
+    # Unloaded again before Home Assistant stops (it would load Matter's code).
+    matter.mock_state(hass, ConfigEntryState.NOT_LOADED)

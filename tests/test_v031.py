@@ -14,7 +14,6 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.watchfor.const import (
     CONF_ABANDON_DISMISSED,
     CONF_BATTERY_INTEGRATIONS_EXCLUDED,
-    CONF_SIDEBAR_DASHBOARD,
     CONF_WATCHES,
 )
 from custom_components.watchfor.heartbeats import HOLD_MAX_SECONDS
@@ -138,10 +137,7 @@ async def test_no_report_with_old_options(
     before = health_pings()
 
     # Options that change nothing that runs (no reload follows): no hold.
-    for key, value in (
-        (CONF_SIDEBAR_DASHBOARD, False),
-        (CONF_ABANDON_DISMISSED, ["zha"]),
-    ):
+    for key, value in ((CONF_ABANDON_DISMISSED, ["zha"]),):
         hass.config_entries.async_update_entry(
             entry, options={**entry.options, key: value}
         )

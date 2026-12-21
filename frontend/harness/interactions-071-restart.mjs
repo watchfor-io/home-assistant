@@ -31,6 +31,7 @@ const LANGS = {
     devices: "Checking after restart · 9 of 12 devices back",
     sensors: "Checking after restart · 0 of 1 sensor back",
     system: /^Checks again at \d{1,2}:\d{2}$/,
+    hold: "checking after restart",
     health: ["Device health: checking after restart · 9 of 12 devices back", "Water leak: checking after restart · 0 of 1 sensor back"],
     dialog: /Home Assistant just restarted\. Device health is judged as soon as the devices that were online before are back \(9 of 12 so far\), at \d{1,2}:\d{2} at the latest\./,
     water: /Home Assistant just restarted\. Water leak is judged as soon as the sensors that reported before are back \(0 of 1 so far\), at \d{1,2}:\d{2} at the latest\./,
@@ -39,6 +40,7 @@ const LANGS = {
     devices: "Tikrinama po paleidimo · grįžo 9 iš 12 prietaisų",
     sensors: "Tikrinama po paleidimo · grįžo 0 iš 1 jutiklio",
     system: /^Vėl tikrins \d{1,2}:\d{2}$/,
+    hold: "tikrinama po paleidimo",
     health: ["Prietaisų būklė: tikrinama po paleidimo · grįžo 9 iš 12 prietaisų", "Vandens nuotėkis: tikrinama po paleidimo · grįžo 0 iš 1 jutiklio"],
     dialog: /Home Assistant ką tik paleistas iš naujo\. „Prietaisų būklė“ bus vertinama, kai grįš visi prieš tai veikę prietaisai \(kol kas 9 iš 12\), vėliausiai \d{1,2}:\d{2}\./,
     water: /„Vandens nuotėkis“ bus vertinama, kai grįš visi prieš tai veikę jutikliai \(kol kas 0 iš 1\), vėliausiai \d{1,2}:\d{2}\./,
@@ -47,6 +49,7 @@ const LANGS = {
     devices: "Prüfung nach Neustart · 9 von 12 Geräten zurück",
     sensors: "Prüfung nach Neustart · 0 von 1 Sensor zurück",
     system: /^Prüft wieder um \d{1,2}:\d{2}$/,
+    hold: "Prüfung nach Neustart",
     health: ["Gerätezustand: Prüfung nach Neustart · 9 von 12 Geräten zurück", "Wasserleck: Prüfung nach Neustart · 0 von 1 Sensor zurück"],
     dialog: /Home Assistant wurde gerade neu gestartet\. Gerätezustand wird bewertet, sobald die Geräte, die vorher online waren, zurück sind \(bisher 9 von 12\), spätestens um \d{1,2}:\d{2}\./,
     water: /Wasserleck wird bewertet, sobald die Sensoren, die vorher gemeldet haben, zurück sind \(bisher 0 von 1\), spätestens um \d{1,2}:\d{2}\./,
@@ -63,7 +66,8 @@ for (const [lang, want] of Object.entries(LANGS)) {
   const sys = await tileLine(pg, "system_health");
   check(`${lang}: a watch without a count keeps its time`, want.system.test(sys), sys);
   const hh = await text(card(pg, 0).locator(".kpi").nth(1).locator(".k-sub"));
-  check(`${lang}: Home health's line names each held watch with its count`, want.health.every((line) => hh.includes(line)), hh);
+  // 0.7.3 (owner, variant A1): Home health's line says the state, never names (each watch's count is on its tile).
+  check(`${lang}: Home health's line says the state, no names`, hh.includes(want.hold) && !want.health.some((line) => hh.includes(line.split(":")[0])), hh);
   // Its dialog: why, the count, the latest time.
   await card(pg, 2).locator('.wtile[data-watch="device_health"]').first().click();
   await pg.waitForTimeout(400);
@@ -164,8 +168,8 @@ for (const lang of ["en", "lt"]) {
 // "All good". It can't check: grey everywhere (a system check, never Safety), "can't read" said, never "All good" or
 // "All clear".
 const CANT_READ = {
-  en: { head: "Home Assistant host: can't read", said: "Can't read", why: "Access refused", allOk: "All OK" },
-  lt: { head: "Home Assistant kompiuteris: nenuskaityta", said: "Nenuskaityta", why: "Prieiga atmesta", allOk: "Viskas gerai" },
+  en: { head: "Home Assistant host: can't read", said: "Can't read", why: "Access refused", allOk: "All OK", degraded: "Degraded" },
+  lt: { head: "Home Assistant kompiuteris: nenuskaityta", said: "Nenuskaityta", why: "Prieiga atmesta", allOk: "Viskas gerai", degraded: "Veikia su trikdžiais" },
 };
 for (const lang of ["en", "lt"]) {
   const w = CANT_READ[lang];
@@ -173,7 +177,9 @@ for (const lang of ["en", "lt"]) {
   const s = await surfaces(pg);
   const hostTile = await text(card(pg, 2).locator(".host-wtile .ws"));
   const hostTone = await card(pg, 2).locator(".host-wtile").first().getAttribute("class");
-  check(`${lang} host can't read: the hero grey, says "${w.head}" · "${w.why}"`, s.dot === "neutral" && s.said === w.said && s.headline === w.head && s.sub === w.why, `${s.dot} · ${s.said} · ${s.headline} · ${s.sub}`);
+  // 0.7.3 (owner, variant A1): a host that can't be read is a warning: "Degraded", amber, no names (what and why are
+  // in Needs attention, below).
+  check(`${lang} host can't read: the hero amber, says "${w.degraded}" and no more`, s.dot === "warning" && s.headline === w.degraded && s.sub === "", `${s.dot} · ${s.said} · ${s.headline} · ${s.sub}`);
   check(`${lang} host can't read: the Home health tile and header grey, nothing green, never "${w.allOk}"`, s.tile === "neutral" && s.tileGreen === 0 && s.header === "neutral" && s.healthGreen === 0 && s.tileValue !== w.allOk, `${s.tile} · ${s.tileGreen} · ${s.header} · ${s.healthGreen} · ${s.tileValue}`);
   check(`${lang} host can't read: Needs attention grey, says it, never "${CLEAR[lang]}"`, s.attHeader === "neutral" && s.attGreen === 0 && s.cantLine === w.head && s.cantWhy === w.why && !s.attText.includes(CLEAR[lang]), `${s.attHeader} · ${s.cantLine} · ${s.cantWhy}`);
   check(`${lang} host can't read: its tile in Home health grey, "${w.said}"`, hostTile === w.said && /tone-neutral/.test(hostTone ?? ""), `${hostTile} · ${hostTone}`);
@@ -284,9 +290,9 @@ const allText = (pg) =>
 
 // Nothing to wait for (a fresh install, 0 of 0): "Checking after restart", never "0 of 0", never the far-off time.
 const EMPTY = {
-  en: { tile: "Checking after restart", health: "Device health: checking after restart", dialog: /Home Assistant just restarted\. Device health is judged in a moment, at \d{1,2}:\d{2} at the latest\./ },
-  lt: { tile: "Tikrinama po paleidimo", health: "Prietaisų būklė: tikrinama po paleidimo", dialog: /„Prietaisų būklė“ bus vertinama netrukus, vėliausiai \d{1,2}:\d{2}\./ },
-  de: { tile: "Prüfung nach Neustart", health: "Gerätezustand: Prüfung nach Neustart", dialog: /Gerätezustand wird gleich bewertet, spätestens um \d{1,2}:\d{2}\./ },
+  en: { tile: "Checking after restart", hold: "checking after restart", health: "Device health: checking after restart", dialog: /Home Assistant just restarted\. Device health is judged in a moment, at \d{1,2}:\d{2} at the latest\./ },
+  lt: { tile: "Tikrinama po paleidimo", hold: "tikrinama po paleidimo", health: "Prietaisų būklė: tikrinama po paleidimo", dialog: /„Prietaisų būklė“ bus vertinama netrukus, vėliausiai \d{1,2}:\d{2}\./ },
+  de: { tile: "Prüfung nach Neustart", hold: "Prüfung nach Neustart", health: "Gerätezustand: Prüfung nach Neustart", dialog: /Gerätezustand wird gleich bewertet, spätestens um \d{1,2}:\d{2}\./ },
 };
 const ZERO = /\b0\s+(of|iš|von)\s+0\b/;
 for (const [lang, want] of Object.entries(EMPTY)) {
@@ -296,7 +302,8 @@ for (const [lang, want] of Object.entries(EMPTY)) {
   const water = await tileLine(pg, statusId("water"));
   check(`${lang}: …a held watch with 0 of 0 sensors too`, water === want.tile, water);
   const hh = await text(card(pg, 0).locator(".kpi").nth(1).locator(".k-sub"));
-  check(`${lang}: …Home health's line names it without a count`, hh.includes(want.health) && !/\d+\s+(of|iš|von)\s+\d+/.test(hh), hh);
+  // 0.7.3 (variant A1): the state, no names, no count.
+  check(`${lang}: …Home health's line says the state without a count`, hh.includes(want.hold) && !hh.includes(want.health.split(":")[0]) && !/\d+\s+(of|iš|von)\s+\d+/.test(hh), hh);
   await card(pg, 2).locator('.wtile[data-watch="device_health"]').first().click();
   await pg.waitForTimeout(400);
   const body = await text(card(pg, 2).locator("watchfor-detail dialog"));
@@ -319,7 +326,8 @@ for (const [lang, want] of Object.entries(EMPTY)) {
   check("…Needs attention: the same words", NO_READING.test(rowText) && !/offline/i.test(rowText), rowText);
   const sublines = card(pg, 0).locator(".subline");
   const hero = `${await text(card(pg, 0).locator(".headline"))} | ${(await sublines.count()) ? await text(sublines) : ""}`;
-  check("…the hero: '-2 °C when last seen · no reading since …'", /no reading since \d{1,2}:\d{2}/.test(hero) && !/offline/i.test(hero), hero);
+  // 0.7.3 (owner, variant A1): the alarm counted, never named (its words are on its row, above).
+  check("…the hero: '1 problem', no names", hero.replace(/^[^:]+: /, "") === "1 problem | ", hero);
   await tile.click();
   await pg.waitForTimeout(400);
   const dlg = await text(card(pg, 2).locator("watchfor-detail dialog"));
@@ -378,6 +386,7 @@ for (const [lang, want] of Object.entries(EMPTY)) {
 // "All good"; past the grace, still bad: amber as usual.
 {
   const GRACE = { en: "Checking Zigbee2MQTT Bridge — offline, waiting 1 min", lt: "Tikrinama: Zigbee2MQTT Bridge – nėra ryšio, laukiama 1 min." };
+  const GRACE_WORD = { en: "Checking", lt: "Tikrinama" };
   for (const [lang, words] of Object.entries(GRACE)) {
     const pg = await open(`variant=grace&lang=${lang}`);
     const tile = card(pg, 2).locator('button.wtile[data-watch="zigbee"]');
@@ -385,11 +394,12 @@ for (const [lang, want] of Object.entries(EMPTY)) {
     check(`${lang}: grace: the tile is grey and names the check ('${words}')`, ((await tile.getAttribute("class")) ?? "").includes("tone-neutral") && tileText.includes(words), `${await tile.getAttribute("class")} | ${tileText}`);
     const headline = (await text(card(pg, 0).locator(".headline"))).replace(/^[^:]+: /, "");
     const hero = `${headline} | ${(await card(pg, 0).locator(".subline").count()) ? await text(card(pg, 0).locator(".subline")) : ""}`;
-    check(`${lang}: …the hero: one sentence that names the check ('${words}'), never 'All good'`, headline === words && !/All good|Viskas gerai|8 of 9|8 iš 9/.test(hero), hero);
+    // 0.7.3 (owner, variant A1): not judged yet: a status word, no name, never "All good" (the name is on the tile).
+    check(`${lang}: …the hero: '${GRACE_WORD[lang]}', no name, never 'All good'`, headline === GRACE_WORD[lang] && !/All good|Viskas gerai|8 of 9|8 iš 9|Zigbee/.test(hero), hero);
     const dot = (await card(pg, 0).locator(".pulse").first().getAttribute("class")) ?? "";
     check(`${lang}: …its dot: grey, never green`, /\bs-none\b/.test(dot) && !/\bs-ok\b/.test(dot), dot);
     const hh = await text(card(pg, 0).locator(".kpi").nth(1));
-    check(`${lang}: …Home health says it too`, hh.includes(words), hh);
+    check(`${lang}: …Home health says it too, no name`, hh.toLocaleLowerCase(lang).includes(GRACE_WORD[lang].toLocaleLowerCase(lang)) && !hh.includes("Zigbee"), hh);
     await tile.click();
     await pg.waitForTimeout(400);
     const dlg = await text(card(pg, 2).locator("watchfor-detail dialog"));

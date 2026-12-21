@@ -1,6 +1,6 @@
 /* Pure helpers for the v2 dashboard: monitor families, watch icons + details, expiries, "since" labels. */
 
-import { dayIn, relativeTime, serverWallClock, shownZone, timeGlue, toMillis } from "./format";
+import { dayIn, hourStyle, relativeTime, serverWallClock, shownZone, timeGlue, toMillis } from "./format";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { NBSP } from "./nbsp";
 import type { Strings } from "./i18n";
@@ -337,7 +337,8 @@ function kindOf(raw: string | null | undefined): DetailKind {
   // QA 0.7.1 batch 10: the Zigbee coordinator's own rows (a bridge offline), words from their state codes.
   if (k === "coordinator") return "coordinator";
   if (k === "stale") return "stale";
-  if (k === "entity") return "entity";
+  // 0.7.3: a deadline missed (the card words it, deadline.ts): counted as a sensor's problem, as before.
+  if (k === "entity" || k === "event_missing") return "entity";
   return "problem";
 }
 
@@ -557,9 +558,10 @@ export function sinceLabel(ms: number | null, now: number, t: Strings, lang = "e
   const days = Math.round((Date.parse(dayIn(now, zone)) - Date.parse(dayIn(ms, zone))) / 86_400_000);
   const h12 = hour12 === undefined ? {} : { hour12 };
   const tz = zone ? { timeZone: zone } : {};
-  const time = timeGlue(fmt(lang, { hour: "2-digit", minute: "2-digit", ...h12, ...tz }, `t${hour12}`).format(d));
+  const hour = hourStyle(lang, hour12);
+  const time = timeGlue(fmt(lang, { hour, minute: "2-digit", ...h12, ...tz }, `t${hour12}`).format(d));
   if (days <= 0) return t.sinceToday(time);
-  return t.sinceDate(timeGlue(fmt(lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", ...h12, ...tz }, `mdt${hour12}`).format(d)));
+  return t.sinceDate(timeGlue(fmt(lang, { month: "short", day: "numeric", hour, minute: "2-digit", ...h12, ...tz }, `mdt${hour12}`).format(d)));
 }
 
 /* ------------------------------------------------------------------ */

@@ -69,7 +69,6 @@ export interface Strings {
   settingsMonitorsTitle: string;
   settingsMonitorsSub: string;
   settingsWatchesTitle: string;
-  settingsWatchesSub: string;
   allSettings: string;
   allSettingsSub: string;
   settingsQuick: string;
@@ -92,7 +91,6 @@ export interface Strings {
   settingsUnchanged: string;
   back: string;
   settingsOpen: string;
-  watchingN(watched: number, total: number): string;
   groupOffline(n: number): string;
   abandonedTitle(name: string, count: number, since: string): string;
   abandonedHelp: string;
@@ -102,7 +100,6 @@ export interface Strings {
   stoppedWatching(name: string): string;
   keptWatching: string;
   resolvedStill: string;
-  resolvedStillShort: string;
   stoppedChecking(name: string): string;
   /** Toast after "Stop checking" on a low-battery line: only the battery leaves Device health. */
   stoppedCheckingBattery(name: string): string;
@@ -158,8 +155,6 @@ export interface Strings {
   editWatches: string;
   editThisWatch: string;
   openDevice: string;
-  excludeFromHealth: string;
-  excludedFromHealth: string;
   watchScope(watched: number, total: number, batteries: number): string;
   change: string;
   ackFailed(msg: string): string;
@@ -254,11 +249,6 @@ export interface Strings {
   coordinatorNotLoaded(name: string): string;
   /** zigbee.py repair: ZHA reports a problem in Repairs (describe.py zigbee_repair). */
   coordinatorRepair(name: string): string;
-  /**
-   * QA 0.7.1 batch 10: the open incidents the hero doesn't name (each one it names says its own: "(incident open)"):
-   * "1 other open incident, not acknowledged", "2 other open incidents, all acknowledged".
-   */
-  headIncidentsOther(n: number, acked: number): string;
   tipFlash: string;
   tipAnnounce: string;
   tipBattery: string;
@@ -305,7 +295,6 @@ export interface Strings {
   kpiIncidents: string;
   kpiNone: string;
   kpiExpiring: string;
-  kpiExpiringSub(name: string): string;
   daysShort(n: number): string;
   needsAttention: string;
   homeHealth: string;
@@ -319,14 +308,11 @@ export interface Strings {
   domain: string;
   daysLeft(n: number): string;
   expiredAgo(n: number): string;
-  expires: string;
-  noExpiries: string;
   viewAll: string;
   searchPlaceholder: string;
   searchLabel: string;
   searchHint: string;
   noMatches: string;
-  matchesN(n: number): string;
   clearFilter: string;
   filterLabel: Record<string, string>;
   device: string;
@@ -365,13 +351,11 @@ export interface Strings {
   domIncidents(n: number, acked: number): string;
   domCerts(certs: number, domains: number, soon: number): string;
   domHa: string;
-  kpiMonitorsSub(down: number, warn: number, up: number, paused: number, total: number): string;
-  kpiHostsSub(offline: number, online: number, total: number): string;
-  kpiHealthSub(total: number): string;
   kpiHaPing(rel: string): string;
-  kpiIncidentsSub(name: string, acked: boolean): string;
   kpiIncidentsMany(open: number, acked: number): string;
   incidentsTitle: string;
+  /** 0.7.3: a Needs attention row's "Incident open" chip, read out: it shows its incident in Open incidents. */
+  showInIncidents: string;
   incidentOpen: string;
   incidentAcked: string;
   incidentNotAcked: string;
@@ -379,13 +363,6 @@ export interface Strings {
   watchWord: string;
   fromHa: string;
   fromWatchfor: string;
-  headOne(name: string, what: string): string;
-  headMany(n: number, names: string): string;
-  headIncident(acked: boolean): string;
-  headIncidentNamed(title: string, acked: boolean): string;
-  headIncidents(n: number, acked: number): string;
-  headAllClear: string;
-  alsoAttention(names: string): string;
   pulse: Record<string, string>;
   lastPing(rel: string): string;
   alertsAfter(min: number): string;
@@ -495,7 +472,6 @@ const en: Strings = {
   settingsMonitorsTitle: "Monitors and servers shown",
   settingsMonitorsSub: "All monitors, only some tags, or none; servers on or off",
   settingsWatchesTitle: "Add or edit watches",
-  settingsWatchesSub: "In Home Assistant: Configure on the WatchFor row",
   allSettings: "All settings in Home Assistant",
   allSettingsSub: "Everything else, in Configure",
   settingsQuick: "Quick choice",
@@ -518,7 +494,6 @@ const en: Strings = {
   settingsUnchanged: "Nothing changed",
   back: "Back",
   settingsOpen: "WatchFor settings",
-  watchingN: (w, n) => `Watching ${w} of ${n} ${plural("en", n, { one: "integration", other: "integrations" })}`,
   groupOffline: (n) => `${n} ${plural("en", n, { one: "device", other: "devices" })} offline`,
   abandonedTitle: (name, count, since) =>
     `If you no longer use ${name}: its ${count} ${plural("en", count, { one: "device has", other: "devices have" })} been offline${since ? ` ${since}` : ""}.`,
@@ -529,7 +504,6 @@ const en: Strings = {
   stoppedWatching: (name) => `${name} is no longer watched — WatchFor reloads`,
   keptWatching: "OK — this won't be suggested again",
   resolvedStill: "Incident resolved · the check still fails — WatchFor opens a new incident if it continues.",
-  resolvedStillShort: "Incident resolved · the check still fails",
   stoppedChecking: (name) => `${name} is no longer checked — WatchFor reloads`,
   stoppedCheckingBattery: (name) => `${name}'s battery is no longer checked — WatchFor reloads`,
   ignore: "Ignore",
@@ -584,8 +558,6 @@ const en: Strings = {
   editWatches: "Edit watches",
   editThisWatch: "Edit this watch",
   openDevice: "Open in Home Assistant",
-  excludeFromHealth: "Exclude from device health",
-  excludedFromHealth: "Excluded from device health — WatchFor reloads",
   watchScope: (w, n, b) =>
     `Watching ${w} of ${n} ${plural("en", n, { one: "integration", other: "integrations" })} for offline devices, ${b} for low batteries`,
   change: "Change",
@@ -772,8 +744,6 @@ const en: Strings = {
   coordinatorNoEntity: (name) => `${name}: Connection state sensor missing or disabled`,
   coordinatorNotLoaded: (name) => `${name} not running`,
   coordinatorRepair: (name) => `${name} reports a problem`,
-  headIncidentsOther: (n, acked) =>
-    `${n} other open ${plural("en", n, { one: "incident", other: "incidents" })}${acked === n ? (n === 1 ? ", acknowledged" : ", all acknowledged") : acked ? `, ${n - acked} not acknowledged` : ", not acknowledged"}`,
   tipFlash: "Flash your lights when a website goes down",
   tipAnnounce: "Say it on your speaker when a monitor goes down",
   tipBattery: "Get warned before a battery runs flat",
@@ -845,7 +815,6 @@ const en: Strings = {
   kpiIncidents: "Open incidents",
   kpiNone: "None",
   kpiExpiring: "Expiring soon",
-  kpiExpiringSub: (name) => `soonest: ${name}`,
   daysShort: (n) => `${n} d`,
   needsAttention: "Needs attention",
   homeHealth: "Home health",
@@ -859,14 +828,11 @@ const en: Strings = {
   domain: "Domain",
   daysLeft: (n) => `${n} ${plural("en", n, { one: "day", other: "days" })} left`,
   expiredAgo: (n) => (n === 0 ? "expires today" : `expired ${n} ${plural("en", n, { one: "day", other: "days" })} ago`),
-  expires: "Expires",
-  noExpiries: "No certificates or domains yet.",
   viewAll: "All certificates & domains",
   searchPlaceholder: "Search monitors, servers, watches, devices…",
   searchLabel: "Search WatchFor",
   searchHint: "Try: down · ssl<14 · tag:shop · garage",
   noMatches: "No results",
-  matchesN: (n) => `${n} ${plural("en", n, { one: "result", other: "results" })}`,
   clearFilter: "Clear filter",
   filterLabel: {
     ha: "Home Assistant online",
@@ -912,17 +878,10 @@ const en: Strings = {
     `${n} open ${plural("en", n, { one: "incident", other: "incidents" })} · ${acked === n ? (n === 1 ? "acknowledged" : "all acknowledged") : acked ? `${n - acked} not acknowledged` : "not acknowledged"}`,
   domCerts: (certs, domains, soon) => certsSummaryEn(certs, domains, soon),
   domHa: "This Home Assistant, checked from outside by WatchFor",
-  kpiMonitorsSub: (down, warn, up, paused, total) => {
-    // The tile's value already says "N up" (or "N down"): the line adds what it doesn't.
-    if (!down && !warn && !paused) return total === 1 ? "the monitor is up" : `all ${total} monitors up`;
-    return [down ? `${up} up` : `${total} ${plural("en", total, { one: "monitor", other: "monitors" })}`, warn ? `${warn} need${warn === 1 ? "s" : ""} attention` : null, paused ? `${paused} paused` : null].filter(Boolean).join(" · ");
-  },
-  kpiHostsSub: (offline, online, total) => (offline ? `${offline} offline · ${online} online` : total === 1 ? "the server is online" : `all ${total} servers online`),
-  kpiHealthSub: (total) => `${total} ${plural("en", total, { one: "watch", other: "watches" })} · all OK`,
   kpiHaPing: (rel) => `checked from outside · last ping ${rel}`,
-  kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "acknowledged" : "not acknowledged"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "all acknowledged" : acked ? `${open - acked} not acknowledged` : "none acknowledged"),
   incidentsTitle: "Open incidents",
+  showInIncidents: "Show in Open incidents",
   incidentOpen: "Incident open",
   incidentAcked: "Acknowledged",
   incidentNotAcked: "Not acknowledged",
@@ -930,13 +889,6 @@ const en: Strings = {
   watchWord: "watch",
   fromHa: "checked by Home Assistant",
   fromWatchfor: "from WatchFor",
-  headOne: (name, what) => (what ? `1 problem: ${name} — ${what}` : `1 problem: ${name}`),
-  headMany: (n, names) => `${n} problems: ${names}`,
-  headIncident: (acked) => (acked ? "incident open, acknowledged" : "incident open, not acknowledged"),
-  headIncidentNamed: (title, acked) => `Incident open: ${title} · ${acked ? "acknowledged" : "not acknowledged"}`,
-  headIncidents: (n, acked) => `${n} open incidents${acked === n ? ", all acknowledged" : acked ? `, ${n - acked} not acknowledged` : ", not acknowledged"}`,
-  headAllClear: "All clear",
-  alsoAttention: (names) => `Also needs attention: ${names}`,
   pulse: { problem: "Problem", warning: "Needs attention", acked: "Being handled", ok: "All clear", none: "No data" },
   alertsAfter: (min) => `WatchFor alerts after ${min} min without a ping`,
   certsSummary: (certs, domains, soon) => certsSummaryEn(certs, domains, soon),
@@ -1054,7 +1006,8 @@ const lt: Strings = {
   paused: (n) => `pristabdyta: ${n}`,
   pending: (n) => `laukia pirmos patikros: ${n}`,
   problems: (n) => `${n} ${plural("lt", n, { one: "problema", few: "problemos", other: "problemų" })}`,
-  needAttention: (n) => `Reikia dėmesio (${n})`,
+  // 0.7.3 (owner: nothing orphaned): the number first, as in the other languages; "(1)" wrapped alone on a tile.
+  needAttention: (n) => `${n} reikia dėmesio`,
   incidentsOpen: (n, acked) => {
     const base = `${n} ${plural("lt", n, { one: "atviras incidentas", few: "atviri incidentai", other: "atvirų incidentų" })}`;
     if (!acked) return base;
@@ -1097,7 +1050,6 @@ const lt: Strings = {
   settingsMonitorsTitle: "Rodomi monitoriai ir serveriai",
   settingsMonitorsSub: "Visi monitoriai, tik su tam tikromis žymomis arba jokių; serveriai rodomi ar ne",
   settingsWatchesTitle: "Pridėti ar keisti patikras",
-  settingsWatchesSub: "Home Assistant: „Konfigūruoti“ WatchFor eilutėje",
   allSettings: "Visi nustatymai Home Assistant",
   allSettingsSub: "Visa kita – „Konfigūruoti“",
   settingsQuick: "Greitas pasirinkimas",
@@ -1120,7 +1072,6 @@ const lt: Strings = {
   settingsUnchanged: "Niekas nepakeista",
   back: "Atgal",
   settingsOpen: "WatchFor nustatymai",
-  watchingN: (w, n) => `Stebima integracijų: ${w} iš ${n}`,
   groupOffline: (n) => `atsijungę prietaisai: ${n}`,
   abandonedTitle: (name, count, since) => `Jei nebenaudojate integracijos ${name}: jos prietaisai (${count}) atsijungę${since ? ` ${since}` : ""}.`,
   abandonedHelp: "Šis pasiūlymas dings ir tada, jei integraciją pašalinsite ar išjungsite Home Assistant nustatymuose. WatchFor niekada nešalina ir neišjungia kitų integracijų.",
@@ -1130,7 +1081,6 @@ const lt: Strings = {
   stoppedWatching: (name) => `Integracija ${name} nebestebima – WatchFor persikrauna`,
   keptWatching: "Gerai – daugiau nesiūlysime",
   resolvedStill: "Incidentas išspręstas · patikra vis dar nepavyksta – jei tęsis, WatchFor atidarys naują incidentą.",
-  resolvedStillShort: "Incidentas išspręstas · patikra vis dar nepavyksta",
   stoppedChecking: (name) => `${name}: nebetikrinama – WatchFor persikrauna`,
   stoppedCheckingBattery: (name) => `${name}: baterija nebetikrinama – WatchFor persikrauna`,
   ignore: "Ignoruoti",
@@ -1185,8 +1135,6 @@ const lt: Strings = {
   editWatches: "Keisti patikras",
   editThisWatch: "Keisti šią patikrą",
   openDevice: "Atidaryti Home Assistant",
-  excludeFromHealth: "Neįtraukti į prietaisų būklę",
-  excludedFromHealth: "Neįtraukta į prietaisų būklę – WatchFor persikrauna",
   watchScope: (w, n, b) => `Stebima integracijų: ${w} iš ${n} (atsijungę prietaisai), ${b} (senkančios baterijos)`,
   change: "Keisti",
   ackFailed: (msg) => `Nepavyko perimti: ${msg}`,
@@ -1372,8 +1320,6 @@ const lt: Strings = {
   coordinatorNoEntity: (name) => `${name}: jutiklis „Connection state“ pašalintas ar išjungtas`,
   coordinatorNotLoaded: (name) => `${name} neveikia`,
   coordinatorRepair: (name) => `${name} praneša apie problemą`,
-  headIncidentsOther: (n, acked) =>
-    `dar ${n} ${plural("lt", n, { one: "atviras incidentas", few: "atviri incidentai", other: "atvirų incidentų" })}${acked === n ? (n === 1 ? ", perimtas" : ", visi perimti") : acked ? `, neperimta: ${n - acked}` : n === 1 ? ", neperimtas" : ", neperimti"}`,
   tipFlash: "Sumirksėkite šviesomis, kai svetainė nustoja veikti",
   tipAnnounce: "Tegul garsiakalbis praneša, kai monitorius nustoja veikti",
   tipBattery: "Gaukite įspėjimą, kol baterija neišsikrovė",
@@ -1444,7 +1390,6 @@ const lt: Strings = {
   kpiIncidents: "Atviri incidentai",
   kpiNone: "Nėra",
   kpiExpiring: "Greitai baigsis",
-  kpiExpiringSub: (name) => `pirmiausia: ${name}`,
   daysShort: (n) => `${n} d.`,
   needsAttention: "Reikia dėmesio",
   homeHealth: "Namų būklė",
@@ -1458,14 +1403,11 @@ const lt: Strings = {
   domain: "Domenas",
   daysLeft: (n) => `liko ${n} d.`,
   expiredAgo: (n) => (n === 0 ? "baigiasi šiandien" : `baigėsi prieš ${n} d.`),
-  expires: "Galioja iki",
-  noExpiries: "Sertifikatų ir domenų dar nėra.",
   viewAll: "Visi sertifikatai ir domenai",
   searchPlaceholder: "Ieškoti monitorių, serverių, patikrų, prietaisų…",
   searchLabel: "Paieška WatchFor",
   searchHint: "Pvz.: neveikia · ssl<14 · tag:shop · garažas",
   noMatches: "Nieko nerasta",
-  matchesN: (n) => `rasta: ${n}`,
   clearFilter: "Išvalyti filtrą",
   filterLabel: {
     ha: "Home Assistant prisijungęs",
@@ -1511,16 +1453,10 @@ const lt: Strings = {
     `${n} ${plural("lt", n, { one: "atviras incidentas", few: "atviri incidentai", other: "atvirų incidentų" })} · ${acked === n ? (n === 1 ? "perimtas" : "visi perimti") : acked ? `neperimta: ${n - acked}` : "neperimta"}`,
   domCerts: (certs, domains, soon) => certsSummaryLt(certs, domains, soon),
   domHa: "Šis Home Assistant, WatchFor tikrinamas iš išorės",
-  kpiMonitorsSub: (down, warn, up, paused, total) => {
-    if (!down && !warn && !paused) return total === 1 ? "monitorius veikia" : `visi ${total} monitoriai veikia`;
-    return [down ? `veikia: ${up}` : `monitorių: ${total}`, warn ? `reikia dėmesio: ${warn}` : null, paused ? `pristabdyta: ${paused}` : null].filter(Boolean).join(" · ");
-  },
-  kpiHostsSub: (offline, online, total) => (offline ? `atsijungę: ${offline} · prisijungę: ${online}` : total === 1 ? "serveris prisijungęs" : `visi ${total} serveriai prisijungę`),
-  kpiHealthSub: (total) => `${total} ${plural("lt", total, { one: "patikra", few: "patikros", other: "patikrų" })} · viskas gerai`,
   kpiHaPing: (rel) => `tikrinama iš išorės · signalas ${rel}`,
-  kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "perimta" : "neperimta"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "visi perimti" : acked ? `neperimta: ${open - acked}` : "nė vienas neperimtas"),
   incidentsTitle: "Atviri incidentai",
+  showInIncidents: "Rodyti skiltyje „Atviri incidentai“",
   incidentOpen: "Atviras incidentas",
   incidentAcked: "Perimtas",
   incidentNotAcked: "Neperimtas",
@@ -1528,13 +1464,6 @@ const lt: Strings = {
   watchWord: "(patikra)",
   fromHa: "tikrina Home Assistant",
   fromWatchfor: "iš WatchFor",
-  headOne: (name, what) => (what ? `1 problema: ${name} — ${what}` : `1 problema: ${name}`),
-  headMany: (n, names) => `${n} ${plural("lt", n, { one: "problema", few: "problemos", other: "problemų" })}: ${names}`,
-  headIncident: (acked) => (acked ? "atviras incidentas, perimtas" : "atviras incidentas, neperimtas"),
-  headIncidentNamed: (title, acked) => `Atviras incidentas: ${title} · ${acked ? "perimtas" : "neperimtas"}`,
-  headIncidents: (n, acked) => `atvirų incidentų: ${n}${acked === n ? ", visi perimti" : acked ? `, neperimta: ${n - acked}` : ", neperimti"}`,
-  headAllClear: "Viskas tvarkoje",
-  alsoAttention: (names) => `Taip pat reikia dėmesio: ${names}`,
   pulse: { problem: "Problema", warning: "Reikia dėmesio", acked: "Sprendžiama", ok: "Viskas tvarkoje", none: "Nėra duomenų" },
   alertsAfter: (min) => `WatchFor įspėja po ${min} min. be signalo`,
   certsSummary: (certs, domains, soon) => certsSummaryLt(certs, domains, soon),

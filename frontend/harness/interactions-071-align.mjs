@@ -460,9 +460,10 @@ if (!ONLY.length || ONLY.includes("units")) {
           return null;
         });
       const lead = first?.word ? head.slice(0, 1) : [];
+      // 0.7.3 (owner, variant A1): "Degraded" has no number; when the hero counts ("1 problem"), it is joined.
       check(
         `${label}: the headline's count is joined to its word (its first number)`,
-        !!first && (!first.word || (lead.length === 1 && lead[0].at.startsWith(first.num) && !bad(lead).length)),
+        !first || !first.word || (lead.length === 1 && lead[0].at.startsWith(first.num) && !bad(lead).length),
         bad(lead).join("; ") || (first ? (first.word ? (lead[0]?.at ?? "no joint") : `"${first.text}": the count ends its phrase`) : "no number in the headline"),
       );
       const upd = (await joints(card(pg, 0).locator(".hero .meta").first(), JUST[lang])).filter((j) => j.kind === "number" && /^1\D/.test(j.at));

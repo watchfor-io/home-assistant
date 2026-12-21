@@ -10,11 +10,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
-import json
 import time
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -33,12 +33,8 @@ MAX_MAINTENANCE: Final = 5
 USAGE_TTL_SECONDS: Final = 60.0
 BLUEPRINT_FLASH: Final = "watchfor/flash_lights.yaml"
 BLUEPRINT_ANNOUNCE: Final = "watchfor/announce_incidents.yaml"
-SPEAKER_WORDS: Final = (
-    "tts.",
-    "assist_satellite.",
-    "announce",
-    "media_player.play_media",
-)
+# What an automation speaks through (the entities it names).
+SPEAKER_DOMAINS: Final = ("tts", "assist_satellite", "media_player")
 
 
 def extras_key(entry_id: str) -> str:
@@ -125,32 +121,42 @@ class DashboardExtras:
 def automation_usage(hass: HomeAssistant, device_ids: set[str]) -> dict[str, bool]:
     """Automations that react to WatchFor, and whether any flashes or speaks.
 
-    WatchFor's in an automation: a WatchFor blueprint, a WatchFor device, or
-    "watchfor" anywhere in it (the watchfor_incident event, its actions).
+    WatchFor's in an automation: a WatchFor blueprint, a WatchFor device, or a
+    WatchFor entity it names. 0.7.3 (HACS review): through the automation
+    integration's public helpers only; one on the watchfor_incident event
+    alone isn't seen (at worst its tip shows, and a dismissed tip stays so).
     """
-    from homeassistant.components.automation.const import (  # noqa: PLC0415
-        DATA_COMPONENT,
+    from homeassistant.components.automation import (  # noqa: PLC0415
+        blueprint_in_automation,
+        devices_in_automation,
+        entities_in_automation,
     )
 
+    registry = er.async_get(hass)
     found = {"automations": False, "flash": False, "announce": False}
-    component = hass.data.get(DATA_COMPONENT)
-    for automation in component.entities if component is not None else ():
-        blueprint = str(getattr(automation, "referenced_blueprint", None) or "")
-        devices = getattr(automation, "referenced_devices", None) or set()
-        raw = getattr(automation, "raw_config", None)
-        text = json.dumps(raw, default=str).casefold() if raw else ""
+    for automation in hass.states.async_entity_ids("automation"):
+        blueprint = blueprint_in_automation(hass, automation) or ""
+        devices = set(devices_in_automation(hass, automation))
+        entities = set(entities_in_automation(hass, automation))
         if not (
             blueprint.startswith("watchfor/")
             or devices & device_ids
-            or "watchfor" in text
+            or any(_ours(registry, e) for e in entities)
         ):
             continue
         found["automations"] = True
-        if blueprint == BLUEPRINT_FLASH or "light." in text:
+        domains = {e.split(".", 1)[0] for e in entities}
+        if blueprint == BLUEPRINT_FLASH or "light" in domains:
             found["flash"] = True
-        if blueprint == BLUEPRINT_ANNOUNCE or any(w in text for w in SPEAKER_WORDS):
+        if blueprint == BLUEPRINT_ANNOUNCE or domains & set(SPEAKER_DOMAINS):
             found["announce"] = True
     return found
+
+
+def _ours(registry: er.EntityRegistry, entity_id: str) -> bool:
+    """A WatchFor entity (any organization's)."""
+    entry = registry.async_get(entity_id)
+    return entry is not None and entry.platform == DOMAIN
 
 
 def upcoming_maintenance(

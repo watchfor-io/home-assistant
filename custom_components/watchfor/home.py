@@ -31,6 +31,7 @@ from datetime import datetime, timedelta
 from functools import partial
 import hashlib
 import json
+import re
 import secrets
 import time
 from typing import TYPE_CHECKING, Any, Final
@@ -140,6 +141,7 @@ from .watches import (
     CONDITION_STATE_IS,
     PENDING_GONE,
     PENDING_NOT_IN_HA,
+    PENDING_ZHA_NOT_RUN,
     PENDING_ZIGBEE,
     PENDING_ZIGBEE_AWAY,
     CustomEvaluator,
@@ -491,6 +493,14 @@ def spec_family(hass: HomeAssistant, spec: WatchSpec) -> str:
 def home_key(spec: WatchSpec) -> str:
     """A watch's check key in the home: given once, else ``watch_<id>``."""
     return spec.check_key or spec.key
+
+
+# WatchFor's own line for a home check's problem when Home Assistant sent no
+# summary (its incident's "detected"): English, never this home's words.
+WATCHFOR_PROBLEM_LINE: Final = "Home Assistant reports a problem"
+
+# A clock time as the home's "must happen by" sentence writes it ("06:00").
+_CLOCK_RE: Final = re.compile(r"\b([01]\d|2[0-3]):([0-5]\d)\b")
 
 
 def key_map(options: Mapping[str, Any]) -> dict[str, str]:
@@ -1103,7 +1113,11 @@ class HomeChannel:
                 dropped = True
         for name, target in (("occurred", self._occurred), ("missed", self._missed)):
             for key, value in (stored.get(name) or {}).items():
-                if when := dt_util.parse_datetime(str(value)):
+                # 0.7.3 review: only of the checks there now (a watch removed,
+                # or "must happen by" turned off and on again, starts afresh).
+                if str(key) not in keys - fresh:
+                    dropped = True
+                elif when := dt_util.parse_datetime(str(value)):
                     target[str(key)] = when
         if self._carried is not None:
             # The tracks as they were (the store may not have them yet).
@@ -2048,6 +2062,19 @@ class HomeChannel:
             )
         if result.silent:
             ok = True
+        if ok is None and result.pending in (PENDING_ZIGBEE, PENDING_ZIGBEE_AWAY):
+            track = self._tracks.get(key)
+            if (
+                track is not None
+                and track.status == STATUS_PROBLEM
+                and track.cause == CAUSE_SENSORS_GONE
+            ):
+                # 0.7.3: held by its Zigbee coordinator after its sensors
+                # already couldn't report (the coordinator watch turned on
+                # mid-outage): "sensors gone" stands as WatchFor was told it,
+                # never "unknown" beside its open incident. It closes when the
+                # coordinator is back and the sensors read fine.
+                return [self._last_problem(base, track, severity)]
         if ok is None:
             return [
                 replace(
@@ -2063,8 +2090,10 @@ class HomeChannel:
                     # 0.7.2: a watch whose sensors a Zigbee coordinator hides
                     # past its grace ("Not checked", the card only) is
                     # "zigbee_waiting" to WatchFor (README §2.7).
+                    # 0.7.3: a ZHA not run since the start ("Not running",
+                    # the card only) is "zigbee_waiting" to WatchFor too.
                     else PENDING_ZIGBEE
-                    if result.pending == PENDING_ZIGBEE_AWAY
+                    if result.pending in (PENDING_ZIGBEE_AWAY, PENDING_ZHA_NOT_RUN)
                     else result.pending,
                     pending_until=result.until,
                 )
@@ -2302,6 +2331,16 @@ class HomeChannel:
         deadline_utc = dt_util.as_utc(deadline)
         occurred = self._occurred.get(key)
         missed = self._missed.get(key)
+        if (
+            missed is not None
+            and dt_util.as_local(missed).strftime("%H:%M")
+            != f"{int(hour):02d}:{int(minute or 0):02d}"
+        ):
+            # 0.7.3 review: its time was changed since (never "missed 07:00"
+            # on the card beside WatchFor's "by 09:00"): judged afresh.
+            missed = None
+            self._missed.pop(key, None)
+            self._save()
         if missed is not None and occurred is not None and occurred > missed:
             missed = None
             self._missed.pop(key, None)
@@ -3115,6 +3154,18 @@ class HomeChannel:
                 return until
         return None
 
+    def missed_at(self, runner_key: str) -> datetime | None:
+        """When a "must happen by" watch's event last missed its time.
+
+        0.7.3 review: what WatchFor was told (``_schedule_check``, by its
+        check's key, which a watch made from a suggestion keeps), for the
+        card; None once the event happened again.
+        """
+        for key in self.check_keys().get(runner_key, []):
+            if (missed := self._missed.get(key)) is not None:
+                return missed
+        return None
+
     def check_keys(self) -> dict[str, list[str]]:
         """Runner key → its checks' keys (0.7 QA: an incident's rule says its key).
 
@@ -3167,6 +3218,52 @@ class HomeChannel:
         return self.local_rule_name(
             getattr(incident, "check_key", None), getattr(incident, "check_kind", None)
         )
+
+    def home_words(self, incident: Any) -> bool:
+        """Whether an incident's reason is this home's own words for its check.
+
+        0.7.3 review: the card leads with it then. Never WatchFor's fixed
+        English: "sensors gone", its fallback for an empty summary, or a
+        private home's counts (WatchFor rebuilds those itself).
+        """
+        said = getattr(incident, "reason", None) or getattr(incident, "detected", None)
+        return (
+            self.rule_label(incident) is not None
+            and getattr(incident, "check_kind", None) == "problem"
+            and not self.private
+            and bool(said)
+            and said != WATCHFOR_PROBLEM_LINE
+        )
+
+    def missed_time(self, incident: Any) -> str | None:
+        """The deadline a "must happen by" watch's incident missed ("06:00"), else None.
+
+        0.7.3 QA: the card words it itself, in the user's language and time
+        format, open or closed, also once the event happened (the incident's
+        reason is this home's sentence of that day, in its language). The
+        time as the incident said it; a private home's (WatchFor's counts,
+        no time) the watch's deadline.
+        """
+        if (
+            self.rule_label(incident) is None
+            or getattr(incident, "check_kind", None) != "problem"
+        ):
+            return None
+        key = getattr(incident, "check_key", None)
+        for raw in self.entry.options.get(CONF_WATCHES) or []:
+            spec = WatchSpec.from_dict(raw)
+            if home_key(spec) != key:
+                continue
+            if not spec.is_schedule:
+                return None
+            said = getattr(incident, "reason", None) or getattr(
+                incident, "detected", None
+            )
+            if found := _CLOCK_RE.search(str(said or "")):
+                return f"{found[1]}:{found[2]}"
+            hour, _, minute = spec.deadline.partition(":")
+            return f"{int(hour):02d}:{int(minute or 0):02d}"
+        return None
 
     def check_names(self) -> dict[str, list[str]]:
         """Runner key → the names its checks are registered with (0.6.5).

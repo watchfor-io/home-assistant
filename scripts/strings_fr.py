@@ -1471,5 +1471,23 @@ S["options"]["error"]["value_number"] = "Saisissez un nombre, par exemple 20 ou 
 S["options"]["error"]["value_required"] = "Remplissez ce champ."
 S["options"]["error"]["too_long"] = "C'est trop long. Raccourcissez-le."
 
+# 0.7.3: WatchFor no longer adds a dashboard itself (HACS review). Setup says
+# how to add it, in Home Assistant's own words for the buttons.
+_DASHBOARD_TIP = "**Votre tableau de bord WatchFor :** ouvrez [Paramètres › Tableaux de bord](/config/lovelace/dashboards), cliquez sur **Ajouter un tableau de bord**, choisissez **WatchFor** puis **Créer**. Il se construit tout seul à partir de cette maison."
+for _step in (S["config"]["step"]["package"], S["options"]["step"]["monitors"]):
+    _step["data"].pop("sidebar_dashboard")
+    _step["data_description"].pop("sidebar_dashboard")
+S["options"]["step"]["init"]["menu_option_descriptions"]["monitors"] = (
+    "Les moniteurs WatchFor qui deviennent des appareils ici."
+)
+_visible = S["options"]["step"]["monitors"]["data_description"]
+assert "le tableau de bord de la barre latérale" in _visible["monitors_visible_to"]
+_visible["monitors_visible_to"] = _visible["monitors_visible_to"].replace(
+    "le tableau de bord de la barre latérale", "le tableau de bord WatchFor"
+)
+for _key, _text in S["config"]["create_entry"].items():
+    _head, _sep, _rest = _text.partition("\n\n")
+    S["config"]["create_entry"][_key] = _head + "\n\n" + _DASHBOARD_TIP + _sep + _rest
+
 if __name__ == "__main__":
     write_language("fr", S)

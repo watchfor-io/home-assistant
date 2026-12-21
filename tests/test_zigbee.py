@@ -20,6 +20,8 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.watchfor.watches import (
+    PENDING_ZHA_NOT_RUN,
+    PENDING_ZIGBEE,
     DeviceHealthEvaluator,
     ZigbeeEvaluator,
     config_entry_usable,
@@ -30,6 +32,7 @@ from custom_components.watchfor.zigbee import (
     ZigbeeCoordinator,
     async_find_coordinators,
     coordinator_status,
+    zha_ran,
 )
 
 from .conftest import NOW
@@ -297,6 +300,21 @@ async def test_zigbee_watch_reasons(
     evaluator.stop()
 
 
+async def test_zigbee_watch_two_zha_not_run(
+    hass: HomeAssistant, make_entry: Callable[..., MockConfigEntry]
+) -> None:
+    """0.7.3 review: two ZHA entries (one an old leftover): its name once."""
+    make_entry("zha", ConfigEntryState.SETUP_RETRY)
+    make_entry("zha", ConfigEntryState.NOT_LOADED)
+    evaluator = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
+    await evaluator.async_start(MagicMock())
+    assert len(evaluator.coordinators) == 2
+    assert evaluator.evaluate(NOW).reason == (
+        "ZHA hasn't run since Home Assistant started"
+    )
+    evaluator.stop()
+
+
 async def test_zigbee_watch_zha(
     hass: HomeAssistant,
     issue_registry: ir.IssueRegistry,
@@ -307,11 +325,28 @@ async def test_zigbee_watch_zha(
     leftover = make_entry("zha", ConfigEntryState.SETUP_RETRY)
     evaluator = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
     await evaluator.async_start(MagicMock())
+    # Within the start's hold: waiting for it.
+    evaluator.booted_at = NOW
+    evaluator.hold_until = NOW + timedelta(minutes=10)
     result = evaluator.evaluate(NOW)
-    assert (result.ok, result.reason) == (
+    assert (result.ok, result.reason, result.pending) == (
         None,
         "Waiting for the Zigbee coordinator to start",
+        PENDING_ZIGBEE,
     )
+    # 0.7.3: after it (or with Home Assistant already running), said as
+    # that, never "Waiting…" for ever; still no verdict (a leftover reads
+    # the same), so no alert.
+    result = evaluator.evaluate(NOW + timedelta(minutes=10))
+    assert (result.ok, result.reason, result.pending) == (
+        None,
+        "ZHA hasn't run since Home Assistant started",
+        PENDING_ZHA_NOT_RUN,
+    )
+    evaluator.booted_at = evaluator.hold_until = None
+    hass.config.language = "lt"
+    assert evaluator.evaluate(NOW).reason == "ZHA neveikė nuo Home Assistant paleidimo"
+    hass.config.language = "en"
 
     leftover.mock_state(hass, ConfigEntryState.LOADED)
     assert evaluator.evaluate(NOW).reason == "Online: ZHA"
@@ -334,6 +369,147 @@ async def test_zigbee_watch_zha(
     assert result.reason == (
         "ZHA isn't running — is the Zigbee radio plugged in? (since 12:00)"
     )
+    evaluator.stop()
+
+
+async def test_zigbee_watch_zha_ran_before_a_restart(
+    hass: HomeAssistant,
+    make_entry: Callable[..., MockConfigEntry],
+    frozen: FrozenDateTimeFactory,
+) -> None:
+    """A ZHA seen running on this install that doesn't come back is down (0.7.3 review).
+
+    A radio lost in an OS update reads like a leftover after the restart
+    (nothing in this run saw it run): kept across restarts, it counts from the
+    start (the shared record, for Device health and the watches) and is down
+    once the start's hold is over, as 0.7.2's ZHA down, since the start.
+    """
+    lost = make_entry("zha", ConfigEntryState.SETUP_RETRY)
+    key = f"zha:{lost.entry_id}"
+    coordinator = ZigbeeCoordinator(key, "zha", "ZHA")
+    evaluator = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
+    evaluator.memory.data = {"down_since": {}, "zha_ran": [key, 7]}
+    evaluator.booted_at = NOW
+    evaluator.hold_until = NOW + timedelta(minutes=10)
+    await evaluator.async_start(MagicMock())
+    assert evaluator.memory.data["zha_ran"] == [key]
+    # Counted from the start, before anything is judged (the shared record,
+    # for Device health); within the start's hold it may still be starting:
+    # it waits, never "Online", never down 2 min after the start (stage QA).
+    assert zha_ran(hass, coordinator)
+    for minutes in (0, 3, 9):
+        result = evaluator.evaluate(NOW + timedelta(minutes=minutes))
+        assert (result.ok, result.pending) == (None, PENDING_ZIGBEE), minutes
+        assert result.grace is None
+    # The hold over: down since the start, so past its grace at once.
+    result = evaluator.evaluate(NOW + timedelta(minutes=10))
+    assert (result.ok, result.reason, result.pending) == (
+        False,
+        "ZHA isn't running — is the Zigbee radio plugged in? (since 12:00)",
+        "",
+    )
+    # Turned off: it forgets which ZHA it saw running.
+    evaluator.forget_down()
+    assert "zha_ran" not in evaluator.memory.data
+    evaluator.stop()
+
+
+async def test_zigbee_watch_zha_ran_before_back_within_the_hold(
+    hass: HomeAssistant,
+    make_entry: Callable[..., MockConfigEntry],
+    frozen: FrozenDateTimeFactory,
+) -> None:
+    """A slow ZHA back within the start's hold is online, never alerted (0.7.3 stage QA).
+
+    Once it ran in this start, it is judged as any coordinator again: down
+    later within the hold, it gets its 2 minutes' grace, then it is down.
+    """
+    slow = make_entry("zha", ConfigEntryState.SETUP_RETRY)
+    key = f"zha:{slow.entry_id}"
+    evaluator = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
+    evaluator.memory.data = {"down_since": {}, "zha_ran": [key]}
+    evaluator.booted_at = NOW
+    evaluator.hold_until = NOW + timedelta(minutes=15)
+    await evaluator.async_start(MagicMock())
+    assert evaluator.evaluate(NOW + timedelta(minutes=4)).pending == PENDING_ZIGBEE
+    # Up after 5 minutes (a big mesh): online, off the shared record.
+    frozen.move_to(NOW + timedelta(minutes=5))
+    slow.mock_state(hass, ConfigEntryState.LOADED)
+    result = evaluator.evaluate(NOW + timedelta(minutes=5))
+    assert (result.ok, result.reason) == (True, "Online: ZHA")
+    # Down again within the hold: its grace, then down (it ran in this start).
+    slow.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    result = evaluator.evaluate(NOW + timedelta(minutes=6))
+    assert (result.ok, result.grace is not None) == (True, True)
+    result = evaluator.evaluate(NOW + timedelta(minutes=9))
+    assert result.ok is False
+    evaluator.stop()
+
+
+async def test_zigbee_watch_zha_ran_and_device_health_at_the_hold_end(
+    hass: HomeAssistant,
+    make_entry: Callable[..., MockConfigEntry],
+    frozen: FrozenDateTimeFactory,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Device health, judged first in a tick, never calls a lost ZHA a leftover (review round 2).
+
+    The Zigbee watch tells WatchFor ZHA is down; Device health holds its
+    devices behind it, never "ZHA isn't running (3 devices can't report) …
+    disable or delete it" (a second incident) at the end of the start's hold.
+    """
+    zha = make_entry("zha", ConfigEntryState.SETUP_RETRY)
+    for n in range(3):
+        device = device_registry.async_get_or_create(
+            config_entry_id=zha.entry_id,
+            identifiers={("zha", f"d{n}")},
+            name=f"Plug {n}",
+        )
+        entity = entity_registry.async_get_or_create(
+            "switch", "zha", f"p{n}", device_id=device.id, config_entry=zha
+        )
+        hass.states.async_set(entity.entity_id, "unavailable", {"restored": True})
+    key = f"zha:{zha.entry_id}"
+    health = DeviceHealthEvaluator(
+        hass, "device_health", "Device health", {}, coordinator_watched=True
+    )
+    health.memory.data = {
+        "loaded": {zha.entry_id: (NOW - timedelta(hours=1)).isoformat()}
+    }
+    health.booted_at = NOW
+    zigbee = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
+    zigbee.memory.data = {"down_since": {}, "zha_ran": [key]}
+    zigbee.booted_at = NOW
+    zigbee.hold_until = NOW + timedelta(minutes=15)
+    await health.async_start(MagicMock())
+    await zigbee.async_start(MagicMock())
+    for minutes in (15.3, 16.3, 17.3):
+        at = NOW + timedelta(minutes=minutes)
+        frozen.move_to(at)
+        judged = health.evaluate(at)  # first, as in the manager's tick
+        assert judged.ok is not False, judged.reason
+        assert zigbee.evaluate(at).ok is False
+    health.stop()
+    zigbee.stop()
+
+
+async def test_zigbee_watch_zha_ran_kept_and_upgrade(
+    hass: HomeAssistant,
+    make_entry: Callable[..., MockConfigEntry],
+) -> None:
+    """Nothing saved (an earlier version): never ran, no alert; seen running: saved."""
+    zha = make_entry("zha", ConfigEntryState.SETUP_RETRY)
+    evaluator = ZigbeeEvaluator(hass, "zigbee", "Zigbee coordinator", {})
+    evaluator.memory.data = {"down_since": {}}
+    await evaluator.async_start(MagicMock())
+    assert "zha_ran" not in evaluator.memory.data
+    result = evaluator.evaluate(NOW)
+    assert (result.ok, result.pending) == (None, PENDING_ZHA_NOT_RUN)
+    assert "zha_ran" not in evaluator.memory.data
+    zha.mock_state(hass, ConfigEntryState.LOADED)
+    assert evaluator.evaluate(NOW).ok is True
+    assert evaluator.memory.data["zha_ran"] == [f"zha:{zha.entry_id}"]
     evaluator.stop()
 
 

@@ -7,19 +7,21 @@ import { pendingSentence, watchStateWord } from "./pending";
 import { alarmOffline, cantCheck, heldLine } from "./cant-check";
 import { watchNames } from "./item-phrase";
 import { glueText } from "./nbsp";
+import { homeIncidentLead } from "./incident-lead";
 import { cantCheckStrings } from "./cant-check-i18n";
-import { heroWords } from "./hero-words";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
-import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
+import { askWaiting, fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
 import { formatMetric } from "./metrics";
-import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate, toMillis } from "./format";
+import { absoluteTime, clockTime, compactDuration, formatPercent, formatResponseTime, formatUptime, hour12Of, numberLocale, prettyTarget, profileTimes, relativeTime, shortDate } from "./format";
 import { coordinatorAdvice, detailSummary, expiryMonitor, expiryTone, quietItems, sinceLabel, watchDetails, watchIconKey, withSeverity, type DetailItem } from "./groups";
 import { languageOf, moreInfo, navigate, openUrl, safeUrl, toast } from "./ha";
 import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
 import { automateOptions, automateTarget, automationDraft, navigatePath, openAutomationEditor, type AutomateTarget } from "./automate";
 import { confirmIn, type WatchforConfirm } from "./confirm";
-import { ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
+import { missedDeadline, missedLine } from "./deadline";
+import { incidentWhen } from "./incident-when";
+import { appPage, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
 import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection, type WatchRow } from "./settings";
 import { hasResponseTime, isCritical, isRunTime, itemIncident, severityTone, type Item } from "./model";
 import { stillFailing, type IncidentRow } from "./overview";
@@ -49,10 +51,19 @@ export interface WatchIncidents {
   total: number;
   all_url?: string | null;
   error?: string | null;
+  /** 0.7.3: with error "rate_limited", seconds until it may ask again (asked again by itself). */
+  retry_after?: number | null;
   incidents: {
     id: number | string;
     title?: string | null;
     rule_name?: string | null;
+    /** 0.7.3: the check it is about (one of the watch's check_keys); null from an older integration or WatchFor. */
+    check_key?: string | null;
+    /** 0.7.3 review: `reason` is the home's own words (see WfIncident). */
+    home_words?: boolean | null;
+    /** 0.7.3 QA: see WfIncident. */
+    lang?: string | null;
+    missed_time?: string | null;
     reason?: string | null;
     severity?: string | null;
     status?: string | null;
@@ -170,10 +181,14 @@ export class WatchforDetail extends LitElement {
     this._h30 = null;
     this._pins = pinned();
     this._latest = null;
+    // 0.7.3: what this dialog reads is a person's click: a short wait keeps its loading state and asks again by
+    // itself while the same item is open (data.ts, askWaiting), never "Couldn't load" or nothing after one click.
+    const opened = this._opened;
+    const alive = (): boolean => this._opened === opened && this._item?.key === item.key;
     if (item.kind === "monitors") {
       this._latest = undefined;
-      void fetchLatest(hass, item.id, item.entryId).then((p) => {
-        if (this._item?.key === item.key) this._latest = p;
+      void askWaiting(() => fetchLatest(hass, item.id, item.entryId), { alive }).then((p) => {
+        if (alive()) this._latest = p && !p.error ? p : null;
       });
     }
     this._last = { item, incidents, opts };
@@ -184,24 +199,21 @@ export class WatchforDetail extends LitElement {
     this._wInc = undefined;
     if (home && item.kind === "watches") {
       const watch = String(item.w.id);
-      void hass
-        .callWS<WatchIncidents>({ type: "watchfor/watch/incidents", watch, ...(item.entryId ? { entry_id: item.entryId } : {}) })
-        .then((r) => {
-          if (this._item?.key === item.key) this._wInc = r;
-        })
-        .catch(() => {
-          if (this._item?.key === item.key) this._wInc = null;
-        });
+      const ask = (): Promise<WatchIncidents | null> =>
+        hass.callWS<WatchIncidents>({ type: "watchfor/watch/incidents", watch, ...(item.entryId ? { entry_id: item.entryId } : {}) }).catch(() => null);
+      void askWaiting(ask, { alive }).then((r) => {
+        if (alive()) this._wInc = r;
+      });
     }
     const monitorId = item.kind === "monitors" ? item.id : null;
     if (monitorId && historySupported()) {
       if (item.kind === "monitors" && hasResponseTime(item.m)) {
-        void fetchHistory(hass, monitorId, item.entryId, "24h").then((p) => {
-          if (this._item?.key === item.key) this._h24 = p ?? { monitor_id: monitorId };
+        void askWaiting(() => fetchHistory(hass, monitorId, item.entryId, "24h", Date.now(), { onDemand: true }), { alive }).then((p) => {
+          if (alive()) this._h24 = p && !p.error ? p : { monitor_id: monitorId };
         });
       }
-      void fetchHistory(hass, monitorId, item.entryId, "30d").then((p) => {
-        if (this._item?.key === item.key) this._h30 = p ?? { monitor_id: monitorId };
+      void askWaiting(() => fetchHistory(hass, monitorId, item.entryId, "30d", Date.now(), { onDemand: true }), { alive }).then((p) => {
+        if (alive()) this._h30 = p && !p.error ? p : { monitor_id: monitorId };
       });
     }
     void this.updateComplete.then(() => {
@@ -938,10 +950,15 @@ export class WatchforDetail extends LitElement {
     const inc = itemIncident(i);
     const autoTarget = automateTarget(i);
     // Every open incident of this item (a monitor can have several, one per alert rule).
+    // 0.7.3: a home check the card knows by key, in the card's words as everywhere (incident-lead.ts): its label, or what
+    // happened in the profile's time format.
+    // 0.7.3 review: a time from another day dated as on the Open incidents row (its start passed).
+    const said = (title: string, lead: string | null | undefined, wfTitle: string | null | undefined, startedAt: string | number | null | undefined): string =>
+      lead === "reason" ? glueText(profileTimes(title, hass?.locale, this._keep({ title: wfTitle }), startedAt ?? undefined) ?? title) : title;
     const open: { id: number | string; title: string; acknowledged: boolean; startedAt: string | number | null }[] = this._openIncidents.length
-      ? this._openIncidents.map((r) => ({ id: r.id, title: r.title, acknowledged: r.acknowledged, startedAt: r.startedAt }))
+      ? this._openIncidents.map((r) => ({ id: r.id, title: said(r.title, r.lead, r.wfTitle, r.startedAt), acknowledged: r.acknowledged, startedAt: r.startedAt }))
       : inc
-        ? [{ id: inc.id, title: inc.title || t.incident, acknowledged: !!inc.acknowledged, startedAt: inc.started_at ?? null }]
+        ? [{ id: inc.id, title: inc.title ? said(inc.title, inc.lead, inc.wf_title, inc.started_at) : t.incident, acknowledged: !!inc.acknowledged, startedAt: inc.started_at ?? null }]
         : [];
     let iconPath: string;
     let subtitle = "";
@@ -1193,7 +1210,10 @@ export class WatchforDetail extends LitElement {
       // 0.7.2 QA: its "(since 01:18)" in the profile's time format, as an incident's (display only).
       // 0.7.2 QA final: OK on the rest, some of it held: its status says what isn't checked ("Not checked: 6 of 7 (…)"),
       // so here only what it checked ("1 device online, no low batteries"), and no held line below.
-      const reason = item && partlyHeld(item, lang) && typeof w.reason_checked === "string" ? w.reason_checked : w.reason;
+      // 0.7.3: a deadline missed, in the user's words and time format (never the integration's sentence).
+      const missed = item?.kind === "watches" && item.watchState === "failing" ? missedDeadline(w) : null;
+      const missedAt = missed !== null ? clockTime(missed, this.hass?.locale, now) : null;
+      const reason = missedAt ? missedLine(lang, missedAt) : item && partlyHeld(item, lang) && typeof w.reason_checked === "string" ? w.reason_checked : w.reason;
       return reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(profileTimes(reason, this.hass?.locale, watchNames(w)), watchNames(w))}</div>${scope}</div>` : scope;
     }
     const h12 = hour12Of(this.hass?.locale);
@@ -1245,7 +1265,7 @@ export class WatchforDetail extends LitElement {
           // 0.7: a System health row of its own (no config entry): its state, since when, and what to do.
           if (x.state) {
             // 0.7.2: a stopped app opens its own page (admins); an error spike or a stopped app can be ignored.
-            const app = admin && x.kind === "addon_stopped" && x.key ? `/config/app/${encodeURIComponent(x.key)}/info` : null;
+            const app = admin && x.kind === "addon_stopped" && x.key ? appPage(x.key) : null;
             const sys = systemStrings(lang);
             return html`<li class="line said" title=${when ?? ""}>
               ${icon(x.icon ?? kindIcon(x.kind))}
@@ -1351,31 +1371,22 @@ export class WatchforDetail extends LitElement {
     title: string,
     why: string | null,
     open = false,
+    wfTitle?: string | null,
   ): TemplateResult {
     const t = this.t;
-    const g = goneStrings(languageOf(this.hass));
-    const start = toMillis(x.started_at ?? null);
-    const end = toMillis(x.resolved_at ?? null);
-    const dur = start !== null ? compactDuration(start, end ?? Date.now(), t.durUnits) : null;
     // As everywhere (and the history bars above): missing or "critical" is red; "warning", "info" (a low battery): amber.
     // QA batch 8: an "info" one is called Info (never "Warning"), in the same amber.
     const critical = isCritical(x.severity);
     const sev = critical ? "error" : "warning";
     const sevText = critical ? t.severityCritical : String(x.severity ?? "").toLowerCase() === "info" ? t.severityInfo : t.severityWarning;
     const url = safeUrl(x.url ?? null);
-    const when = relativeTime(x.started_at ?? null, Date.now(), t);
-    // QA 3: "opened 1 h ago · lasted 59 min" (never "1 h ago · 59 min").
-    const hw = heroWords(languageOf(this.hass));
+    // QA 3, 0.7.3 (owner, B1): "opened 1 h ago · lasted 59 min"; an open one "open for 25 min", its start on hover.
+    const w = incidentWhen(x.started_at, x.resolved_at, Date.now(), languageOf(this.hass), open);
     return html`<li class="inc">
       <span class="sev tone-${sev}" title=${sevText}>${icon(ICONS.incident)}<span class="visually-hidden">${sevText}${t.colon}</span></span>
       <span class="n">${title}${why && why !== title ? html`<span class="why">${why}</span>` : nothing}</span>
-      <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${open ? html`<span class="open-now">${g.openNow}</span> · ` : nothing}${[
-        when ? hw.opened(when) : null,
-        dur ? (end === null ? hw.openFor(dur) : hw.lasted(dur)) : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")}</span>
-      ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
+      <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${w.open ? html`<span class="open-now">${w.text}</span>` : w.text}</span>
+      ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${wfTitle && wfTitle !== title ? `${t.openInWatchfor}${t.colon}${wfTitle}` : t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
     </li>`;
   }
 
@@ -1391,16 +1402,29 @@ export class WatchforDetail extends LitElement {
     if (r === null || !r.supported) return nothing;
     const all = safeUrl(r.all_url ?? null);
     const name = this._item?.name ?? "";
+    const watch = this._item?.kind === "watches" ? this._item.w : null;
     const rows = r.incidents.slice(0, 5);
     return html`<div class="winc">
       <h3>${t.recentIncidents}</h3>
       ${rows.length
         ? html`<ul class="items">${rows.map((x) => {
             // Its own check's incident carries the watch's name: what happened leads. 0.7.2: its "(since 22:16)" in the
-            // user's time format (display only).
-            const reason = profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at);
-            const title = glueText(reason && (!x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
-            return this._incRow(x, title, null, !x.resolved_at);
+            // user's time format (display only). 0.7.3: by its check's key too, as everywhere (incident-lead.ts): a rule's
+            // name is in the language of the day it was made (a Lithuanian card showed "Door or window left open"); one of
+            // Device health's checks leads with its label, what happened under it.
+            // 0.7.3 review: the open incident of a deadline missed says what its tile says, in the user's words and time
+            // format (deadline.ts), never the integration's sentence in Home Assistant's language and 24 hours.
+            const missed = watch && !x.resolved_at && (!x.check_key || (watch.check_keys ?? []).includes(x.check_key)) ? missedDeadline(watch) : null;
+            const missedAt = missed !== null ? clockTime(missed, this.hass?.locale, Date.now()) : null;
+            const lead = watch ? homeIncidentLead(watch, x.check_key, x.reason, lang, x.home_words, x) : null;
+            // 0.7.3 QA: a deadline's incident in the card's words (incident-lead.ts), open or closed.
+            const said = x.missed_time && lead?.from === "reason" ? lead.text : x.reason;
+            const reason = missedAt && !x.missed_time ? missedLine(lang, missedAt) : profileTimes(said, this.hass?.locale, this._keep(x), x.started_at);
+            const title =
+              lead?.from === "label"
+                ? lead.text
+                : glueText(reason && (lead || !x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
+            return this._incRow(x, title, lead?.from === "label" ? glueText(reason) : null, !x.resolved_at, x.title);
           })}</ul>`
         : html`<div class="note">${r.error ? t.loadError : g.noIncidents30d}</div>`}
       ${all ? html`<a class="all-inc" href=${all} target="_blank" rel="noopener noreferrer">${g.allIncidents}${r.total > rows.length ? ` (${r.total})` : ""}${icon(ICONS.open)}</a>` : nothing}

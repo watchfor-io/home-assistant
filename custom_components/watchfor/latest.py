@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from .api import WatchForError
 from .const import DOMAIN
 from .coordinator import WatchForConfigEntry
-from .history import DATA_BUDGET, FETCHES_PER_MINUTE
+from .history import spend_budget
 
 DATA_LATEST_CACHE: Final = f"{DOMAIN}_latest_cache"
 LATEST_TTL: Final = 60.0
@@ -299,15 +299,13 @@ async def async_get_latest(
         cache.move_to_end(key)
         return hit[1]
 
-    budget: list[float] = hass.data.setdefault(DATA_BUDGET, [])
-    budget[:] = [t for t in budget if now_mono - t < 60]
-    if len(budget) >= FETCHES_PER_MINUTE:
+    # A person opened it: the whole budget (history.BACKGROUND_SHARE).
+    if (wait := spend_budget(hass, on_demand=True)) is not None:
         return {
             "monitor_id": monitor_id,
             "error": "rate_limited",
-            "retry_after": round(60 - (now_mono - budget[0])),
+            "retry_after": wait,
         }
-    budget.append(now_mono)
     try:
         body = await entry.runtime_data.client.get_monitor_detail(monitor_id)
     except WatchForError as err:

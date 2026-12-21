@@ -60,9 +60,8 @@ const phraseOf = (w: WfWatch, lang: string, withIncident = true): { b: Base; p: 
   return { b, p: itemPhrase(i, ctx), name: i.name };
 };
 
-/** Each surface as the panel says it: the hero's sentence (headOne), its Needs attention row, Open incidents, the tile. */
+/** Each surface as the panel says it: a name with its phrase, its Needs attention row, Open incidents, the tile. */
 const onEvery = (p: ItemPhrase, name: string, lang: string) => ({
-  hero: strings(lang).headOne(name, phraseOn("hero", p, lang)),
   heroList: namedPhrase(name, phraseOn("hero", p, lang)),
   attentionRow: phraseOn("attentionRow", p, lang),
   incidentRow: phraseOn("incidentRow", p, lang),
@@ -106,9 +105,6 @@ describe("a name at the start of a phrase stays as written on every surface", ()
         expect(p.named).toBe(true);
         const on = onEvery(p, name, lang);
         for (const s of ["attentionRow", "incidentRow", "watchTile"] as const) expect(on[s], s).toBe(c.phrase);
-        // The hero: "1 problem: Phone battery — iPhone battery: low" (German's dash is its own).
-        expect(on.hero.endsWith(` ${c.phrase}`), on.hero).toBe(true);
-        expect(on.hero).toContain(name);
         expect(on.heroList).toBe(`${name} — ${c.phrase}`);
         // Never the capital the review found ("IPhone", "EBike", "Kitchen").
         for (const text of Object.values(on)) expect(text).not.toMatch(/IPhone|EBike|Kitchen leak sensor/);

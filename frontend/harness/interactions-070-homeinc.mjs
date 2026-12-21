@@ -32,10 +32,12 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
   const row = devRow(pg);
   check("Device health shows its incident on the home's monitor: 'Incident open · Acknowledged'", /Incident open\s·\sAcknowledged/.test(await text(row)), (await text(row)).slice(0, 120));
   check("…no Acknowledge on it (someone is on it)", (await row.getByRole("button", { name: /^Acknowledge/ }).count()) === 0);
-  check("…the hero says so, on its item", /Device health — [^(]+\(someone's on it\)/.test(await text(card(pg, 0).locator(".subline"))), await text(card(pg, 0).locator(".subline")));
+  // 0.7.3 (owner, variant A1): the hero a status only; the incident's state is on its row (above).
+  check("…the hero a status, no names", !/Device health/.test(await text(card(pg, 0).locator(".headline"))) && (await card(pg, 0).locator(".subline").count()) === 0, await text(card(pg, 0).locator(".headline")));
   const pulse = (await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "";
   check("…the pulse is calm (no ping): nothing nobody's on", !pulse.includes("ping"), pulse);
-  check("Open incidents: 'Device health · acknowledged'", /Device health · acknowledged/.test(await text(kpi(pg, "Open incidents"))), await text(kpi(pg, "Open incidents")));
+  // 0.7.3 (variant A1): the tile counts, never names.
+  check("Open incidents: '1 open · all acknowledged'", /1 open/.test(await text(kpi(pg, "Open incidents"))) && /all acknowledged/.test(await text(kpi(pg, "Open incidents"))) && !/Device health/.test(await text(kpi(pg, "Open incidents"))), await text(kpi(pg, "Open incidents")));
   const inc = card(pg, 1).locator(".inc-row").first();
   check("the incident reads 'Linden Cottage · Device health' (the home, then the watch), never 'Monitors › …'", (await text(inc.locator(".inc-src"))) === "Linden Cottage · Device health" && !/Monitors ›/.test(await text(inc)), await text(inc.locator(".inc-src")));
   await pg.close();
@@ -47,8 +49,10 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
   const row = devRow(pg);
   check("not acknowledged: 'Incident open · Not acknowledged'", /Incident open\s·\sNot acknowledged/.test(await text(row)));
   check("…the pulse pings", ((await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "").includes("ping"));
-  const ack = row.getByRole("button", { name: /^Acknowledge/ });
-  check("…with Acknowledge", (await ack.count()) === 1);
+  // 0.7.3 (owner): Acknowledge lives only in Open incidents; the row has its chip.
+  check("…no Acknowledge on the row (it is in Open incidents)", (await row.getByRole("button", { name: /^Acknowledge/ }).count()) === 0);
+  const ack = card(pg, 1).locator(".inc-row").first().getByRole("button", { name: /^Acknowledge/ });
+  check("…Acknowledge in Open incidents", (await ack.count()) === 1);
   await ack.click();
   await pg.waitForTimeout(1000);
   const sent = await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.filter((s) => s.service === "acknowledge_incident").map((s) => s.data.incident_id));
@@ -61,8 +65,8 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
 {
   const pg = await open("variant=homeinc-open&lang=lt");
   const row = card(pg, 2).locator(".att-panel li.att-row", { hasText: "Prietaisų būklė" }).first();
-  const ack = row.getByRole("button", { name: /^Perimti/ });
-  check("lt: 'Prietaisų būklė' (its check: 'Devices offline') keeps its incident and Acknowledge", (await row.count()) === 1 && (await ack.count()) === 1, (await text(row)).slice(0, 120));
+  const ack = card(pg, 1).locator(".inc-row").first().getByRole("button", { name: /^Perimti/ });
+  check("lt: 'Prietaisų būklė' (its check: 'Devices offline') keeps its incident chip; Acknowledge in Open incidents", (await row.count()) === 1 && (await row.locator("button.chip.go-inc").count()) === 1 && (await ack.count()) === 1, (await text(row)).slice(0, 120));
   await ack.click();
   await pg.waitForTimeout(1000);
   const sent = await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.filter((s) => s.service === "acknowledge_incident").map((s) => s.data.incident_id));
@@ -110,7 +114,7 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
   const link = note.getByRole("link", { name: "Open WatchFor" });
   check("…linking to the Homes page in WatchFor, in a new tab", (await link.getAttribute("href")) === "https://watchfor.io/dashboard/organization/homes" && (await link.getAttribute("target")) === "_blank" && /noopener/.test((await link.getAttribute("rel")) ?? ""));
   check("…this home's own incident still names its watch", (await text(card(pg, 1).locator(".inc-row").first().locator(".inc-src"))) === "Linden Cottage · Device health");
-  check("…and only this home's incident counts", /^Open incidents 1 open Device health · acknowledged$/.test(await text(kpi(pg, "Open incidents"))), await text(kpi(pg, "Open incidents")));
+  check("…and only this home's incident counts", /^Open incidents 1 open all acknowledged$/.test(await text(kpi(pg, "Open incidents"))), await text(kpi(pg, "Open incidents")));
   await pg.close();
   for (const [lang, want] of [
     ["lt", "2 kiti šios organizacijos namai turi problemų"],

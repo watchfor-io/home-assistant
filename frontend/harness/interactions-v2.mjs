@@ -28,7 +28,8 @@ const headline = (await card(0).locator(".headline").textContent()) ?? "";
 // 0.7 QA: the incident's state sits on its item ("someone's on it").
 // QA 0.7.1 (real shapes): Device health is always a warning (heartbeats._severity), never "1 problem".
 const heroText = ((await card(0).locator(".headline").evaluate((e) => e.parentElement?.parentElement?.innerText)) ?? "").replace(/\s+/g, " ");
-check("hero headline names the problem and its incident", /2 need attention/.test(headline) && /Device health — 23 devices offline · 3 low batteries \(someone's on it\)/.test(heroText), heroText);
+// 0.7.3 (owner, variant A1): a status only, no names; the incident's state is on its row in Needs attention.
+check("hero says a status, no names: Degraded (only warnings)", /Degraded$/.test(headline.trim()) && !/Device health|Shop/.test(heroText), heroText);
 // 0.7: the home's incident is the failing watch's (its rule carries the check's name), acknowledged: calm amber.
 check("status pulse is calm amber with a text label", (await card(0).locator(".pulse.s-warning").getAttribute("aria-label")) === "Needs attention");
 check("open incidents list shows the incident, its source (the home · the watch) and state", /Maple Street · Device health/.test((await card(1).locator(".inc-row").textContent()) ?? "") && !/Monitors ›/.test((await card(1).locator(".inc-row").textContent()) ?? "") && /Acknowledged/.test((await card(1).locator(".inc-row").textContent()) ?? ""));
@@ -201,7 +202,7 @@ await p3.goto(`${base}?view=v2&scenario=owner&variant=foreign&push=0`);
 await p3.waitForFunction(() => window.__wf?.ready === true);
 await p3.waitForTimeout(500);
 const h3 = (await p3.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "";
-check("lone incident outside the dashboard: headline names it", /Incident open: Payments API: Down · not acknowledged/.test(h3), h3);
+check("lone incident outside the dashboard: counted, never named (0.7.3)", /1 problem$/.test(h3.trim()) && !/Payments/.test(h3), h3);
 check("…and the pulse is red", (await p3.locator("watchfor-panel-card").first().locator(".pulse.s-problem").count()) === 1);
 await p3.close();
 
@@ -261,13 +262,14 @@ await p3.close();
   await p8.goto(`${base}?view=v2&scenario=owner&variant=twoinc&push=0`);
   await p8.waitForFunction(() => window.__wf?.ready === true);
   await p8.waitForTimeout(600);
-  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => (c._config.parts ?? []).includes("attention")));
+  // 0.7.3 (owner): Resolve lives only in Open incidents.
+  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => c._config.part === "incidents" || (c._config.parts ?? []).includes("incidents")));
   const row = p8.locator("watchfor-panel-card").nth(idx);
-  await row.locator(".att-actions button", { hasText: /^Resolve$/ }).first().click();
+  await row.locator(".inc-side button", { hasText: /^Resolve$/ }).first().click();
   await p8.waitForTimeout(300);
-  check("(setup) confirm open in the attention row", await row.locator("watchfor-confirm dialog").evaluate((d) => d.open));
-  // Data/filter change empties the row card while asking.
-  await p8.evaluate((i) => { const c = [...document.querySelectorAll("watchfor-panel-card")][i]; c._vs = { query: "", filter: "incidents" }; }, idx);
+  check("(setup) confirm open in Open incidents", await row.locator("watchfor-confirm dialog").evaluate((d) => d.open));
+  // Data/filter change empties the card while asking.
+  await p8.evaluate((i) => { const c = [...document.querySelectorAll("watchfor-panel-card")][i]; c._vs = { query: "", filter: "expiring" }; }, idx);
   await p8.waitForTimeout(300);
   check("a card with an open confirmation stays visible", await row.evaluate((c) => !c.hasAttribute("hidden")));
   await row.locator("watchfor-confirm dialog").getByRole("button", { name: "Cancel" }).click();
@@ -659,7 +661,8 @@ await p2.close();
   const ps = await open("resolvedstill", "entry_demo:m:booking");
   const note = ps.locator(".still");
   check("after Resolve, the note says why it is still a problem", /Incident resolved · the check still fails — WatchFor opens a new incident if it continues/.test((await note.textContent()) ?? ""));
-  check("…and the headline says it too", /Incident resolved/.test((await ps.locator(".headline-block").textContent()) ?? ""));
+  // 0.7.3 (variant A1): the hero counts it; the note is on its row only.
+  check("…the headline counts it, the note stays on its row", /1 problem/.test((await ps.locator(".headline").textContent()) ?? "") && !/Incident resolved/.test((await ps.locator(".headline-block").textContent()) ?? ""));
   await ps.close();
 
   const pd = await open("allgood");
@@ -813,7 +816,8 @@ await p2.close();
   const incs = pg.locator("watchfor-panel-card").nth(1);
   check("only this home: no Acknowledge or Resolve anywhere", (await allButtons(pg, /^(Acknowledge|Resolve)/)) === 0);
   check("…the incidents panel says why, once", (await incs.locator(".access-note").count()) === 1 && (await text(incs.locator(".access-note"))) === "The WatchFor connection can change only this home.", await text(incs.locator(".access-note")));
-  check("…and so does Needs attention, once", (await pg.locator("watchfor-panel-card").nth(2).locator(".access-note").count()) === 1);
+  // 0.7.3 (owner): Acknowledge and Resolve live only in Open incidents, so Needs attention has nothing to explain.
+  check("…Needs attention says nothing of it (no actions there)", (await pg.locator("watchfor-panel-card").nth(2).locator(".access-note").count()) === 0);
   check("…Home Assistant's own actions stay (Add a watch, Edit watches)", (await pg.locator("watchfor-panel-card").nth(2).getByRole("button", { name: /Add a watch/ }).count()) === 1);
   await pg.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Website" }).first().click();
   await pg.waitForTimeout(500);

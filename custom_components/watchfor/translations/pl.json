@@ -62,7 +62,6 @@
           "suggestions": "Obserwuj także te z zewnątrz",
           "check_reachable": "Sprawdź, czy mój Home Assistant jest osiągalny z internetu",
           "show_monitors": "Pokaż moje monitory i serwery WatchFor w Home Assistant",
-          "sidebar_dashboard": "Pokaż WatchFor na pasku bocznym",
           "monitor_scope": "Które monitory"
         },
         "data_description": {
@@ -74,7 +73,6 @@
           "suggestions": "Gotowe obserwacje dla znalezionych czujników.",
           "check_reachable": "Jednorazowo wysyła twój adres internetowy do serwerów sprawdzających WatchFor, żeby go przetestowały. Zostaw wyłączone, jeśli wolisz tego nie robić.",
           "show_monitors": "Każdy monitor staje się urządzeniem z czujnikiem problemu, zdarzeniem incydentu, przełącznikiem wstrzymania i przyciskiem „Sprawdź teraz”.",
-          "sidebar_dashboard": "Dodaje panel WatchFor do paska bocznego. Tworzy się sam; możesz go edytować lub ukryć jak każdy panel.",
           "monitor_scope": "Liczba monitorów w twojej organizacji: {monitors}. Żeby Home Assistant działał szybko, pokazuj tylko monitory z tagiem home-assistant (problemy wszystkich monitorów i tak pojawią się na karcie WatchFor i w czujnikach)."
         },
         "sections": {
@@ -202,13 +200,13 @@
       "oauth_implementation_unavailable": "Logowanie przez WatchFor jest teraz niedostępne. Użyj klucza API."
     },
     "create_entry": {
-      "default": "WatchFor jest połączony.",
-      "created_home_more": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nUtworzono też:\n{created}\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_home": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_home_paused": "**{home}** jest w WatchFor, ale dom jest tam **wstrzymany**: żadne alerty nie wychodzą, dopóki go nie wznowisz ([otwórz dom]({home_url})). Do tego czasu przypomina o tym Ustawienia › Naprawy.\n\n[Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_no_home": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać. Home Assistant raz dziennie pyta WatchFor i dodaje ten dom, gdy Homes będzie dostępne; do tego czasu przypomina o tym uwaga w Ustawienia › Naprawy.\n\nUtworzono też:\n{created}\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_read_only": "Twoje monitory WatchFor są teraz w Home Assistant. Przy połączeniu tylko do odczytu WatchFor nie obserwuje tego domu z zewnątrz.\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
-      "created_home_blocked": "Tego domu nie ma w WatchFor: WatchFor odmówił jego dodania ({reason}). Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać. W Ustawienia › Naprawy możesz połączyć się ponownie jako właściciel lub administrator; Home Assistant też pyta ponownie raz dziennie.\n\nUtworzono też:\n{created}\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
+      "default": "WatchFor jest połączony.\n\n**Twój panel WatchFor:** otwórz [Ustawienia › Panele](/config/lovelace/dashboards), kliknij **Dodaj panel**, wybierz **WatchFor** i kliknij **Utwórz**. Zbuduje się sam z tego domu.",
+      "created_home_more": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\n**Twój panel WatchFor:** otwórz [Ustawienia › Panele](/config/lovelace/dashboards), kliknij **Dodaj panel**, wybierz **WatchFor** i kliknij **Utwórz**. Zbuduje się sam z tego domu.\n\nUtworzono też:\n{created}\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_home": "WatchFor obserwuje teraz **{home}** jako jeden dom: jedno połączenie i jeden raport ze wszystkich obserwacji. [Otwórz dom w WatchFor]({home_url}).\n\n**Twój panel WatchFor:** otwórz [Ustawienia › Panele](/config/lovelace/dashboards), kliknij **Dodaj panel**, wybierz **WatchFor** i kliknij **Utwórz**. Zbuduje się sam z tego domu.\n\nAlerty wysyła sam WatchFor, więc dochodzą nawet wtedy, gdy w domu nie ma prądu albo internetu. [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_home_paused": "**{home}** jest w WatchFor, ale dom jest tam **wstrzymany**: żadne alerty nie wychodzą, dopóki go nie wznowisz ([otwórz dom]({home_url})). Do tego czasu przypomina o tym Ustawienia › Naprawy.\n\n**Twój panel WatchFor:** otwórz [Ustawienia › Panele](/config/lovelace/dashboards), kliknij **Dodaj panel**, wybierz **WatchFor** i kliknij **Utwórz**. Zbuduje się sam z tego domu.\n\n[Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_no_home": "WatchFor Homes nie jest jeszcze dostępne dla Twojej organizacji – Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać. Home Assistant raz dziennie pyta WatchFor i dodaje ten dom, gdy Homes będzie dostępne; do tego czasu przypomina o tym uwaga w Ustawienia › Naprawy.\n\n**Twój panel WatchFor:** otwórz [Ustawienia › Panele](/config/lovelace/dashboards), kliknij **Dodaj panel**, wybierz **WatchFor** i kliknij **Utwórz**. Zbuduje się sam z tego domu.\n\nUtworzono też:\n{created}\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_read_only": "Twoje monitory WatchFor są teraz w Home Assistant. Przy połączeniu tylko do odczytu WatchFor nie obserwuje tego domu z zewnątrz.\n\n**Twój panel WatchFor:** otwórz [Ustawienia › Panele](/config/lovelace/dashboards), kliknij **Dodaj panel**, wybierz **WatchFor** i kliknij **Utwórz**. Zbuduje się sam z tego domu.\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**.",
+      "created_home_blocked": "Tego domu nie ma w WatchFor: WatchFor odmówił jego dodania ({reason}). Twoje obserwacje nadal działają w Home Assistant, ale WatchFor nie może Cię o nich powiadamiać. W Ustawienia › Naprawy możesz połączyć się ponownie jako właściciel lub administrator; Home Assistant też pyta ponownie raz dziennie.\n\n**Twój panel WatchFor:** otwórz [Ustawienia › Panele](/config/lovelace/dashboards), kliknij **Dodaj panel**, wybierz **WatchFor** i kliknij **Utwórz**. Zbuduje się sam z tego domu.\n\nUtworzono też:\n{created}\n\n[Otwórz WatchFor]({dashboard_url}). [Co opuszcza Twój dom]({privacy_url}).\n\nJeśli Home Assistant poprosi teraz o nazwanie urządzeń i wybór obszarów, możesz po prostu nacisnąć **Pomiń i zakończ**."
     }
   },
   "options": {
@@ -231,7 +229,7 @@
           "manage_watches": "Zmień regułę obserwacji albo ją usuń.",
           "presets": "Włącz lub wyłącz gotowe obserwacje.",
           "devices": "Które integracje obserwuje kondycja urządzeń, jakie pozostałości ignorować, koordynatory Zigbee.",
-          "monitors": "Które monitory WatchFor stają się tu urządzeniami oraz panel na pasku bocznym.",
+          "monitors": "Które monitory WatchFor stają się tu urządzeniami.",
           "ai": "Zapytaj asystenta AI „Co nie działa?” albo pozwól mu potwierdzać incydenty.",
           "advanced": "Czasy, progi, ignorowane urządzenia i co się dzieje po usunięciu integracji.",
           "gone": "Co robi obserwacja, gdy czujnik zostanie usunięty, przemianowany lub ponownie sparowany.",
@@ -370,13 +368,11 @@
           "monitor_scope": "Pokaż",
           "monitor_tags": "Tagi",
           "show_hosts": "Pokaż serwery (hosty)",
-          "sidebar_dashboard": "Pokaż WatchFor na pasku bocznym",
           "monitors_visible_to": "Kto widzi monitory i incydenty"
         },
         "data_description": {
           "monitor_tags": "Używane, gdy wyświetlane są tylko monitory z tagami.",
-          "sidebar_dashboard": "Panel WatchFor dodany przez tę integrację. Wyłączenie usuwa ten panel; panele utworzone przez ciebie nigdy nie są zmieniane.",
-          "monitors_visible_to": "Tylko administratorzy: inni użytkownicy Home Assistant i asystenci głosowi widzą na karcie WatchFor, w panelu na pasku bocznym i w Assist tylko stan twojego domu (obserwacje i ich stany), a dziennik i zdarzenia incydentów nie podają nazw monitorów. Home Assistant nie potrafi ukryć encji przed częścią użytkowników, więc urządzenia WatchFor pozostają widoczne dla wszystkich: każdy pokazany tu monitor i serwer oraz organizacja z nazwą, licznikami, zdarzeniami incydentów i kalendarzem konserwacji. „Żadne” wyżej usuwa monitory i serwery."
+          "monitors_visible_to": "Tylko administratorzy: inni użytkownicy Home Assistant i asystenci głosowi widzą na karcie WatchFor, w panelu WatchFor i w Assist tylko stan twojego domu (obserwacje i ich stany), a dziennik i zdarzenia incydentów nie podają nazw monitorów. Home Assistant nie potrafi ukryć encji przed częścią użytkowników, więc urządzenia WatchFor pozostają widoczne dla wszystkich: każdy pokazany tu monitor i serwer oraz organizacja z nazwą, licznikami, zdarzeniami incydentów i kalendarzem konserwacji. „Żadne” wyżej usuwa monitory i serwery."
         }
       },
       "ai": {

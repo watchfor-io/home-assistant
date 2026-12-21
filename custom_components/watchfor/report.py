@@ -308,6 +308,9 @@ CARD_KINDS: Final = {
     KIND_RESTARTS: "restarts",
     KIND_ERROR_SPIKE: "error_spike",
     KIND_ADDON_STOPPED: "addon_stopped",
+    # 0.7.3: a deadline missed ("Did not happen by 07:00"): the card words it in
+    # the user's language and time format from its time (``since``).
+    KIND_EVENT: "event_missing",
 }
 MAX_CARD_ITEMS: Final = 100
 

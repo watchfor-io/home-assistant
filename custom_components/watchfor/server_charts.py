@@ -24,7 +24,7 @@ from homeassistant.core import HomeAssistant
 from .api import Host, HostMetrics, HostSeries, WatchForError
 from .const import DOMAIN
 from .coordinator import WatchForConfigEntry
-from .history import DATA_BUDGET, FETCHES_PER_MINUTE
+from .history import spend_budget
 
 # What the card offers (WatchFor has 1h, 6h and 30d too).
 RANGES: Final = ("24h", "7d")
@@ -185,16 +185,14 @@ async def async_get_server_charts(
         cache.move_to_end(key)
         return hit[1]
 
-    budget: list[float] = hass.data.setdefault(DATA_BUDGET, [])
-    budget[:] = [t for t in budget if now_mono - t < 60]
-    if len(budget) >= FETCHES_PER_MINUTE:
+    # A person opened it: the whole budget (history.BACKGROUND_SHARE).
+    if (wait := spend_budget(hass, on_demand=True)) is not None:
         return {
             "host_id": host.id,
             "range": range_key,
             "error": "rate_limited",
-            "retry_after": round(60 - (now_mono - budget[0])),
+            "retry_after": wait,
         }
-    budget.append(now_mono)
     client = entry.runtime_data.client
     try:
         raw = await client.get_host_metrics(

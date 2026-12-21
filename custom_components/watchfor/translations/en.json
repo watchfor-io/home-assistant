@@ -62,7 +62,6 @@
           "suggestions": "Watch these from outside too",
           "check_reachable": "Check if my Home Assistant is reachable from the internet",
           "show_monitors": "Show my WatchFor monitors and hosts in Home Assistant",
-          "sidebar_dashboard": "Show WatchFor in the sidebar",
           "monitor_scope": "Which monitors"
         },
         "data_description": {
@@ -74,7 +73,6 @@
           "suggestions": "Ready-made watches for sensors we found.",
           "check_reachable": "Sends your internet address once to WatchFor's probes to test it. Leave it off if you prefer not to.",
           "show_monitors": "Each monitor becomes a device with a problem sensor, an incident event, a pause switch and a check-now button.",
-          "sidebar_dashboard": "Adds a WatchFor dashboard to the sidebar. It builds itself; you can edit or hide it like any dashboard.",
           "monitor_scope": "Your organization has {monitors} monitors. To keep Home Assistant fast, show only the monitors tagged home-assistant (problems from all monitors still appear in the WatchFor card and sensors)."
         },
         "sections": {
@@ -202,13 +200,13 @@
       "oauth_implementation_unavailable": "Sign-in with WatchFor isn't available right now. Use an API key instead."
     },
     "create_entry": {
-      "default": "WatchFor is connected.",
-      "created_home_more": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlso created:\n{created}\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
-      "created_home": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
-      "created_home_paused": "**{home}** is in WatchFor, but the home is **paused** there: no alerts go out until you resume it ([open the home]({home_url})). Settings › Repairs reminds you until then.\n\n[What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
-      "created_no_home": "WatchFor Homes isn't available for your organization yet — your watches still work in Home Assistant, but WatchFor can't alert you about them. Home Assistant asks WatchFor once a day and adds this home when Homes is available; a note in Settings › Repairs says so meanwhile.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
-      "created_read_only": "Your WatchFor monitors are now in Home Assistant. With a read-only connection WatchFor doesn't watch this home from outside.\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
-      "created_home_blocked": "This home isn't in WatchFor: WatchFor refused to add it ({reason}). Your watches still work in Home Assistant, but WatchFor can't alert you about them. Settings › Repairs offers to reconnect as an owner or admin; Home Assistant also asks again once a day.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
+      "default": "WatchFor is connected.\n\n**Your WatchFor dashboard:** open [Settings › Dashboards](/config/lovelace/dashboards), press **Add dashboard**, pick **WatchFor** and press **Create**. It builds itself from this home.",
+      "created_home_more": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\n**Your WatchFor dashboard:** open [Settings › Dashboards](/config/lovelace/dashboards), press **Add dashboard**, pick **WatchFor** and press **Create**. It builds itself from this home.\n\nAlso created:\n{created}\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_home": "WatchFor now watches **{home}** as one home: one connection and one report for every watch. [Open the home in WatchFor]({home_url}).\n\n**Your WatchFor dashboard:** open [Settings › Dashboards](/config/lovelace/dashboards), press **Add dashboard**, pick **WatchFor** and press **Create**. It builds itself from this home.\n\nAlerts are sent by WatchFor itself, so they still arrive when the power or the internet at home is down. [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_home_paused": "**{home}** is in WatchFor, but the home is **paused** there: no alerts go out until you resume it ([open the home]({home_url})). Settings › Repairs reminds you until then.\n\n**Your WatchFor dashboard:** open [Settings › Dashboards](/config/lovelace/dashboards), press **Add dashboard**, pick **WatchFor** and press **Create**. It builds itself from this home.\n\n[What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_no_home": "WatchFor Homes isn't available for your organization yet — your watches still work in Home Assistant, but WatchFor can't alert you about them. Home Assistant asks WatchFor once a day and adds this home when Homes is available; a note in Settings › Repairs says so meanwhile.\n\n**Your WatchFor dashboard:** open [Settings › Dashboards](/config/lovelace/dashboards), press **Add dashboard**, pick **WatchFor** and press **Create**. It builds itself from this home.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_read_only": "Your WatchFor monitors are now in Home Assistant. With a read-only connection WatchFor doesn't watch this home from outside.\n\n**Your WatchFor dashboard:** open [Settings › Dashboards](/config/lovelace/dashboards), press **Add dashboard**, pick **WatchFor** and press **Create**. It builds itself from this home.\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**.",
+      "created_home_blocked": "This home isn't in WatchFor: WatchFor refused to add it ({reason}). Your watches still work in Home Assistant, but WatchFor can't alert you about them. Settings › Repairs offers to reconnect as an owner or admin; Home Assistant also asks again once a day.\n\n**Your WatchFor dashboard:** open [Settings › Dashboards](/config/lovelace/dashboards), press **Add dashboard**, pick **WatchFor** and press **Create**. It builds itself from this home.\n\nAlso created:\n{created}\n\n[Open WatchFor]({dashboard_url}). [What leaves your home]({privacy_url}).\n\nIf Home Assistant now asks you to name devices and pick areas, you can just press **Skip and finish**."
     }
   },
   "options": {
@@ -231,7 +229,7 @@
           "manage_watches": "Change a watch's rule or remove it.",
           "presets": "Turn the ready-made watches on or off.",
           "devices": "Which integrations device health watches, leftovers to ignore, Zigbee coordinators.",
-          "monitors": "Which WatchFor monitors become devices here, and the sidebar dashboard.",
+          "monitors": "Which WatchFor monitors become devices here.",
           "ai": "Ask an AI assistant “What's down?” or let it acknowledge incidents.",
           "advanced": "Timings, thresholds, ignored devices and what happens on removal.",
           "gone": "What a watch does when a sensor is deleted, renamed or re-paired.",
@@ -370,13 +368,11 @@
           "monitor_scope": "Show",
           "monitor_tags": "Tags",
           "show_hosts": "Show servers (hosts)",
-          "sidebar_dashboard": "Show WatchFor in the sidebar",
           "monitors_visible_to": "Who sees monitors and incidents"
         },
         "data_description": {
           "monitor_tags": "Used when showing tagged monitors only.",
-          "sidebar_dashboard": "The WatchFor dashboard this integration added. Turning it off removes that dashboard; dashboards you made yourself are never touched.",
-          "monitors_visible_to": "Administrators only: other Home Assistant users, and voice, see only your home's health (the watches and their states) in the WatchFor card, the sidebar dashboard and Assist, and the logbook and incident events name no monitor. Home Assistant can't hide entities from some users, so WatchFor's devices stay visible to everyone: each monitor and server shown here, and the organization with its name, counts, incident events and maintenance calendar. “None” above removes the monitors and servers."
+          "monitors_visible_to": "Administrators only: other Home Assistant users, and voice, see only your home's health (the watches and their states) in the WatchFor card, the WatchFor dashboard and Assist, and the logbook and incident events name no monitor. Home Assistant can't hide entities from some users, so WatchFor's devices stay visible to everyone: each monitor and server shown here, and the organization with its name, counts, incident events and maintenance calendar. “None” above removes the monitors and servers."
         }
       },
       "ai": {

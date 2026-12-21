@@ -13,6 +13,15 @@ export interface OpenIncident {
   url?: string | null;
 }
 
+/**
+ * 0.7.3, the card's own (never sent): a watch's incident on one of its checks known by key is shown as the card's words
+ * (`title`, see incident-lead.ts); WatchFor's title is kept in `wf_title`, and `lead` says where `title` came from.
+ */
+export interface ShownIncident extends OpenIncident {
+  wf_title?: string | null;
+  lead?: "label" | "reason" | null;
+}
+
 /** One open incident of the organization (`entries[].incidents`, integration 0.2.1+). */
 export interface WfIncident {
   id: string | number;
@@ -23,6 +32,15 @@ export interface WfIncident {
   rule_name?: string | null;
   /** 0.7+ (QA): the home check it is about, by key (matched in any language). */
   check_key?: string | null;
+  /**
+   * 0.7.3 review: `reason` is the home's own words for its check (the card may lead with them); false for WatchFor's
+   * fixed English ("Sensors gone from Home Assistant", its fallback, a private home's counts).
+   */
+  home_words?: boolean | null;
+  /** 0.7.3 QA: the language its title and reason are in (Home Assistant's); the card names it in the user's when it differs. */
+  lang?: string | null;
+  /** 0.7.3 QA: a "must happen by" watch's incident: the deadline it missed ("06:00"), worded by the card. */
+  missed_time?: string | null;
   severity?: string | null;
   acknowledged?: boolean | null;
   started_at?: string | null;

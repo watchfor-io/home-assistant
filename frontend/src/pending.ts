@@ -37,6 +37,10 @@ export const PENDING_CODES = [
   "zigbee_away",
   // 0.7.2 QA (card only, WatchFor is told OK): the Zigbee coordinator watch leaves out every coordinator there is.
   "none_selected",
+  // 0.7.3 (card only, WatchFor is told "zigbee_waiting"): it covers only a ZHA that hasn't run since Home Assistant
+  // started, past the start's hold: grey "Not running", never an endless "Checking". Not an outage (a leftover ZHA
+  // entry reads the same), so settled: it never holds "All good" back.
+  "zha_not_run",
 ] as const;
 
 type PendingWatch = Pick<
@@ -45,7 +49,7 @@ type PendingWatch = Pick<
 >;
 
 /** Not judged and not about to be: these never end on their own, so they never read "checking". */
-const SETTLED: ReadonlySet<string> = new Set(["schedule", "nothing_to_check", "sensors_gone", "waiting_for_sensor", "no_home", "waiting_for_slot", "none_selected"]);
+const SETTLED: ReadonlySet<string> = new Set(["schedule", "nothing_to_check", "sensors_gone", "waiting_for_sensor", "no_home", "waiting_for_slot", "none_selected", "zha_not_run"]);
 
 /**
  * 0.7.1 QA batch 10: not checked while a Zigbee bridge is away (past its grace). Not settled: Home health, the hero and

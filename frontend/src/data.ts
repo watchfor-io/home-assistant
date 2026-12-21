@@ -297,6 +297,51 @@ interface HistoryCacheEntry {
   until: number;
   value?: HistoryPayload | null;
   pending?: Promise<HistoryPayload | null>;
+  /** 0.7.3: the pending read is a person's (on demand), not a card's bars. */
+  demand?: boolean;
+  /** 0.7.3: the last answer was "rate_limited" (what it keeps is older or nothing). */
+  limited?: boolean;
+}
+
+/* ------------------------------------------------------------------ */
+/* 0.7.3: what a person opens comes first. The integration lets a card's page-load bars use part of the minute's
+ * fetches (history.BACKGROUND_SHARE) and what a person opened (a server's charts, a check's details, a dialog's
+ * history, a watch's incidents) all of it. If that still has to wait, it waits out the few seconds and asks again by
+ * itself, in its loading state: never an error box after one click (the owner's "Many charts were read in the last
+ * minute" on a big dashboard). */
+
+/** An answer's wait: seconds until it may ask again when it says "rate_limited", else null. */
+export function waitOf(v: { error?: string | null; retry_after?: number | null } | null | undefined): number | null {
+  if (!v || v.error !== "rate_limited") return null;
+  const n = typeof v.retry_after === "number" && Number.isFinite(v.retry_after) ? Math.round(v.retry_after) : 60;
+  return Math.min(60, Math.max(1, n));
+}
+
+export interface AskWaitingOpts {
+  /** Still wanted (the same dialog, the same item): when not, it stops asking. */
+  alive: () => boolean;
+  /** Told when it starts waiting, with when it asks again (ms epoch): a countdown. */
+  onWait?: (until: number) => void;
+  /** How many waits at most (then the last answer stands: a real error). */
+  tries?: number;
+  /** For tests. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const sleepMs = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
+
+/** Ask; on a short "rate_limited", wait it out and ask again (at most `tries` times) while still wanted. */
+export async function askWaiting<T extends { error?: string | null; retry_after?: number | null } | null>(ask: () => Promise<T>, opts: AskWaitingOpts): Promise<T> {
+  let v = await ask();
+  for (let n = 0; n < (opts.tries ?? 3); n++) {
+    const secs = waitOf(v);
+    if (secs === null || !opts.alive()) return v;
+    opts.onWait?.(Date.now() + secs * 1000);
+    await (opts.sleep ?? sleepMs)(secs * 1000);
+    if (!opts.alive()) return v;
+    v = await ask();
+  }
+  return v;
 }
 
 const historyCache = new Map<string, HistoryCacheEntry>();
@@ -326,27 +371,40 @@ export function historyRefreshIn(monitorId: string, range: HistoryRange = "24h",
   return hit ? Math.max(0, hit.until - now) : 0;
 }
 
+/**
+ * A monitor's history. `onDemand` (0.7.3): a dialog a person opened asks, with the whole minute's budget; a short
+ * "rate_limited" then comes back as that answer (error + retry_after) for askWaiting, never as the bars' "nothing".
+ */
 export function fetchHistory(
   hass: HomeAssistant,
   monitorId: string,
   entryId?: string,
   range: HistoryRange = "24h",
   now = Date.now(),
+  opts: { onDemand?: boolean } = {},
 ): Promise<HistoryPayload | null> {
   if (historyUnsupported) return Promise.resolve(null);
+  const onDemand = opts.onDemand === true;
   const key = historyKey(monitorId, range);
   const hit = historyCache.get(key);
-  if (hit?.pending) return hit.pending;
-  if (hit && hit.value !== undefined && now < hit.until) return Promise.resolve(hit.value);
+  if (hit?.pending) {
+    if (!onDemand || hit.demand) return hit.pending;
+    // A card's bar is being read: when its share was spent, the person's own read follows at once.
+    return hit.pending.then((v) => (historyCache.get(key)?.limited ? fetchHistory(hass, monitorId, entryId, range, Date.now(), opts) : v));
+  }
+  if (hit && hit.value !== undefined && now < hit.until && !(onDemand && hit.limited)) return Promise.resolve(hit.value);
   const msg: Record<string, unknown> = { type: "watchfor/history", monitor_id: monitorId, range };
   if (entryId) msg.entry_id = entryId;
+  if (onDemand) msg.on_demand = true;
   const keep = hit?.value;
   const pending = hass.callWS<HistoryPayload>(msg).then(
     (value) => {
       if (value && value.error) {
         // Rate limited (or the API failed): keep what we had, try again later.
-        const retry = value.error === "rate_limited" && typeof value.retry_after === "number" ? value.retry_after * 1000 : 60_000;
-        historyCache.set(key, { until: Date.now() + Math.max(5_000, retry), value: keep ?? null });
+        const limited = value.error === "rate_limited";
+        const retry = limited && typeof value.retry_after === "number" ? value.retry_after * 1000 : 60_000;
+        historyCache.set(key, { until: Date.now() + Math.max(5_000, retry), value: keep ?? null, limited });
+        if (limited && onDemand) return value;
         return keep ?? null;
       }
       historyCache.set(key, { until: Date.now() + HISTORY_TTL_MS, value: value ?? null });
@@ -360,7 +418,7 @@ export function fetchHistory(
   );
   // Keep the cache bounded: re-insert as newest, drop the oldest (Map keeps insertion order).
   historyCache.delete(key);
-  historyCache.set(key, { until: hit?.until ?? 0, value: keep, pending });
+  historyCache.set(key, { until: hit?.until ?? 0, value: keep, pending, demand: onDemand });
   while (historyCache.size > HISTORY_MAX_ENTRIES) {
     const oldest = historyCache.keys().next().value;
     if (oldest === undefined) break;
@@ -408,6 +466,11 @@ export function fetchLatest(hass: HomeAssistant, monitorId: string, entryId?: st
   if (entryId) msg.entry_id = entryId;
   const pending = hass.callWS<LatestPayload>(msg).then(
     (value) => {
+      // 0.7.3: a short wait comes back as it is (askWaiting asks again); nothing kept for it.
+      if (waitOf(value) !== null) {
+        latestCache.delete(monitorId);
+        return value;
+      }
       const ok = value && !value.error ? value : null;
       latestCache.set(monitorId, { until: Date.now() + (ok ? LATEST_TTL_MS : 15_000), value: ok });
       return ok;

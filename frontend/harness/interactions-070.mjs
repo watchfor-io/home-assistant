@@ -171,11 +171,12 @@ for (const [lang, word] of [
   await pg.waitForTimeout(150);
   const generic = /integrations? failing|\b\d+ problems?\b(?! ·)/;
   const head = await text(card(pg, 0).locator(".headline"));
-  check("the headline names them in their own words", head.includes("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours") && !/integration failing/.test(head), head);
+  // 0.7.3 (owner, variant A1): the hero a status and a count only; their own words are in Needs attention (below).
+  check("the headline: a status, no names (Degraded)", head.endsWith("Degraded") && !/Recorder|integration failing/.test(head), head);
   const tile = card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" });
   const sub = await text(tile.locator(".k-sub"));
-  // QA 0.7.1 batch 9 (one phrase): named as the hero names it ("System health — …").
-  check("the Home health tile's line too", sub === "System health — Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", sub);
+  // 0.7.3 (variant A1): the tile counts only.
+  check("the Home health tile counts, never names", /^\d+ watches$/.test(sub), sub);
   const wtile = await text(hh.locator('button.wtile[data-watch="system_health"] .ws'));
   check("…and System health's own tile", wtile === "Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", wtile);
   const row = await text(card(pg, 2).locator(".att-row", { hasText: "System health" }).first());

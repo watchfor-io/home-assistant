@@ -84,7 +84,7 @@ CONF
   podman run -d --name "${MOSQ}" --pod "${POD}" \
     -v "${RUN_DIR}/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" \
     --entrypoint /lib/ld-musl-x86_64.so.1 "${MOSQ_IMAGE}" /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf >/dev/null
-  podman run -d --name "${MOCK}" --pod "${POD}" -e MOCK_PORT=18080 \
+  podman run -d --name "${MOCK}" --pod "${POD}" -e MOCK_PORT=18080 -e MOCK_ORG_NAME="${E2E_ORG_NAME:-Load test}" \
     -v "${REPO_DIR}/scripts:/scripts:ro" -v "${E2E_DIR}/mock:/e2e:ro" \
     --entrypoint python3 "${HA_IMAGE}" /e2e/e2e_mock.py >/dev/null
   local mounts=(-v "${RUN_DIR}/ha-config:/config" -v "${E2E_COMPONENT:-${REPO_DIR}/custom_components/watchfor}:/config/custom_components/watchfor:ro")

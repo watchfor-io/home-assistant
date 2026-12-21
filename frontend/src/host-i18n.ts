@@ -4,6 +4,7 @@
  * back to English instead of failing the build.
  */
 
+import { clockOr } from "./format";
 import { glueDict } from "./nbsp";
 
 export interface HostStrings {
@@ -172,7 +173,7 @@ const de: Partial<HostStrings> = {
   database: "Datenbank",
   updated: (ago) => `aktualisiert ${ago}`,
   last24h: "24 Std.",
-  peak: (pct, time) => `Spitze ${pct} um ${time}`,
+  peak: (pct, time) => `Spitze ${pct} ${clockOr(time, "um", "am")}`,
   usedOf: (used, total) => `${used} von ${total} belegt`,
   freeOf: (free, total) => `${free} von ${total} frei`,
   dbSize: (size) => `Datenbank ${size}`,
@@ -222,7 +223,7 @@ const nl: Partial<HostStrings> = {
   database: "Database",
   updated: (ago) => `bijgewerkt ${ago}`,
   last24h: "24 u",
-  peak: (pct, time) => `piek ${pct} om ${time}`,
+  peak: (pct, time) => `piek ${pct} ${clockOr(time, "om", "op")}`,
   usedOf: (used, total) => `${used} van ${total} in gebruik`,
   freeOf: (free, total) => `${free} vrij van ${total}`,
   dbSize: (size) => `database ${size}`,
@@ -272,7 +273,7 @@ const fr: Partial<HostStrings> = {
   database: "Base de données",
   updated: (ago) => `mis à jour ${ago}`,
   last24h: "24 h",
-  peak: (pct, time) => `pic ${pct} à ${time}`,
+  peak: (pct, time) => `pic ${pct} ${clockOr(time, "à", "le")}`,
   usedOf: (used, total) => `${used} utilisés sur ${total}`,
   freeOf: (free, total) => `${free} libres sur ${total}`,
   dbSize: (size) => `base de données ${size}`,
@@ -322,7 +323,7 @@ const pl: Partial<HostStrings> = {
   database: "Baza danych",
   updated: (ago) => `zaktualizowano ${ago}`,
   last24h: "24 h",
-  peak: (pct, time) => `szczyt ${pct} o ${time}`,
+  peak: (pct, time) => `szczyt ${pct} ${clockOr(time, "o", "")}`,
   usedOf: (used, total) => `zajęte ${used} z ${total}`,
   freeOf: (free, total) => `wolne ${free} z ${total}`,
   dbSize: (size) => `baza danych ${size}`,
@@ -372,7 +373,7 @@ const es: Partial<HostStrings> = {
   database: "Base de datos",
   updated: (ago) => `actualizado ${ago}`,
   last24h: "24 h",
-  peak: (pct, time) => `pico ${pct} a las ${time}`,
+  peak: (pct, time) => `pico ${pct} ${clockOr(time, "a las", "el")}`,
   usedOf: (used, total) => `${used} de ${total} en uso`,
   freeOf: (free, total) => `${free} libres de ${total}`,
   dbSize: (size) => `base de datos ${size}`,
@@ -422,7 +423,7 @@ const pt: Partial<HostStrings> = {
   database: "Base de dados",
   updated: (ago) => `atualizado ${ago}`,
   last24h: "24 h",
-  peak: (pct, time) => `pico ${pct} às ${time}`,
+  peak: (pct, time) => `pico ${pct} ${clockOr(time, "às", "a")}`,
   usedOf: (used, total) => `${used} de ${total} em uso`,
   freeOf: (free, total) => `${free} livres de ${total}`,
   dbSize: (size) => `base de dados ${size}`,
@@ -468,6 +469,7 @@ const ptBR: Partial<HostStrings> = {
   ...pt,
   tile: "Host",
   title: "Host do Home Assistant",
+  peak: (pct, time) => `pico ${pct} ${clockOr(time, "às", "em")}`,
   database: "Banco de dados",
   dbSize: (size) => `banco de dados ${size}`,
   alertFor: (pct, time) => `Alerta em ≥ ${pct} por ${time}`,

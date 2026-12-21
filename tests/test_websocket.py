@@ -327,6 +327,9 @@ async def test_status_payload(
             "rule_name": "Status code",
             # Not a home check's rule: no key.
             "check_key": None,
+            "home_words": False,
+            "lang": "en",
+            "missed_time": None,
             "severity": "critical",
             "acknowledged": False,
             "started_at": entry["incidents"][0]["started_at"],
@@ -713,10 +716,12 @@ async def test_history_titles_count_against_the_budget(
         _listed_incidents,
     )
 
-    budget = [time.monotonic()] * FETCHES_PER_MINUTE
-    hass.data[DATA_BUDGET] = budget
+    hass.data[DATA_BUDGET] = [time.monotonic()] * FETCHES_PER_MINUTE
     mock_client.list_incidents.reset_mock()
-    assert await _listed_incidents(hass, loaded, "mon_api", budget) == {}
+    for on_demand in (False, True):
+        assert (
+            await _listed_incidents(hass, loaded, "mon_api", on_demand=on_demand) == {}
+        )
     mock_client.list_incidents.assert_not_awaited()
 
 
@@ -726,7 +731,7 @@ async def test_history_errors_and_budget(
     mock_client: MockClient,
     hass_ws_client: WebSocketGenerator,
 ) -> None:
-    """Errors are returned as data; at most 20 fetches a minute."""
+    """Errors are returned as data; a card's bars at most 14 fetches a minute (0.7.3)."""
     client = await hass_ws_client(hass)
     mock_client.get_monitor_uptime.side_effect = [
         WatchForError("nope", code="forbidden"),
@@ -741,7 +746,7 @@ async def test_history_errors_and_budget(
 
     mock_client.get_monitor_uptime.side_effect = None
     mock_client.get_monitor_uptime.return_value = {}
-    for n in range(18):
+    for n in range(12):
         await client.send_json_auto_id(
             {"type": "watchfor/history", "monitor_id": f"m{n}"}
         )
@@ -991,3 +996,64 @@ async def test_payload_names_the_watches_over_the_limit(
         "limit": "64",
         "watches": "Room 64, Room 65",
     }
+
+
+async def test_what_a_person_opens_finds_room(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    mock_client: MockClient,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """A big dashboard's bars spend their share; a dialog's fetches still load (0.7.3).
+
+    The owner's dashboard spent the whole minute on 24 h bars and the one
+    server they clicked said "Many charts were read in the last minute". The
+    bars may use 14 of the 20; what a person opens the rest, never more than
+    the 20 in all.
+    """
+    from custom_components.watchfor.history import (  # noqa: PLC0415
+        BACKGROUND_SHARE,
+        DATA_BUDGET,
+        FETCHES_PER_MINUTE,
+    )
+
+    hass.data[DATA_BUDGET] = []
+    client = await hass_ws_client(hass)
+    mock_client.get_monitor_uptime.return_value = {}
+    answers = []
+    for n in range(BACKGROUND_SHARE + 6):
+        await client.send_json_auto_id(
+            {"type": "watchfor/history", "monitor_id": f"bar{n}"}
+        )
+        answers.append((await client.receive_json())["result"])
+    assert sum("error" not in a for a in answers) == BACKGROUND_SHARE
+    assert {a["error"] for a in answers[BACKGROUND_SHARE:]} == {"rate_limited"}
+    assert all(0 < a["retry_after"] <= 60 for a in answers[BACKGROUND_SHARE:])
+    # The dialog's history and the latest check still load.
+    await client.send_json_auto_id(
+        {
+            "type": "watchfor/history",
+            "monitor_id": "mon_api",
+            "range": "30d",
+            "on_demand": True,
+        }
+    )
+    assert "error" not in (await client.receive_json())["result"]
+    await client.send_json_auto_id({"type": "watchfor/latest", "monitor_id": "mon_ssl"})
+    assert "error" not in (await client.receive_json())["result"]
+    # A burst of clicks still keeps to the total.
+    for n in range(FETCHES_PER_MINUTE):
+        await client.send_json_auto_id(
+            {
+                "type": "watchfor/history",
+                "monitor_id": f"d{n}",
+                "range": "7d",
+                "on_demand": True,
+            }
+        )
+        last = (await client.receive_json())["result"]
+    assert last["error"] == "rate_limited"
+    assert len(hass.data[DATA_BUDGET]) == FETCHES_PER_MINUTE
+    # A bar asked while the clicks fill the minute waits for its own share.
+    await client.send_json_auto_id({"type": "watchfor/history", "monitor_id": "late"})
+    assert (await client.receive_json())["result"]["error"] == "rate_limited"

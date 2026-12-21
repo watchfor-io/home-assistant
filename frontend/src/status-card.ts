@@ -14,10 +14,12 @@ import {
   noteTimeZones,
   numberLocale,
   prettyTarget,
+  profileTimes,
   relativeTime,
   toMillis,
 } from "./format";
 import { heldLine } from "./cant-check";
+import { missedDeadline, missedLine } from "./deadline";
 import { watchNames } from "./item-phrase";
 import { glueText } from "./nbsp";
 import { okMark } from "./status-words";
@@ -609,7 +611,11 @@ export class WatchforStatusCard extends LitElement {
       const held = this._held(i, false);
       if (held) return html`<span class="lead">${held}</span>`;
       // QA batch 10: a reading in the integration's words keeps its unit ("-5 °C"), display only.
-      return html`<span class="lead">${this._statusLabel(i)}</span>${i.w.reason ? html` · ${glueText(i.w.reason, watchNames(i.w))}` : nothing}`;
+      // 0.7.3: a missed deadline in the user's words and time format; the integration's times in the profile's format.
+      const missed = missedDeadline(i.w);
+      const missedAt = missed !== null ? clockTime(missed, this._hass?.locale, this._now) : null;
+      const reason = missedAt ? missedLine(this._lang, missedAt) : profileTimes(i.w.reason, this._hass?.locale, watchNames(i.w));
+      return html`<span class="lead">${this._statusLabel(i)}</span>${reason ? html` · ${glueText(reason, watchNames(i.w))}` : nothing}`;
     }
     const kind = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
     // 0.7.2 QA: some of it held by a Zigbee coordinator away: "Not checked: 6 of 7 (…)", never with a green tick.
@@ -667,13 +673,19 @@ export class WatchforStatusCard extends LitElement {
     const since = compactDuration(inc.started_at ?? null, this._now, t.durUnits);
     const busy = this._busy.has(String(inc.id));
     const canAck = !acked && !!this._hass?.user?.is_admin && changesWatchfor(this._snap.data?.entries ?? [], i.entryId);
+    // 0.7.3: a home check the card knows by key, in the card's words as on the dashboard (incident-lead.ts).
+    const names = i.kind === "watches" ? watchNames(i.w) : [];
+    // The reason is already the row's own line while the watch fails ("Failing · Hall door: open"): then the incident
+    // line is just "Incident · 4 min" (never the same words twice); once it is OK again, the line says what happened.
+    const saidAbove = inc.lead === "reason" && i.kind === "watches" && i.watchState === "failing";
+    const title = saidAbove ? t.incident : inc.title && inc.lead === "reason" ? glueText(profileTimes(inc.title, this._hass?.locale, [inc.wf_title ?? "", ...names], inc.started_at ?? undefined) ?? inc.title, names) : inc.title;
     return html`<div class="incident tone-${severityTone(i.severity === "ok" ? "warning" : i.severity)}">
       ${icon(ICONS.incident)}
-      <span class="itext"><span>${inc.title || t.incident}</span>${since ? html`<span class="since"> · ${since}</span>` : nothing}</span>
+      <span class="itext"><span>${title || t.incident}</span>${since ? html`<span class="since"> · ${since}</span>` : nothing}</span>
       ${acked ? html`<span class="chip">${icon(ICONS.check)}${t.acknowledged}</span>` : nothing}
       ${canAck
         ? html`<button class="btn" ?disabled=${busy} @click=${(e: Event) => this._acknowledge(e, i)}
-            aria-label=${`${t.acknowledge}: ${inc.title || i.name}`}>${busy ? t.acknowledging : t.acknowledge}</button>`
+            aria-label=${`${t.acknowledge}: ${title || i.name}`}>${busy ? t.acknowledging : t.acknowledge}</button>`
         : nothing}
     </div>`;
   }

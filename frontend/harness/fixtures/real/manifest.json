@@ -9,6 +9,7 @@
     "registry_ids": 12
   },
   "files": [
+    "dashboard_opened.json",
     "history_24h.json",
     "history_7d.json",
     "host_metrics_24h.json",
@@ -38,5 +39,8 @@
     "watches_update_restore.json",
     "watches_update_saved.json",
     "z2m_availability_dismiss.json"
-  ]
+  ],
+  "added_later": {
+    "dashboard_opened.json": "0.7.3: captured the same way against a real Home Assistant (2026.12.2) running feat/0.7.3, offline mock; scrubbed --generic-only (no names in it)"
+  }
 }

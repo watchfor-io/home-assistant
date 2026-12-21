@@ -62,7 +62,6 @@
           "suggestions": "Monitorizar também estes a partir do exterior",
           "check_reachable": "Verificar se o meu Home Assistant está acessível a partir da internet",
           "show_monitors": "Mostrar os meus monitores e servidores do WatchFor no Home Assistant",
-          "sidebar_dashboard": "Mostrar o WatchFor na barra lateral",
           "monitor_scope": "Que monitores"
         },
         "data_description": {
@@ -74,7 +73,6 @@
           "suggestions": "Monitorizações prontas para os sensores que encontrámos.",
           "check_reachable": "Envia uma vez o seu endereço de internet aos servidores de verificação do WatchFor para o testar. Deixe desmarcado se preferir não o fazer.",
           "show_monitors": "Cada monitor passa a ser um dispositivo com um sensor de problema, um evento de incidente, um interruptor de pausa e um botão «Verificar agora».",
-          "sidebar_dashboard": "Adiciona um painel do WatchFor à barra lateral. É criado automaticamente; pode editá-lo ou ocultá-lo como qualquer outro painel.",
           "monitor_scope": "A sua organização tem {monitors} monitores. Para manter o Home Assistant rápido, mostre apenas os monitores com a etiqueta home-assistant (os problemas de todos os monitores continuam a aparecer no cartão e nos sensores do WatchFor)."
         },
         "sections": {
@@ -202,13 +200,13 @@
       "oauth_implementation_unavailable": "O início de sessão com o WatchFor não está disponível de momento. Utilize uma chave da API."
     },
     "create_entry": {
-      "default": "O WatchFor está ligado.",
-      "created_home_more": "O WatchFor vigia agora **{home}** como uma só casa: uma ligação e um relatório para todas as verificações. [Abrir a casa no WatchFor]({home_url}).\n\nTambém foi criado:\n{created}\n\nOs alertas são enviados pelo próprio WatchFor, por isso chegam mesmo quando falha a eletricidade ou a internet em casa. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant lhe pedir agora para dar nomes a dispositivos e escolher divisões, pode simplesmente carregar em **Saltar e concluir**.",
-      "created_home": "O WatchFor vigia agora **{home}** como uma só casa: uma ligação e um relatório para todas as verificações. [Abrir a casa no WatchFor]({home_url}).\n\nOs alertas são enviados pelo próprio WatchFor, por isso chegam mesmo quando falha a eletricidade ou a internet em casa. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant lhe pedir agora para dar nomes a dispositivos e escolher divisões, pode simplesmente carregar em **Saltar e concluir**.",
-      "created_home_paused": "**{home}** está no WatchFor, mas a casa está **em pausa** lá: não sai nenhum alerta até a retomar ([abrir a casa]({home_url})). Até lá, Definições › Reparações lembra-o.\n\n[O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome a dispositivos e escolher áreas, pode simplesmente premir **Ignorar e concluir**.",
-      "created_no_home": "O WatchFor Homes ainda não está disponível para a sua organização – as suas verificações continuam a funcionar no Home Assistant, mas o WatchFor não o pode alertar sobre elas. O Home Assistant pergunta ao WatchFor uma vez por dia e adiciona esta casa quando o Homes estiver disponível; entretanto, uma nota em Definições › Reparações indica-o.\n\nTambém criado:\n{created}\n\n[Abrir o WatchFor]({dashboard_url}). [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher divisões, pode simplesmente premir **Ignorar e terminar**.",
-      "created_read_only": "Os seus monitores do WatchFor estão agora no Home Assistant. Com uma ligação só de leitura, o WatchFor não vigia esta casa a partir do exterior.\n\n[Abrir o WatchFor]({dashboard_url}). [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher áreas, pode simplesmente premir **Saltar e terminar**.",
-      "created_home_blocked": "Esta casa não está no WatchFor: o WatchFor recusou adicioná-la ({reason}). As suas verificações continuam a funcionar no Home Assistant, mas o WatchFor não o pode alertar sobre elas. Definições › Reparações propõe voltar a ligar como proprietário ou administrador; o Home Assistant também volta a perguntar uma vez por dia.\n\nTambém criado:\n{created}\n\n[Abrir o WatchFor]({dashboard_url}). [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher divisões, pode simplesmente premir **Ignorar e terminar**."
+      "default": "O WatchFor está ligado.\n\n**O seu painel WatchFor:** abra [Configuração › Painéis](/config/lovelace/dashboards), carregue em **Adicionar painel**, escolha **WatchFor** e carregue em **Criar**. Cria-se sozinho a partir desta casa.",
+      "created_home_more": "O WatchFor vigia agora **{home}** como uma só casa: uma ligação e um relatório para todas as verificações. [Abrir a casa no WatchFor]({home_url}).\n\n**O seu painel WatchFor:** abra [Configuração › Painéis](/config/lovelace/dashboards), carregue em **Adicionar painel**, escolha **WatchFor** e carregue em **Criar**. Cria-se sozinho a partir desta casa.\n\nTambém foi criado:\n{created}\n\nOs alertas são enviados pelo próprio WatchFor, por isso chegam mesmo quando falha a eletricidade ou a internet em casa. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant lhe pedir agora para dar nomes a dispositivos e escolher divisões, pode simplesmente carregar em **Saltar e concluir**.",
+      "created_home": "O WatchFor vigia agora **{home}** como uma só casa: uma ligação e um relatório para todas as verificações. [Abrir a casa no WatchFor]({home_url}).\n\n**O seu painel WatchFor:** abra [Configuração › Painéis](/config/lovelace/dashboards), carregue em **Adicionar painel**, escolha **WatchFor** e carregue em **Criar**. Cria-se sozinho a partir desta casa.\n\nOs alertas são enviados pelo próprio WatchFor, por isso chegam mesmo quando falha a eletricidade ou a internet em casa. [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant lhe pedir agora para dar nomes a dispositivos e escolher divisões, pode simplesmente carregar em **Saltar e concluir**.",
+      "created_home_paused": "**{home}** está no WatchFor, mas a casa está **em pausa** lá: não sai nenhum alerta até a retomar ([abrir a casa]({home_url})). Até lá, Definições › Reparações lembra-o.\n\n**O seu painel WatchFor:** abra [Configuração › Painéis](/config/lovelace/dashboards), carregue em **Adicionar painel**, escolha **WatchFor** e carregue em **Criar**. Cria-se sozinho a partir desta casa.\n\n[O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome a dispositivos e escolher áreas, pode simplesmente premir **Ignorar e concluir**.",
+      "created_no_home": "O WatchFor Homes ainda não está disponível para a sua organização – as suas verificações continuam a funcionar no Home Assistant, mas o WatchFor não o pode alertar sobre elas. O Home Assistant pergunta ao WatchFor uma vez por dia e adiciona esta casa quando o Homes estiver disponível; entretanto, uma nota em Definições › Reparações indica-o.\n\n**O seu painel WatchFor:** abra [Configuração › Painéis](/config/lovelace/dashboards), carregue em **Adicionar painel**, escolha **WatchFor** e carregue em **Criar**. Cria-se sozinho a partir desta casa.\n\nTambém criado:\n{created}\n\n[Abrir o WatchFor]({dashboard_url}). [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher divisões, pode simplesmente premir **Ignorar e terminar**.",
+      "created_read_only": "Os seus monitores do WatchFor estão agora no Home Assistant. Com uma ligação só de leitura, o WatchFor não vigia esta casa a partir do exterior.\n\n**O seu painel WatchFor:** abra [Configuração › Painéis](/config/lovelace/dashboards), carregue em **Adicionar painel**, escolha **WatchFor** e carregue em **Criar**. Cria-se sozinho a partir desta casa.\n\n[Abrir o WatchFor]({dashboard_url}). [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher áreas, pode simplesmente premir **Saltar e terminar**.",
+      "created_home_blocked": "Esta casa não está no WatchFor: o WatchFor recusou adicioná-la ({reason}). As suas verificações continuam a funcionar no Home Assistant, mas o WatchFor não o pode alertar sobre elas. Definições › Reparações propõe voltar a ligar como proprietário ou administrador; o Home Assistant também volta a perguntar uma vez por dia.\n\n**O seu painel WatchFor:** abra [Configuração › Painéis](/config/lovelace/dashboards), carregue em **Adicionar painel**, escolha **WatchFor** e carregue em **Criar**. Cria-se sozinho a partir desta casa.\n\nTambém criado:\n{created}\n\n[Abrir o WatchFor]({dashboard_url}). [O que sai da sua casa]({privacy_url}).\n\nSe o Home Assistant pedir agora para dar nome aos dispositivos e escolher divisões, pode simplesmente premir **Ignorar e terminar**."
     }
   },
   "options": {
@@ -231,7 +229,7 @@
           "manage_watches": "Alterar a regra de uma monitorização ou removê-la.",
           "presets": "Ativar ou desativar as monitorizações prontas a usar.",
           "devices": "Que integrações a Saúde dos dispositivos monitoriza, restos a ignorar, coordenadores Zigbee.",
-          "monitors": "Que monitores do WatchFor passam a ser dispositivos aqui, e o painel da barra lateral.",
+          "monitors": "Que monitores do WatchFor passam a ser dispositivos aqui.",
           "ai": "Pergunte a um assistente de IA «O que está a falhar?» ou deixe-o assumir incidentes.",
           "advanced": "Tempos, limites, dispositivos ignorados e o que acontece ao remover a integração.",
           "gone": "O que uma monitorização faz quando um sensor é eliminado, muda de nome ou é emparelhado de novo.",
@@ -370,13 +368,11 @@
           "monitor_scope": "Mostrar",
           "monitor_tags": "Etiquetas",
           "show_hosts": "Mostrar servidores (hosts)",
-          "sidebar_dashboard": "Mostrar o WatchFor na barra lateral",
           "monitors_visible_to": "Quem vê monitores e incidentes"
         },
         "data_description": {
           "monitor_tags": "Usadas quando só se mostram monitores com etiquetas.",
-          "sidebar_dashboard": "O painel do WatchFor que esta integração adicionou. Desativar remove esse painel; os painéis que criou nunca são alterados.",
-          "monitors_visible_to": "Apenas administradores: os outros utilizadores do Home Assistant e os assistentes de voz só veem o estado da sua casa (as monitorizações e os seus estados) no cartão do WatchFor, no painel da barra lateral e no Assist, e o registo e os eventos de incidentes não nomeiam nenhum monitor. O Home Assistant não consegue esconder entidades de alguns utilizadores, por isso os dispositivos do WatchFor continuam visíveis para todos: cada monitor e servidor mostrado aqui, e a organização com o nome, as contagens, os eventos de incidentes e o calendário de manutenção. «Nenhum» acima retira os monitores e os servidores."
+          "monitors_visible_to": "Apenas administradores: os outros utilizadores do Home Assistant e os assistentes de voz só veem o estado da sua casa (as monitorizações e os seus estados) no cartão do WatchFor, no painel do WatchFor e no Assist, e o registo e os eventos de incidentes não nomeiam nenhum monitor. O Home Assistant não consegue esconder entidades de alguns utilizadores, por isso os dispositivos do WatchFor continuam visíveis para todos: cada monitor e servidor mostrado aqui, e a organização com o nome, as contagens, os eventos de incidentes e o calendário de manutenção. «Nenhum» acima retira os monitores e os servidores."
         }
       },
       "ai": {

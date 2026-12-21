@@ -39,6 +39,7 @@ from .const import (
     SIGNAL_STATUS_UPDATED,
 )
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
+from .dashboard import async_dismiss_dashboard_tip
 from .device_automation import resolve_device
 from .device_trigger import available_triggers
 from .extras import TIP_IDS, upcoming_maintenance
@@ -110,6 +111,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_watch_incidents)
     websocket_api.async_register_command(hass, ws_dismiss_tip)
     websocket_api.async_register_command(hass, ws_host_metrics)
+    websocket_api.async_register_command(hass, ws_dashboard_opened)
 
 
 def _loaded_entries(
@@ -350,6 +352,14 @@ def build_entry_payload(
                 "rule_name": incident.rule_name,
                 # 0.7 QA: the home check it is about, by key (in any language).
                 "check_key": incident.check_key,
+                # 0.7.3 review: its reason is the home's own words (the card
+                # leads with them), never WatchFor's fixed English.
+                "home_words": runtime.heartbeats.home.home_words(incident),
+                # 0.7.3 QA: the language its title and reason are in (the
+                # card names it in the user's when theirs differs), and the
+                # deadline a "must happen by" watch's incident missed.
+                "lang": lang,
+                "missed_time": runtime.heartbeats.home.missed_time(incident),
                 "severity": incident.severity,
                 "acknowledged": incident.status == "acknowledged",
                 "started_at": incident.started_at.isoformat()
@@ -531,6 +541,20 @@ def _monitor_entries(
     return visible
 
 
+@websocket_api.websocket_command(
+    {probatio.Required("type"): "watchfor/dashboard_opened"}
+)
+@callback
+def ws_dashboard_opened(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """The WatchFor dashboard is on screen: the note on adding it goes (0.7.3)."""
+    async_dismiss_dashboard_tip(hass)
+    connection.send_result(msg["id"], {"dismissed": "add_dashboard"})
+
+
 @websocket_api.require_admin
 @websocket_api.websocket_command(
     {
@@ -650,6 +674,8 @@ def ws_subscribe_status(
         probatio.Required("monitor_id"): str,
         probatio.Optional("range", default="24h"): probatio.In(["24h", "7d", "30d"]),
         probatio.Optional("entry_id"): str,
+        # 0.7.3: a dialog a person opened (the whole budget), not a card's bars.
+        probatio.Optional("on_demand", default=False): bool,
     }
 )
 @websocket_api.async_response
@@ -667,7 +693,7 @@ async def ws_history(
     for entry in entries:
         if _knows_monitor(entry, msg["monitor_id"]) or len(entries) == 1:
             result = await async_get_history(
-                hass, entry, msg["monitor_id"], msg["range"]
+                hass, entry, msg["monitor_id"], msg["range"], on_demand=msg["on_demand"]
             )
             connection.send_result(msg["id"], result)
             return

@@ -4,6 +4,142 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.3 — 2026-12-21
+
+### Changed
+
+- **WatchFor no longer adds a dashboard to the sidebar by itself.** You add
+  it in one go: Settings › Dashboards › Add dashboard › WatchFor › Create
+  (its name and icon are already filled in). Right after setup a note with
+  a link to Settings › Dashboards says so; it goes away when you dismiss it
+  or open the WatchFor dashboard. The "Show WatchFor in the sidebar" option
+  is gone. Home Assistant keeps its dashboards to itself, so an integration
+  shouldn't make one; the WatchFor dashboard is the same whoever adds it.
+- **A WatchFor dashboard an earlier version added is yours now.** It stays
+  as it is, in the sidebar, also if you remove WatchFor: edit, rename or
+  delete it like any dashboard.
+- The WatchFor dashboard's description in Add dashboard is in your
+  language.
+- **The top of the WatchFor dashboard says how things are in a word and a
+  count:** "1 problem" (something down or broken, or a critical incident),
+  "Degraded" when only warnings need attention (a low battery, a
+  certificate soon, a check that can't run), "All good" otherwise; while
+  Home Assistant starts or WatchFor doesn't watch the home, it says that.
+  What and where is listed once, in Needs attention. The tiles show counts,
+  never names, and Home health says "Checking" while nothing is judged yet
+  (never "0 of 8 OK").
+- An open incident in a watch's Recent incidents says how long it has been
+  open ("open for 25 min"); when it started is on hover.
+- **In Needs attention, a row's "Incident open" chip takes you to its
+  incident** in Open incidents (scrolled to and highlighted; from the
+  keyboard too). Acknowledge and Resolve are only there now, once per
+  incident, never twice on the same screen.
+- A tile's number is in the text colour; its colour is in the small icon,
+  the tint and the border.
+- Lithuanian: "1 reikia dėmesio" puts the count first, like the other
+  languages, so it never wraps alone onto its own line. Spanish: the
+  Servers tile says "En línea".
+
+### Fixed
+
+- Ignoring a stopped app whose name has a dot in it (e.g. Paradox Alarm
+  Interface 3.x) no longer fails.
+- A watch whose event didn't happen in time shows as failing on the
+  dashboard, as WatchFor was told, not "Checked by WatchFor" beside its
+  open incident. It says so in your language and time format ("No ocurrió
+  antes de las 7:00"), not in Home Assistant's ("Did not happen by 20 dic,
+  23:57"), on its tile and on its open incident in Recent incidents.
+- Spanish, Portuguese, French, German, Dutch and Polish: a time from
+  another day reads right after "at", "checks again at", "judged from" and
+  in the restart notes ("el 19 dic, 23:57", never "a las 19 dic, 23:57").
+  French: "depuis le 19 déc., 07:00".
+- A tile's "·" stays with the words before it, so no line is the dot
+  alone, and a long part wraps in even lines.
+- 12-hour times read "7:00 AM", as Home Assistant writes them, never
+  "07:00 AM". A watch of your own says its times in your time format on its
+  Needs attention row and on the status card too.
+- An incident on one of your home's checks reads the same everywhere, in
+  your language: what happened ("Durų kontaktas: atidaryta"), or the name of
+  Device health's check ("Senkančios baterijos"), on its Open incidents row,
+  in the watch's dialog and its Recent incidents, and on the status card
+  (where the row already says what happened, its incident line is just
+  "Incident · 4 min"). It led with WatchFor's rule name, in the language of
+  the day the rule was made (a Lithuanian card showed "Door or window left
+  open" beside the Lithuanian words). WatchFor's name for it is in the
+  *Open in WatchFor* tooltip. Monitor and server incidents keep WatchFor's
+  names, and so do Home Assistant offline, sensors gone, and every check of
+  a home in private mode (WatchFor words those itself, in English). A
+  "must happen by" watch's incident says what it missed in your words and
+  time format ("Neįvyko iki 06:00"), open or closed, also once the event
+  happened. With Home Assistant set to another language than your profile,
+  an incident is named after its check in your language
+  ("Paliktos atviros durys ar langas"), what happened under it.
+- A watch OK again with its critical incident still open: Home health says
+  "1 problem", as the top of the dashboard does, with "9 of 9 OK · 1
+  incident open" under it (it said "1 needs attention").
+- A watch whose sensors already couldn't report keeps telling WatchFor
+  "sensors gone" when you turn on the Zigbee coordinator watch mid-outage
+  (it said "unknown", and WatchFor showed that beside the open incident).
+  The incident closes once the coordinator is back and the sensors read
+  fine.
+- The Zigbee coordinator watch covering only a ZHA that hasn't run since
+  Home Assistant started says so after the start ("ZHA hasn't run since
+  Home Assistant started", grey "Not running"), never an endless "Waiting
+  for the Zigbee coordinator to start". The watch still doesn't alert: a ZHA
+  entry left over after a move to Zigbee2MQTT reads the same (System health,
+  when on, still reports a ZHA that fails to start). The Home health tile
+  says "not running" under its count, not "checking". A ZHA the watch has
+  seen running on this install (kept across restarts) that doesn't come back
+  after a restart, a radio lost in an update, is down once the start's hold
+  is over (within it, a slow radio may still be starting: it waits): one
+  alert, on the Zigbee coordinator watch (Device health doesn't count the
+  coordinator's devices offline too), as when ZHA stops while Home Assistant
+  runs.
+- **What you open loads first.** A server's charts, a check's details and a
+  dialog's history no longer wait behind the dashboard's response-time bars:
+  on a big dashboard a server's dialog said "Many charts were read in the
+  last minute. Try again in 42 s." after one click. The bars now use part of
+  the minute's reads and what you open the rest (the same total, so WatchFor's
+  API limit is kept). If it still has to wait, the charts show their loading
+  state with "WatchFor is loading a lot at once. The charts follow in 42 s.",
+  counting down, and load by themselves; Try again is only for real errors.
+- Disabling Matter or Z-Wave JS no longer makes System health report its app
+  (Matter Server, Z-Wave JS) as stopped 20 minutes later: Home Assistant stops
+  that app itself when you disable the integration. A failing one still
+  counts.
+- A Matter car charger's state of charge is the car's battery, not the
+  charger's: it no longer shows as a low battery.
+
+### Known
+
+- Past the week's cap, a battery behind a Zigbee coordinator that is away
+  is no longer held: Device health stops listing its low level until it
+  reports again (the device stays offline). Planned for 0.7.4.
+- The status card's line under its headline names Device health with only a
+  low battery as "Device health failing", while its row says "Warning ·
+  Hallway motion: 15 %". It will use the watch's own short words ("Device
+  health: 1 low battery"), as the dashboard does. Planned for 0.7.4.
+- The note to add the WatchFor dashboard shows after setup also when one is
+  there already (WatchFor added again), and anyone who opens the dashboard
+  hides it, a wall tablet's user too; a browser tab that had it open before
+  the note came doesn't hide it. Planned for 0.7.4.
+- With two WatchFor entries on different WatchFor servers, a row's
+  "Incident open" chip finds its incident in Open incidents by its number
+  only, which both servers can use. Planned for 0.7.4.
+- System health's "Integrations not loading" also names a ZHA that the
+  Zigbee coordinator watch already reports as down, so one lost radio opens
+  two incidents (the Zigbee watch's, then System health's). Planned for
+  0.7.4.
+- With Home Assistant's language different from your profile's, the
+  integration's own sentences on tiles and in dialogs ("Hall door: closed",
+  "ZHA hasn't run since Home Assistant started") stay in Home Assistant's
+  language; incident names follow your profile. After you change Home
+  Assistant's language, closed incidents written before keep the words of
+  the day.
+- Each monitor's response-time bars are one read from WatchFor, so a
+  dashboard with many monitors fills its bars over a few minutes. Planned for
+  0.7.4: fewer, larger reads.
+
 ## 0.7.2 — 2026-12-20
 
 ### Added
@@ -217,7 +353,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   WatchFor's incident. A reason Home Assistant gives no more detail on
   ("unknown_error") says "Automatic backup failed".
 
-## 0.7.1 — unreleased
+## 0.7.1 — 2026-12-20
 
 ### Added
 
@@ -487,7 +623,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Batteries on a phone:** each time says what it is ("Last changed
   15:16"), as the column header does on a wide screen.
 
-## 0.7.0 — unreleased
+## 0.7.0 — 2026-12-19
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on
 0.6.x — 0.7.0 stops the old per-watch monitors and they would alert. You can
@@ -668,7 +804,7 @@ itself.
   alert. During the start hold a failing check now waits until its sensors
   report again.
 
-## 0.6.7 — unreleased
+## 0.6.7 — 2026-12-19
 
 ### Security
 
@@ -756,7 +892,7 @@ itself.
   are unavailable.** The tile now names each watch's own reason: "sensor
   unavailable: Freezer, Water leak", "waiting for a sensor: Smoke alarm".
 
-## 0.6.6 — unreleased
+## 0.6.6 — 2026-12-18
 
 ### Fixed
 
@@ -778,7 +914,7 @@ itself.
 - **An OK watch said "What's wrong".** It says "What's checked" now; "What's
   wrong" only when something is.
 
-## 0.6.5 — unreleased
+## 0.6.5 — 2026-12-18
 
 ### Changed
 
@@ -857,7 +993,7 @@ itself.
   offered only when the add-on is installed; the alerting link respects
   your own WatchFor server.
 
-## 0.6.4 — unreleased
+## 0.6.4 — 2026-12-18
 
 ### Changed
 
@@ -890,7 +1026,7 @@ itself.
   it says "waiting for a sensor: Smoke, gas or CO alarm" now, and a watch
   paused in WatchFor counts as paused.
 
-## 0.6.3 — unreleased
+## 0.6.3 — 2026-12-18
 
 ### Fixed
 
@@ -905,7 +1041,7 @@ itself.
   (and when the home takes over), and its fix only says there is nothing
   to do.
 
-## 0.6.2 — unreleased
+## 0.6.2 — 2026-12-18
 
 ### Changed
 
@@ -923,7 +1059,7 @@ itself.
   ("Freezer: -5 °C", "Door: silent since 14:02", "Leak sensor: can't
   report (since 14:02)").
 
-## 0.6.1 — unreleased
+## 0.6.1 — 2026-12-18
 
 ### Fixed
 
@@ -1003,7 +1139,7 @@ itself.
   install made are renamed "Home · Water leak", "Home · Watch 3" … when
   private mode is turned on, and get their names back when it is off.
 
-## 0.6.0 — unreleased
+## 0.6.0 — not released on its own (shipped in 0.6.1, 2026-12-18)
 
 ### Changed
 

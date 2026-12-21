@@ -29,7 +29,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import (
@@ -39,6 +39,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
+import probatio
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.components.diagnostics import (
@@ -55,6 +56,7 @@ from custom_components.watchfor.addons import (
     STOPPED_AFTER,
     SUPERVISOR_EVENT,
     AddonWatch,
+    _slug,
     addon_undo,
     apply_addon_changes,
     public_names,
@@ -1077,32 +1079,24 @@ async def test_the_supervisor_asked_while_system_health_looks_again(
     assert supervised["asked"] == ["core_mosquitto", "local_grandma"]
 
 
-async def test_public_names_are_read_again_only_when_the_store_changed(
+async def test_public_names_come_from_the_public_store(
     hass: HomeAssistant, supervised: dict[str, Any]
 ) -> None:
-    """Never the whole store rebuilt each minute: once per store Home Assistant read."""
+    """0.7.3 (HACS review): hassio's get_store only, never its hass.data copy.
+
+    The names are the same as before, and follow the store when it changes.
+    """
     watch = AddonWatch(hass, {})
     now = dt_util.utcnow()
-    hass.data["hassio_store"] = first = object()
+    hass.data["hassio_store"] = object()
     watch.news(now, False, "en")
     news = watch.news(now + timedelta(minutes=20), False, "en")
     assert news.items[0].report_name == "Mosquitto broker"
-    # The same store: not read again (here: what it says changed meanwhile).
+    assert news.lines[0].startswith("The Mosquitto broker app is stopped")
     supervised["store"] = {"repositories": [], "addons": []}
     supervised["refresh"]()
     news = watch.news(now + timedelta(minutes=21), False, "en")
-    assert news.items[0].report_name == "Mosquitto broker"
-    assert watch._names_from is first
-    # A new store (Home Assistant's refresh): read again.
-    hass.data["hassio_store"] = object()
-    news = watch.news(now + timedelta(minutes=22), False, "en")
     assert news.items[0].report_name == "An app"
-    # Not there (an older Home Assistant): read each time.
-    del hass.data["hassio_store"]
-    supervised["store"] = STORE
-    supervised["refresh"]()
-    news = watch.news(now + timedelta(minutes=23), False, "en")
-    assert news.items[0].report_name == "Mosquitto broker"
 
 
 async def test_apps_held_while_starting_or_busy(
@@ -1276,6 +1270,45 @@ async def test_apps_ignored_snoozed_or_already_in_repairs(
         translation_placeholders={"reference": "core_mosquitto"},
     )
     assert watch.news(now + timedelta(minutes=30), False, "en") == HealthNews()
+
+
+@pytest.mark.parametrize("disabled", [True, False])
+async def test_an_app_stopped_because_its_integration_is_disabled(
+    hass: HomeAssistant, supervised: dict[str, Any], disabled: bool
+) -> None:
+    """Disabling Matter or Z-Wave JS stops its app, start at boot left on (0.7.3).
+
+    Home Assistant does that itself (the user's choice): never "app stopped".
+    Merely failing (enabled, not running): as any app.
+    """
+    supervised["addons"] = {
+        "core_matter_server": _app("Matter Server"),
+        "core_zwave_js": _app("Z-Wave JS"),
+    }
+    supervised["refresh"]()
+    for domain in ("matter", "zwave_js"):
+        entry = MockConfigEntry(
+            domain=domain, disabled_by=ConfigEntryDisabler.USER if disabled else None
+        )
+        entry.add_to_hass(hass)
+        if not disabled:
+            entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    watch = AddonWatch(hass, {})
+    now = dt_util.utcnow()
+    watch.news(now, False, "en")
+    watch.confirmed = {"core_matter_server", "core_zwave_js"}
+    news = watch.news(now + timedelta(minutes=30), False, "en")
+    if not disabled:
+        assert [i.key for i in news.items] == ["core_matter_server", "core_zwave_js"]
+        return
+    assert news == HealthNews()
+    assert watch.stopped_since == {}
+    # A second Matter entry, enabled: Matter isn't off, its app counts again.
+    MockConfigEntry(domain="matter").add_to_hass(hass)
+    watch.news(now + timedelta(minutes=31), False, "en")
+    watch.confirmed = {"core_matter_server"}
+    news = watch.news(now + timedelta(minutes=52), False, "en")
+    assert [i.key for i in news.items] == ["core_matter_server"]
 
 
 async def test_apps_without_the_supervisor(hass: HomeAssistant) -> None:
@@ -1741,3 +1774,82 @@ async def test_diagnostics_redact_the_apps(
     assert exported[CONF_SNOOZED_ADDONS] == "**REDACTED**"
     # An integration's domain is no one's name.
     assert exported[CONF_IGNORED_ERROR_LOGS] == ["mqtt"]
+
+
+# --------------------------------------------- 0.7.3: a dot in an app's slug
+
+PARADOX = "e92a3241_paradox_alarm_interface_3.x"
+
+
+@pytest.mark.parametrize(
+    ("value", "ok"),
+    [
+        (PARADOX, True),
+        ("core_mosquitto", True),
+        ("a0d7b954_vscode", True),
+        ("x" * 64, True),
+        ("x" * 65, False),
+        ("", False),
+        (".", False),
+        ("..", False),
+        ("../etc", False),
+        ("a/b", False),
+        ("a b", False),
+        (" core_ssh", False),
+        ("core_ssh\n", False),
+        ("ąžuolas", False),
+        (3, False),
+        (None, False),
+    ],
+)
+def test_app_slugs_as_the_supervisor_has_them(value: Any, ok: bool) -> None:
+    """Letters, digits, "-", "_" and "." (the Supervisor's pattern); 64 at most."""
+    if ok:
+        assert _slug(value) == value
+    else:
+        with pytest.raises(probatio.Invalid):
+            _slug(value)
+
+
+async def test_an_app_with_a_dot_ignored_paused_and_released(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_ws_client: Any,
+    supervised: dict[str, Any],
+) -> None:
+    """Paradox Alarm Interface 3.x (a real slug with a dot), as on 0.7.2's P1.
+
+    Ignore → Ignored & paused → Undo; until it runs again → released by
+    itself once it runs.
+    """
+    supervised["addons"][PARADOX] = _app("Paradox Alarm Interface")
+    supervised["refresh"]()
+    entry = await setup_entry(hass, make_config_entry())
+    answer = await _set(hass, hass_ws_client, {"ignore_addon": PARADOX})
+    assert answer["success"] is True
+    assert answer["result"]["undo"] == {"unignore_addon": PARADOX}
+    assert entry.options[CONF_IGNORED_ADDONS] == [PARADOX]
+    assert entry.runtime_data.heartbeats.addons.ignored == {PARADOX}
+    rows = {r["key"]: r for r in silenced_payload(hass, entry)["rows"]}
+    row = rows[f"exa:{PARADOX}"]
+    assert (row["group"], row["action"], row["id"]) == (
+        "ignored",
+        "unignore_addon",
+        PARADOX,
+    )
+    assert row["name"] == "Paradox Alarm Interface"
+    answer = await _set(hass, hass_ws_client, {row["action"]: row["id"]})
+    assert answer["success"] is True
+    assert CONF_IGNORED_ADDONS not in entry.options
+    # Until it runs again: muted, then released once it runs.
+    answer = await _set(hass, hass_ws_client, {"snooze_addon": PARADOX})
+    assert answer["result"]["undo"] == {"unsnooze_addon": PARADOX}
+    assert entry.options[CONF_SNOOZED_ADDONS] == [PARADOX]
+    rows = {r["key"]: r for r in silenced_payload(hass, entry)["rows"]}
+    assert rows[f"sna:{PARADOX}"]["until"] == "until_running"
+    supervised["addons"][PARADOX] = _app("Paradox Alarm Interface", state="started")
+    supervised["refresh"]()
+    entry.runtime_data.heartbeats.addons.news(dt_util.utcnow(), False, "en")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert CONF_SNOOZED_ADDONS not in entry.options

@@ -12,13 +12,19 @@ import type { KpiFilter } from "./viewstate";
 import { cantCheck, cantCheckItems, cantTone } from "./cant-check";
 import { hostViewOf } from "./host";
 import { stillChecking } from "./pending";
+import { homeIncidentLead, type IncidentLead } from "./incident-lead";
 
 /** One open WatchFor incident, tied to the dashboard item it is about (if that item is shown). */
 export interface IncidentRow {
   key: string;
   id: string | number;
   entryId: string;
+  /** What it is shown as: the card's words for a home check it knows by key (`lead`), else WatchFor's title. */
   title: string;
+  /** 0.7.3: WatchFor's own title (its rule's name), for the "Open in WatchFor" link's tooltip. */
+  wfTitle: string;
+  /** 0.7.3: where `title` came from when it isn't WatchFor's: the check's label, or its reason (times still raw). */
+  lead?: IncidentLead["from"] | null;
   acknowledged: boolean;
   startedAt: string | number | null;
   severity: string | null;
@@ -88,7 +94,7 @@ export function baseFor(
     details,
     expiries,
     unreported: collectUnreportedExpiries(payload, scope, expiries),
-    incidents: collectIncidents(payload, items, scope.entryId),
+    incidents: collectIncidents(payload, items, scope.entryId, lang),
     expiryPending: entries.reduce((n, e) => n + (e.expiry_pending ?? 0), 0),
     summary: summarize(items, payload, { entryId: scope.entryId, tagsOrTypesFiltered: scope.tags.length > 0, checking: (i) => watchChecking(i, now) }, t, numLocale, lang),
     orgName: org?.name ?? null,
@@ -123,12 +129,20 @@ export interface ItemIncidents {
   /** True only when every one of them is acknowledged. */
   acked: boolean;
   title: string | null;
+  /** 0.7.3 review: WatchFor's title and when it started, so the chip's tooltip dates its times as its row does. */
+  wfTitle?: string | null;
+  startedAt?: string | number | null;
   /** The incident an Acknowledge button acts on: the newest one nobody acknowledged. */
   ackTarget: string | number | null;
   /** The single open incident's id (Resolve on a row is offered only when there is exactly one). */
   target: string | number | null;
   /** An unacknowledged one is critical (red); otherwise warnings only (amber). */
   critical: boolean;
+  /**
+   * 0.7.3 (owner): the one its "Incident open" chip shows in Open incidents (the newest nobody acknowledged, else the
+   * first), or null when it isn't listed there (an incident only on the item: its chip opens its details).
+   */
+  show: string | number | null;
 }
 
 /** Red or amber from an incident's severity: missing or "critical" is red, anything else amber (see model.ts). */
@@ -140,7 +154,7 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
     const inc = itemIncident(i);
     if (!inc) return null;
     const acked = !!inc.acknowledged;
-    return { count: 1, ackedCount: acked ? 1 : 0, acked, title: inc.title ?? null, ackTarget: acked ? null : inc.id, target: inc.id, critical: !acked && isCritical(inc.severity) };
+    return { count: 1, ackedCount: acked ? 1 : 0, acked, title: inc.title ?? null, wfTitle: inc.wf_title ?? null, startedAt: inc.started_at ?? null, ackTarget: acked ? null : inc.id, target: inc.id, critical: !acked && isCritical(inc.severity), show: null };
   }
   const open = rows.find((r) => !r.acknowledged) ?? null;
   const ackedCount = rows.filter((r) => r.acknowledged).length;
@@ -149,13 +163,27 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
     ackedCount,
     acked: !open,
     title: (open ?? rows[0]!).title,
+    wfTitle: (open ?? rows[0]!).wfTitle,
+    startedAt: (open ?? rows[0]!).startedAt,
     ackTarget: open?.id ?? null,
     target: rows.length === 1 ? rows[0]!.id : null,
     critical: rows.some((r) => !r.acknowledged && isCritical(r.severity)),
+    show: (open ?? rows[0]!).id,
   };
 }
 
-export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string): IncidentRow[] {
+/**
+ * 0.7.3 (owner, variant A1): an open critical incident on it, acknowledged or not: a problem the hero counts (the
+ * dot says whether someone is on it).
+ */
+export function hasCriticalIncident(base: Pick<Base, "incidents">, i: Item): boolean {
+  const rows = base.incidents.filter((r) => r.source?.key === i.key);
+  if (rows.length) return rows.some((r) => isCritical(r.severity));
+  const inc = itemIncident(i);
+  return !!inc && isCritical(inc.severity);
+}
+
+export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string, lang = "en"): IncidentRow[] {
   const byMonitor = new Map<string, Item>();
   // 0.7: a watch's incidents are on the home's monitor, found by rule name.
   const byIncident = new Map<string, Item>();
@@ -174,16 +202,22 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       seen.add(key);
       const onHome = !!x.monitor_id && x.monitor_id === e.home?.monitor_id;
       const source = byIncident.get(key) ?? (x.monitor_id && !onHome ? (byMonitor.get(`${e.entry_id}|${x.monitor_id}`) ?? null) : null);
+      const wfTitle = x.title || x.monitor_name || String(x.id);
+      // 0.7.3: one of its watch's checks, known by key: the card's words, in its language (incident-lead.ts).
+      const lead = onHome && source?.kind === "watches" ? homeIncidentLead(source.w, x.check_key, x.reason, lang, x.home_words, x) : null;
       rows.push({
         key,
         id: x.id,
         entryId: e.entry_id,
-        title: x.title || x.monitor_name || String(x.id),
+        title: lead?.text ?? wfTitle,
+        wfTitle,
+        lead: lead?.from ?? null,
         acknowledged: !!x.acknowledged,
         startedAt: x.started_at ?? null,
         severity: x.severity ?? null,
         url: x.url ?? null,
-        reason: x.reason ?? null,
+        // 0.7.3 QA: a deadline's incident: what it missed in the card's words (incident-lead.ts), never Home Assistant's.
+        reason: x.missed_time && lead?.from === "reason" ? lead.text : (x.reason ?? null),
         monitorName: x.monitor_name ?? null,
         ...(onHome ? { home: x.monitor_name ?? null, rule: x.rule_name ?? null, checkKey: x.check_key ?? null } : {}),
         source,
@@ -202,6 +236,7 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       id: inc.id,
       entryId: i.entryId,
       title: inc.title || i.name,
+      wfTitle: inc.wf_title || inc.title || i.name,
       acknowledged: !!inc.acknowledged,
       startedAt: inc.started_at ?? null,
       severity: inc.severity ?? null,
