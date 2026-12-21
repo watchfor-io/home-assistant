@@ -539,8 +539,9 @@ await step("Acknowledge on the open incident → WatchFor is told (POST /inciden
 await step("…the row says someone's on it (after the next refresh)", async () => {
   const ok = await until(async () => (await status())?.incidents?.some((i) => i.id === 4242 && i.acknowledged), { timeout: 60000, every: 2000 });
   await openPanel();
-  const shown = await cardText(card(0));
-  return { ok: ok && /Mail server · acknowledged/.test(shown) && (await card(1).getByRole("button", { name: "Acknowledge" }).count()) === 0, extra: shown.slice(0, 200) };
+  // 0.7.3: the hero names nothing (a word and a count); the Open incidents card says it, once.
+  const shown = await cardText(card(1));
+  return { ok: ok && /1 open incident · acknowledged/.test(shown) && /Mail server/.test(shown) && (await card(1).getByRole("button", { name: "Acknowledge" }).count()) === 0, extra: shown.slice(0, 200) };
 });
 
 /* ------------------------------------------------------------------ */
