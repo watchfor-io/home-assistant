@@ -95,7 +95,6 @@ export const es: Strings = {
   settingsMonitorsTitle: "Monitores y servidores que se muestran",
   settingsMonitorsSub: "Todos los monitores, solo algunas etiquetas o ninguno; servidores sí o no",
   settingsWatchesTitle: "Añadir o editar vigilancias",
-  settingsWatchesSub: "En Home Assistant: Configurar en la fila de WatchFor",
   allSettings: "Toda la configuración en Home Assistant",
   allSettingsSub: "Todo lo demás, en Configurar",
   settingsQuick: "Selección rápida",
@@ -118,7 +117,6 @@ export const es: Strings = {
   settingsUnchanged: "No ha cambiado nada",
   back: "Volver",
   settingsOpen: "Configuración de WatchFor",
-  watchingN: (w, total) => `Vigilando ${w} de ${n(total, "integración", "integraciones")}`,
   groupOffline: (c) => n(c, "dispositivo sin conexión", "dispositivos sin conexión"),
   abandonedTitle: (name, count, since) =>
     `Si ya no usas ${name}: ${count === 1 ? "su dispositivo lleva" : `sus ${count} dispositivos llevan`} sin conexión${since ? ` ${since}` : ""}.`,
@@ -129,7 +127,6 @@ export const es: Strings = {
   stoppedWatching: (name) => `${name} ya no se vigila. Recargando WatchFor…`,
   keptWatching: "De acuerdo, no se volverá a sugerir",
   resolvedStill: "Incidente resuelto · la comprobación sigue fallando. Si continúa, WatchFor abrirá un incidente nuevo.",
-  resolvedStillShort: "Incidente resuelto · la comprobación sigue fallando",
   stoppedChecking: (name) => `${name} ya no se comprueba. Recargando WatchFor…`,
   stoppedCheckingBattery: (name) => `La batería de ${name} ya no se comprueba. Recargando WatchFor…`,
   ignore: "Ignorar",
@@ -184,8 +181,6 @@ export const es: Strings = {
   editWatches: "Editar vigilancias",
   editThisWatch: "Editar esta vigilancia",
   openDevice: "Abrir en Home Assistant",
-  excludeFromHealth: "Excluir de Salud de dispositivos",
-  excludedFromHealth: "Excluido de Salud de dispositivos. Recargando WatchFor…",
   watchScope: (w, total, b) =>
     `Vigilando ${w} de ${n(total, "integración", "integraciones")} para dispositivos sin conexión y ${b} para baterías bajas`,
   change: "Cambiar",
@@ -381,8 +376,6 @@ export const es: Strings = {
   coordinatorNoEntity: (name) => `${name}: sensor «Connection state» ausente o deshabilitado`,
   coordinatorNotLoaded: (name) => `${name} no está funcionando`,
   coordinatorRepair: (name) => `${name} informa de un problema`,
-  headIncidentsOther: (c, acked) =>
-    `${n(c, "otro incidente abierto", "otros incidentes abiertos")}${acked === c ? (c === 1 ? ", reconocido" : ", todos reconocidos") : acked ? `, ${c - acked} sin reconocer` : ", sin reconocer"}`,
   tipFlash: "Haz parpadear tus luces cuando un sitio web caiga",
   tipAnnounce: "Que tu altavoz lo diga cuando un monitor caiga",
   tipBattery: "Recibe un aviso antes de que una pila se agote",
@@ -452,7 +445,6 @@ export const es: Strings = {
   kpiIncidents: "Incidentes abiertos",
   kpiNone: "Ninguno",
   kpiExpiring: "Caducan pronto",
-  kpiExpiringSub: (name) => `próximo: ${name}`,
   daysShort: (c) => `${c} d`,
   needsAttention: "Requiere atención",
   homeHealth: "Salud del hogar",
@@ -466,14 +458,11 @@ export const es: Strings = {
   domain: "Dominio",
   daysLeft: (c) => (c === 1 ? "queda 1 día" : `quedan ${c} días`),
   expiredAgo: (c) => (c === 0 ? "caduca hoy" : `caducó hace ${n(c, "día", "días")}`),
-  expires: "Caduca",
-  noExpiries: "Aún no hay certificados ni dominios.",
   viewAll: "Todos los certificados y dominios",
   searchPlaceholder: "Buscar monitores, servidores, vigilancias, dispositivos…",
   searchLabel: "Buscar en WatchFor",
   searchHint: "Prueba: caído · ssl<14 · tag:shop · garaje",
   noMatches: "Sin resultados",
-  matchesN: (c) => n(c, "resultado", "resultados"),
   clearFilter: "Limpiar filtro",
   filterLabel: {
     ha: "Home Assistant en línea",
@@ -529,22 +518,7 @@ export const es: Strings = {
     `${n(c, "incidente abierto", "incidentes abiertos")} · ${acked === c ? (c === 1 ? "reconocido" : "todos reconocidos") : acked ? `${c - acked} sin reconocer` : "sin reconocer"}`,
   domCerts: (certs, domains, soon) => certsSummaryEs(certs, domains, soon),
   domHa: "Este Home Assistant, comprobado desde fuera por WatchFor",
-  kpiMonitorsSub: (down, warn, up, paused, total) => {
-    // The tile's value already says "N operativos" (or "N caídos"): the line adds what it doesn't.
-    if (!down && !warn && !paused) return total === 1 ? "el monitor está operativo" : `${total} monitores, ${total === 2 ? "ambos" : "todos"} operativos`;
-    return [
-      down ? n(up, "operativo", "operativos") : n(total, "monitor", "monitores"),
-      warn ? n(warn, "requiere atención", "requieren atención") : null,
-      paused ? `${paused} en pausa` : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  },
-  kpiHostsSub: (offline, online, total) =>
-    offline ? `${offline} sin conexión · ${online} en línea` : total === 1 ? "el servidor está en línea" : `${total} servidores, ${total === 2 ? "ambos" : "todos"} en línea`,
-  kpiHealthSub: (total) => `${n(total, "vigilancia", "vigilancias")} · ${total === 1 ? "OK" : "todas OK"}`,
   kpiHaPing: (rel) => `comprobado desde fuera · último ping ${rel}`,
-  kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "reconocido" : "sin reconocer"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "todos reconocidos" : acked ? `${open - acked} sin reconocer` : "ninguno reconocido"),
   incidentsTitle: "Incidentes abiertos",
   showInIncidents: "Mostrar en Incidentes abiertos",
@@ -555,14 +529,6 @@ export const es: Strings = {
   watchWord: "(vigilancia)",
   fromHa: "comprobado por Home Assistant",
   fromWatchfor: "desde WatchFor",
-  headOne: (name, what) => (what ? `1 problema: ${name} — ${what}` : `1 problema: ${name}`),
-  headMany: (c, names) => `${n(c, "problema", "problemas")}: ${names}`,
-  headIncident: (acked) => (acked ? "incidente abierto, reconocido" : "incidente abierto, sin reconocer"),
-  headIncidentNamed: (title, acked) => `Incidente abierto: ${title} · ${acked ? "reconocido" : "sin reconocer"}`,
-  headIncidents: (c, acked) =>
-    `${n(c, "incidente abierto", "incidentes abiertos")}${acked === c ? (c === 1 ? ", reconocido" : ", todos reconocidos") : acked ? `, ${c - acked} sin reconocer` : ", sin reconocer"}`,
-  headAllClear: "Todo en orden",
-  alsoAttention: (names) => `También requiere atención: ${names}`,
   pulse: { problem: "Problema", warning: "Requiere atención", acked: "En gestión", ok: "Todo en orden", none: "Sin datos" },
   alertsAfter: (min) => `WatchFor avisa tras ${min} min sin ping`,
   certsSummary: (certs, domains, soon) => certsSummaryEs(certs, domains, soon),

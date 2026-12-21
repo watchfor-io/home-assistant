@@ -177,7 +177,7 @@ describe("matched by the check's key (QA 3)", () => {
 
 describe("the hero says a certificate once (QA)", () => {
   it("leaves out a certificate monitor another item already names, and never repeats the noun", async () => {
-    const { hostOf, withoutRepeatedCertificates, withoutRepeatedNoun, heroWords } = await import("../src/hero-words");
+    const { hostOf, withoutRepeatedCertificates, withoutRepeatedNoun } = await import("../src/hero-words");
     expect(hostOf("https://shop.maplestreet.studio/checkout")).toBe("shop.maplestreet.studio");
     expect(hostOf("shop.maplestreet.studio:443")).toBe("shop.maplestreet.studio");
     expect(hostOf(null)).toBe("");
@@ -190,12 +190,12 @@ describe("the hero says a certificate once (QA)", () => {
     expect(withoutRepeatedCertificates([dh, shop, certMon, other], cert).map((i) => i.name)).toEqual(["Device health", "Shop", "api certificate"]);
     // Alone (nothing else names it): it stays.
     expect(withoutRepeatedCertificates([certMon], cert).map((i) => i.name)).toEqual(["shop.maplestreet.studio certificate"]);
-    const what = heroWords("en").certIn(9);
+    const what = "certificate expires in 9 days";
     expect(withoutRepeatedNoun("shop.maplestreet.studio certificate", what)).toBe("shop.maplestreet.studio");
     expect(withoutRepeatedNoun("Shop", what)).toBe("Shop");
     expect(withoutRepeatedNoun("certificate", what)).toBe("certificate");
-    expect(withoutRepeatedNoun("example.lt domain", heroWords("en").domainIn(20))).toBe("example.lt");
-    expect(withoutRepeatedNoun("boutique certificat", heroWords("fr").certIn(9))).toBe("boutique");
+    expect(withoutRepeatedNoun("example.lt domain", "domain expires in 20 days")).toBe("example.lt");
+    expect(withoutRepeatedNoun("boutique certificat", "le certificat expire dans 9 jours")).toBe("boutique");
     expect(withoutRepeatedNoun("Shop certificate", "Down · HTTP 503")).toBe("Shop certificate");
   });
 

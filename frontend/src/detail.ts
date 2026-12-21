@@ -18,6 +18,7 @@ import { strings, type Strings } from "./i18n";
 import { icon, ICONS, monitorTypeIcon, severityIcon, WATCH_ICONS } from "./icons";
 import { automateOptions, automateTarget, automationDraft, navigatePath, openAutomationEditor, type AutomateTarget } from "./automate";
 import { confirmIn, type WatchforConfirm } from "./confirm";
+import { missedDeadline, missedLine } from "./deadline";
 import { incidentWhen } from "./incident-when";
 import { appPage, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhost, lineKey, mediaKind, onGhosts, withGhosts, type Ghost } from "./ignore";
 import { integrationPath, openSettings, setSettings, leftOutChip, watchSettingsSection, type WatchRow } from "./settings";
@@ -53,6 +54,8 @@ export interface WatchIncidents {
     id: number | string;
     title?: string | null;
     rule_name?: string | null;
+    /** 0.7.3: the check it is about (one of the watch's check_keys); null from an older integration or WatchFor. */
+    check_key?: string | null;
     reason?: string | null;
     severity?: string | null;
     status?: string | null;
@@ -1193,7 +1196,10 @@ export class WatchforDetail extends LitElement {
       // 0.7.2 QA: its "(since 01:18)" in the profile's time format, as an incident's (display only).
       // 0.7.2 QA final: OK on the rest, some of it held: its status says what isn't checked ("Not checked: 6 of 7 (…)"),
       // so here only what it checked ("1 device online, no low batteries"), and no held line below.
-      const reason = item && partlyHeld(item, lang) && typeof w.reason_checked === "string" ? w.reason_checked : w.reason;
+      // 0.7.3: a deadline missed, in the user's words and time format (never the integration's sentence).
+      const missed = item?.kind === "watches" && item.watchState === "failing" ? missedDeadline(w) : null;
+      const missedAt = missed !== null ? clockTime(missed, this.hass?.locale, now) : null;
+      const reason = missedAt ? missedLine(lang, missedAt) : item && partlyHeld(item, lang) && typeof w.reason_checked === "string" ? w.reason_checked : w.reason;
       return reason ? html`<div><h3>${heading}</h3><div class="note reason">${glueText(profileTimes(reason, this.hass?.locale, watchNames(w)), watchNames(w))}</div>${scope}</div>` : scope;
     }
     const h12 = hour12Of(this.hass?.locale);
@@ -1381,15 +1387,18 @@ export class WatchforDetail extends LitElement {
     if (r === null || !r.supported) return nothing;
     const all = safeUrl(r.all_url ?? null);
     const name = this._item?.name ?? "";
+    const ownKeys = this._item?.kind === "watches" ? (this._item.w.check_keys ?? []) : [];
     const rows = r.incidents.slice(0, 5);
     return html`<div class="winc">
       <h3>${t.recentIncidents}</h3>
       ${rows.length
         ? html`<ul class="items">${rows.map((x) => {
             // Its own check's incident carries the watch's name: what happened leads. 0.7.2: its "(since 22:16)" in the
-            // user's time format (display only).
+            // user's time format (display only). 0.7.3: by its check's key too: a rule's name is in the language of the
+            // day it was made (a Lithuanian card showed "Door or window left open").
             const reason = profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at);
-            const title = glueText(reason && (!x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
+            const own = !!x.check_key && ownKeys.includes(x.check_key);
+            const title = glueText(reason && (own || !x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
             return this._incRow(x, title, null, !x.resolved_at);
           })}</ul>`
         : html`<div class="note">${r.error ? t.loadError : g.noIncidents30d}</div>`}

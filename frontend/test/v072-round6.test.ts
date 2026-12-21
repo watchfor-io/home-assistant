@@ -41,7 +41,8 @@ describe("0.7.2 round 6: a date only where the words take one", () => {
     expect(profileTimes("Did not happen by 07:00", loc("en"), [], WROTE)).toBe("Did not happen by Dec 19, 07:00");
     expect(profileTimes("Bis 07:00 nicht passiert", loc("de"), [], WROTE)).toBe("Bis 19. Dez., 07:00 nicht passiert");
     expect(profileTimes("Não aconteceu até 07:00", loc("pt-BR"), [], WROTE)).toBe("Não aconteceu até 19 de dez., 07:00");
-    expect(profileTimes("Hors ligne (depuis 07:00)", loc("fr"), [], WROTE)).toBe("Hors ligne (depuis 19 déc., 07:00)");
+    // 0.7.3: French "depuis" takes "le" before a date, as the card's own "depuis le 1 déc., 20:49".
+    expect(profileTimes("Hors ligne (depuis 07:00)", loc("fr"), [], WROTE)).toBe("Hors ligne (depuis le 19 déc., 07:00)");
     // Today: the time alone, as before.
     expect(profileTimes("No ocurrió antes de las 07:00", loc("es"), [], "2026-12-20T05:15:00Z")).toBe("No ocurrió antes de las 07:00");
     expect(profileTimes("Did not happen by 07:00", loc("en"), [], "2026-12-20T05:15:00Z")).toBe("Did not happen by 07:00");

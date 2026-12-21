@@ -9,9 +9,10 @@
  */
 
 import { cantCheck, cantCheckSince, heldLine, keepTogether, type HeldWord } from "./cant-check";
-import { startsWithMixedCase } from "./format";
+import { profileTimes, startsWithMixedCase } from "./format";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { goneStrings } from "./gone-i18n";
+import { missedDeadline, missedLine } from "./deadline";
 import { detailSummary, ownWatchReason, type WatchDetails } from "./groups";
 import { withoutRepeatedNoun } from "./hero-words";
 import { hostProblemShort, hostProblemText, type HostView } from "./host";
@@ -25,7 +26,8 @@ import { notSeenYet } from "./watch-names";
 
 /** Which words an item has, in this order for a watch (the first that applies). */
 // "check": one of Device health's checks on its own incident's row (check-phrase.ts, QA P3-8).
-export type PhraseKind = "cant" | "closing" | "held" | "grace" | "starting" | "own" | "counts" | "gone" | "said" | "server" | "monitor" | "host" | "check" | "none";
+// "missed": a deadline missed, its time in the words (deadline.ts).
+export type PhraseKind = "cant" | "closing" | "held" | "grace" | "starting" | "missed" | "own" | "counts" | "gone" | "said" | "server" | "monitor" | "host" | "check" | "none";
 
 export interface ItemPhrase {
   kind: PhraseKind;
@@ -106,10 +108,16 @@ function watchPhrase(i: WatchItem, c: PhraseCtx): ItemPhrase {
   // 5 devices back"), never the integration's sentence.
   const starting = startingRowLine(w, g, c.lang, c.locale, c.now);
   if (starting) return same("starting", lowerFirst(starting, c.lang));
+  // 0.7.3: a deadline missed, in the user's words and time format ("Did not happen by 7:00 AM"), never the
+  // integration's sentence in Home Assistant's language.
+  const missed = i.watchState === "failing" ? missedDeadline(w) : null;
+  const missedAt = missed !== null ? c.time(missed) : null;
+  if (missedAt) return same("missed", missedLine(c.lang, missedAt));
   // A watch of your own says what its sensors say ("Hall door Contact: open"), never its count: the integration's
   // line, each sensor by its name first ("iPhone battery: low"), so never re-cased.
+  // 0.7.3 (time-format sweep): the integration's times in the profile's format ("since 10:16 PM"), names as written.
   const own = ownWatchReason(w);
-  if (own) return asWritten("own", own);
+  if (own) return asWritten("own", inProfile(own, w, c));
   // A preset counts ("23 devices offline · 3 low batteries"), or says what its state code means ("last backup failed",
   // "Zigbee2MQTT Bridge offline since 18:59"; the Home health tile without the time).
   const d = c.details?.get(i.key) ?? null;
@@ -127,7 +135,12 @@ function watchPhrase(i: WatchItem, c: PhraseCtx): ItemPhrase {
   const ours = notSeenYet(w, c.lang);
   if (ours) return same("said", ours);
   const said = w.reason?.trim();
-  return said ? asWritten("said", said) : same("none", "");
+  return said ? asWritten("said", inProfile(said, w, c)) : same("none", "");
+}
+
+/** The integration's line with its times in the profile's format; as written when the card has no profile (tests). */
+function inProfile(text: string, w: WfWatch, c: PhraseCtx): string {
+  return c.locale ? profileTimes(text, c.locale, watchNames(w)) : text;
 }
 
 function monitorPhrase(i: MonitorItem, t: Strings): string {

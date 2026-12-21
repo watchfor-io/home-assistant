@@ -276,6 +276,10 @@ async def async_watch_incidents(
                     lang, i, monitor=False, rule=home.rule_label(i)
                 ),
                 "rule_name": i.rule_name,
+                # 0.7.3: which of the watch's checks it is about, so the card
+                # leads with what happened in its own words, never the rule's
+                # name in the language of the day it was made.
+                "check_key": i.check_key,
                 "reason": i.reason or i.detected or None,
                 "severity": i.severity,
                 "status": i.status,

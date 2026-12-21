@@ -4,6 +4,7 @@
  * time. Kept apart from i18n.ts (like gone-i18n.ts): a language missing a text falls back to English.
  */
 
+import { clockOr } from "./format";
 import { plural } from "./plural";
 
 /** What the hold waits for (the integration's `back_unit`); anything else reads as devices. */
@@ -57,84 +58,84 @@ const de: RestartStrings = {
   checkingBack: (back, total, unit) =>
     `Prüfung nach Neustart · ${nb(`${back} von ${total}`)} ${plural("de", total, unit === "sensors" ? { one: "Sensor", other: "Sensoren" } : { one: "Gerät", other: "Geräten" })} zurück`,
   pendBack: (name, back, total, unit, time) =>
-    `Home Assistant wurde gerade neu gestartet. ${name} wird bewertet, sobald die ${unit === "sensors" ? "Sensoren, die vorher gemeldet haben" : "Geräte, die vorher online waren"}, zurück sind (bisher ${back} von ${total})${time ? `, spätestens um ${time}` : ""}.`,
+    `Home Assistant wurde gerade neu gestartet. ${name} wird bewertet, sobald die ${unit === "sensors" ? "Sensoren, die vorher gemeldet haben" : "Geräte, die vorher online waren"}, zurück sind (bisher ${back} von ${total})${time ? `, spätestens ${clockOr(time, "um", "am")}` : ""}.`,
   pendSoon: (name, time) =>
-    `Home Assistant wurde gerade neu gestartet. ${name} wird gleich bewertet${time ? `, spätestens um ${time}` : ""}.`,
+    `Home Assistant wurde gerade neu gestartet. ${name} wird gleich bewertet${time ? `, spätestens ${clockOr(time, "um", "am")}` : ""}.`,
   graceLine: (name, what, minutes) => `wird geprüft: ${name}${what ? ` — ${what},` : " —"} ${nb(`${minutes} Min.`)} Wartezeit`,
   pendGrace: (name, what, minutes, time) =>
-    `Wird geprüft: ${name}${what ? ` — ${what}` : ""}. Ist es ${time ? `um ${time}` : `in ${nb(`${minutes} Min.`)}`} noch so, alarmiert WatchFor.`,
+    `Wird geprüft: ${name}${what ? ` — ${what}` : ""}. Ist es ${time ? clockOr(time, "um", "am") : `in ${nb(`${minutes} Min.`)}`} noch so, alarmiert WatchFor.`,
 };
 
 const nl: RestartStrings = {
   checkingBack: (back, total, unit) =>
     `controle na herstart · ${nb(`${back} van ${total}`)} ${plural("nl", total, unit === "sensors" ? { one: "sensor", other: "sensoren" } : { one: "apparaat", other: "apparaten" })} terug`,
   pendBack: (name, back, total, unit, time) =>
-    `Home Assistant is net opnieuw gestart. ${name} wordt beoordeeld zodra de ${unit === "sensors" ? "sensoren die eerder meldden" : "apparaten die eerder online waren"} terug zijn (tot nu toe ${back} van ${total})${time ? `, uiterlijk om ${time}` : ""}.`,
+    `Home Assistant is net opnieuw gestart. ${name} wordt beoordeeld zodra de ${unit === "sensors" ? "sensoren die eerder meldden" : "apparaten die eerder online waren"} terug zijn (tot nu toe ${back} van ${total})${time ? `, uiterlijk ${clockOr(time, "om", "op")}` : ""}.`,
   pendSoon: (name, time) =>
-    `Home Assistant is net opnieuw gestart. ${name} wordt zo meteen beoordeeld${time ? `, uiterlijk om ${time}` : ""}.`,
+    `Home Assistant is net opnieuw gestart. ${name} wordt zo meteen beoordeeld${time ? `, uiterlijk ${clockOr(time, "om", "op")}` : ""}.`,
   graceLine: (name, what, minutes) => `controle: ${name}${what ? ` — ${what},` : " —"} ${nb(`${minutes} min`)} wachten`,
   pendGrace: (name, what, minutes, time) =>
-    `Controle: ${name}${what ? ` — ${what}` : ""}. Is het ${time ? `om ${time}` : `over ${nb(`${minutes} min`)}`} nog zo, dan waarschuwt WatchFor.`,
+    `Controle: ${name}${what ? ` — ${what}` : ""}. Is het ${time ? clockOr(time, "om", "op") : `over ${nb(`${minutes} min`)}`} nog zo, dan waarschuwt WatchFor.`,
 };
 
 const fr: RestartStrings = {
   checkingBack: (back, total, unit) =>
     `vérification après redémarrage · ${nb(`${back} ${plural("fr", back, unit === "sensors" ? { one: "capteur", other: "capteurs" } : { one: "appareil", other: "appareils" })}`)} ${nb(`sur ${total}`)} de retour`,
   pendBack: (name, back, total, unit, time) =>
-    `Home Assistant vient de redémarrer. ${name} est évalué dès que les ${unit === "sensors" ? "capteurs qui envoyaient des mesures" : "appareils qui étaient en ligne"} avant sont de retour (${back} sur ${total} pour l'instant)${time ? `, au plus tard à ${time}` : ""}.`,
+    `Home Assistant vient de redémarrer. ${name} est évalué dès que les ${unit === "sensors" ? "capteurs qui envoyaient des mesures" : "appareils qui étaient en ligne"} avant sont de retour (${back} sur ${total} pour l'instant)${time ? `, au plus tard ${clockOr(time, "à", "le")}` : ""}.`,
   pendSoon: (name, time) =>
-    `Home Assistant vient de redémarrer. ${name} est évalué dans un instant${time ? `, au plus tard à ${time}` : ""}.`,
+    `Home Assistant vient de redémarrer. ${name} est évalué dans un instant${time ? `, au plus tard ${clockOr(time, "à", "le")}` : ""}.`,
   graceLine: (name, what, minutes) => `vérification de ${name}${what ? ` — ${what},` : " —"} attente de ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
-    `Vérification de ${name}${what ? ` — ${what}` : ""}. Si c'est toujours le cas ${time ? `à ${time}` : `dans ${nb(`${minutes} min`)}`}, WatchFor alerte.`,
+    `Vérification de ${name}${what ? ` — ${what}` : ""}. Si c'est toujours le cas ${time ? clockOr(time, "à", "le") : `dans ${nb(`${minutes} min`)}`}, WatchFor alerte.`,
 };
 
 const pl: RestartStrings = {
   checkingBack: (back, total, unit) =>
     `sprawdzanie po restarcie · ${nb(`${back} z ${total}`)} ${plural("pl", total, unit === "sensors" ? { one: "czujnika", other: "czujników" } : { one: "urządzenia", other: "urządzeń" })} już działa`,
   pendBack: (name, back, total, unit, time) =>
-    `Home Assistant właśnie się zrestartował. ${name} będzie oceniany, gdy wrócą ${unit === "sensors" ? "czujniki, które wcześniej przesyłały odczyty" : "urządzenia, które wcześniej były online"} (na razie ${back} z ${total})${time ? `, najpóźniej o ${time}` : ""}.`,
+    `Home Assistant właśnie się zrestartował. ${name} będzie oceniany, gdy wrócą ${unit === "sensors" ? "czujniki, które wcześniej przesyłały odczyty" : "urządzenia, które wcześniej były online"} (na razie ${back} z ${total})${time ? `, najpóźniej ${clockOr(time, "o", "")}` : ""}.`,
   pendSoon: (name, time) =>
-    `Home Assistant właśnie się zrestartował. ${name} będzie oceniany za chwilę${time ? `, najpóźniej o ${time}` : ""}.`,
+    `Home Assistant właśnie się zrestartował. ${name} będzie oceniany za chwilę${time ? `, najpóźniej ${clockOr(time, "o", "")}` : ""}.`,
   graceLine: (name, what, minutes) => `sprawdzanie: ${name}${what ? ` — ${what},` : " —"} czekanie ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
-    `Sprawdzanie: ${name}${what ? ` — ${what}` : ""}. Jeśli ${time ? `o ${time}` : `za ${nb(`${minutes} min`)}`} nadal tak będzie, WatchFor zaalarmuje.`,
+    `Sprawdzanie: ${name}${what ? ` — ${what}` : ""}. Jeśli ${time ? clockOr(time, "o", "") : `za ${nb(`${minutes} min`)}`} nadal tak będzie, WatchFor zaalarmuje.`,
 };
 
 const es: RestartStrings = {
   checkingBack: (back, total, unit) =>
     `comprobando tras el reinicio · ${nb(`${back} de ${total}`)} ${plural("es", total, unit === "sensors" ? { one: "sensor", other: "sensores" } : { one: "dispositivo", other: "dispositivos" })} de vuelta`,
   pendBack: (name, back, total, unit, time) =>
-    `Home Assistant acaba de reiniciarse. ${name} se evalúa en cuanto vuelvan los ${unit === "sensors" ? "sensores que informaban" : "dispositivos que estaban en línea"} antes (${back} de ${total} por ahora)${time ? `, a más tardar a las ${time}` : ""}.`,
+    `Home Assistant acaba de reiniciarse. ${name} se evalúa en cuanto vuelvan los ${unit === "sensors" ? "sensores que informaban" : "dispositivos que estaban en línea"} antes (${back} de ${total} por ahora)${time ? `, a más tardar ${clockOr(time, "a las", "el")}` : ""}.`,
   pendSoon: (name, time) =>
-    `Home Assistant acaba de reiniciarse. ${name} se evalúa en un momento${time ? `, a más tardar a las ${time}` : ""}.`,
+    `Home Assistant acaba de reiniciarse. ${name} se evalúa en un momento${time ? `, a más tardar ${clockOr(time, "a las", "el")}` : ""}.`,
   graceLine: (name, what, minutes) => `comprobando ${name}${what ? ` — ${what},` : " —"} esperando ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
-    `Comprobando ${name}${what ? ` — ${what}` : ""}. Si sigue así ${time ? `a las ${time}` : `en ${nb(`${minutes} min`)}`}, WatchFor avisa.`,
+    `Comprobando ${name}${what ? ` — ${what}` : ""}. Si sigue así ${time ? clockOr(time, "a las", "el") : `en ${nb(`${minutes} min`)}`}, WatchFor avisa.`,
 };
 
 const pt: RestartStrings = {
   checkingBack: (back, total, unit) =>
     `a verificar após o reinício · ${nb(`${back} de ${total}`)} ${plural("pt", total, unit === "sensors" ? { one: "sensor", other: "sensores" } : { one: "dispositivo", other: "dispositivos" })} de volta`,
   pendBack: (name, back, total, unit, time) =>
-    `O Home Assistant acabou de reiniciar. ${name} é avaliado assim que voltarem os ${unit === "sensors" ? "sensores que comunicavam" : "dispositivos que estavam online"} antes (${back} de ${total} até agora)${time ? `, o mais tardar às ${time}` : ""}.`,
+    `O Home Assistant acabou de reiniciar. ${name} é avaliado assim que voltarem os ${unit === "sensors" ? "sensores que comunicavam" : "dispositivos que estavam online"} antes (${back} de ${total} até agora)${time ? `, o mais tardar ${clockOr(time, "às", "a")}` : ""}.`,
   pendSoon: (name, time) =>
-    `O Home Assistant acabou de reiniciar. ${name} é avaliado dentro de momentos${time ? `, o mais tardar às ${time}` : ""}.`,
+    `O Home Assistant acabou de reiniciar. ${name} é avaliado dentro de momentos${time ? `, o mais tardar ${clockOr(time, "às", "a")}` : ""}.`,
   graceLine: (name, what, minutes) => `a verificar ${name}${what ? ` — ${what},` : " —"} a aguardar ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
-    `A verificar ${name}${what ? ` — ${what}` : ""}. Se continuar assim ${time ? `às ${time}` : `daqui a ${nb(`${minutes} min`)}`}, o WatchFor alerta.`,
+    `A verificar ${name}${what ? ` — ${what}` : ""}. Se continuar assim ${time ? clockOr(time, "às", "a") : `daqui a ${nb(`${minutes} min`)}`}, o WatchFor alerta.`,
 };
 
 const ptBR: RestartStrings = {
   checkingBack: (back, total, unit) =>
     `verificando após o reinício · ${nb(`${back} de ${total}`)} ${plural("pt-BR", total, unit === "sensors" ? { one: "sensor", other: "sensores" } : { one: "dispositivo", other: "dispositivos" })} de volta`,
   pendBack: (name, back, total, unit, time) =>
-    `O Home Assistant acabou de reiniciar. ${name} é avaliado assim que voltarem os ${unit === "sensors" ? "sensores que enviavam leituras" : "dispositivos que estavam online"} antes (${back} de ${total} até agora)${time ? `, no máximo às ${time}` : ""}.`,
+    `O Home Assistant acabou de reiniciar. ${name} é avaliado assim que voltarem os ${unit === "sensors" ? "sensores que enviavam leituras" : "dispositivos que estavam online"} antes (${back} de ${total} até agora)${time ? `, no máximo ${clockOr(time, "às", "em")}` : ""}.`,
   pendSoon: (name, time) =>
-    `O Home Assistant acabou de reiniciar. ${name} é avaliado em instantes${time ? `, no máximo às ${time}` : ""}.`,
+    `O Home Assistant acabou de reiniciar. ${name} é avaliado em instantes${time ? `, no máximo ${clockOr(time, "às", "em")}` : ""}.`,
   graceLine: (name, what, minutes) => `verificando ${name}${what ? ` — ${what},` : " —"} aguardando ${nb(`${minutes} min`)}`,
   pendGrace: (name, what, minutes, time) =>
-    `Verificando ${name}${what ? ` — ${what}` : ""}. Se continuar assim ${time ? `às ${time}` : `em ${nb(`${minutes} min`)}`}, o WatchFor alerta.`,
+    `Verificando ${name}${what ? ` — ${what}` : ""}. Se continuar assim ${time ? clockOr(time, "às", "em") : `em ${nb(`${minutes} min`)}`}, o WatchFor alerta.`,
 };
 
 export const RESTART_LANGS: Record<string, RestartStrings> = { en, lt, de, nl, fr, pl, es, pt, "pt-BR": ptBR };

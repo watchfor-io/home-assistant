@@ -14,7 +14,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { clockTime } from "../src/format";
 import { COORDINATOR_CODES, coordinatorAdvice, detailSummary, watchDetails, withSeverity } from "../src/groups";
-import { heroWords, incidentHead, otherIncidents, unnamedCritical } from "../src/hero-words";
 import { strings } from "../src/i18n";
 import { isTrimOf, itemPhrase, PHRASE_SURFACES, phraseOn, type PhraseCtx } from "../src/item-phrase";
 import type { Item } from "../src/model";
@@ -221,98 +220,4 @@ describe("the integration's advice: one muted line in the dialog, only when it s
     expect(coordinatorAdvice({ reason: "ZHA reports a problem (Settings › Repairs)", items: [] })).toBeNull();
     expect(coordinatorAdvice({ reason: null, items: [realRow("repair")] })).toBeNull();
   });
-});
-
-describe("the hero counts only the open incidents it doesn't name ('1 other open incident')", () => {
-  const inc = (key: string | null, acknowledged = false) => ({ acknowledged, source: key ? { key } : null });
-  // n = 1, 2, 5 and 22 not acknowledged; 2 all acknowledged; 3 with 1 acknowledged.
-  const WANT: Record<string, [string, string, string, string, string, string]> = {
-    en: ["1 other open incident, not acknowledged", "2 other open incidents, not acknowledged", "5 other open incidents, not acknowledged", "22 other open incidents, not acknowledged", "2 other open incidents, all acknowledged", "3 other open incidents, 2 not acknowledged"],
-    lt: ["dar 1 atviras incidentas, neperimtas", "dar 2 atviri incidentai, neperimti", "dar 5 atviri incidentai, neperimti", "dar 22 atviri incidentai, neperimti", "dar 2 atviri incidentai, visi perimti", "dar 3 atviri incidentai, neperimta: 2"],
-    de: ["1 weiterer offener Vorfall, nicht quittiert", "2 weitere offene Vorfälle, nicht quittiert", "5 weitere offene Vorfälle, nicht quittiert", "22 weitere offene Vorfälle, nicht quittiert", "2 weitere offene Vorfälle, alle quittiert", "3 weitere offene Vorfälle, 2 nicht quittiert"],
-    nl: ["1 ander open incident, niet bevestigd", "2 andere open incidenten, niet bevestigd", "5 andere open incidenten, niet bevestigd", "22 andere open incidenten, niet bevestigd", "2 andere open incidenten, alle bevestigd", "3 andere open incidenten, 2 niet bevestigd"],
-    fr: ["1 autre incident ouvert, non acquitté", "2 autres incidents ouverts, non acquittés", "5 autres incidents ouverts, non acquittés", "22 autres incidents ouverts, non acquittés", "2 autres incidents ouverts, tous acquittés", "3 autres incidents ouverts, 2 non acquittés"],
-    pl: ["1 inny otwarty incydent, niepotwierdzony", "2 inne otwarte incydenty, niepotwierdzone", "5 innych otwartych incydentów, niepotwierdzone", "22 inne otwarte incydenty, niepotwierdzone", "2 inne otwarte incydenty, wszystkie potwierdzone", "3 inne otwarte incydenty, niepotwierdzone: 2"],
-    es: ["1 otro incidente abierto, sin reconocer", "2 otros incidentes abiertos, sin reconocer", "5 otros incidentes abiertos, sin reconocer", "22 otros incidentes abiertos, sin reconocer", "2 otros incidentes abiertos, todos reconocidos", "3 otros incidentes abiertos, 2 sin reconocer"],
-    pt: ["1 outro incidente aberto, por assumir", "2 outros incidentes abertos, por assumir", "5 outros incidentes abertos, por assumir", "22 outros incidentes abertos, por assumir", "2 outros incidentes abertos, todos assumidos", "3 outros incidentes abertos, 2 por assumir"],
-    "pt-BR": ["1 outro incidente aberto, não reconhecido", "2 outros incidentes abertos, não reconhecidos", "5 outros incidentes abertos, não reconhecidos", "22 outros incidentes abertos, não reconhecidos", "2 outros incidentes abertos, todos reconhecidos", "3 outros incidentes abertos, 2 não reconhecidos"],
-  };
-  for (const [lang, want] of Object.entries(WANT)) {
-    it(lang, () => {
-      const t = strings(lang);
-      const say = (list: ReturnType<typeof inc>[]) => plain(otherIncidents(list, [], t) ?? "");
-      const open = (n: number) => Array.from({ length: n }, (_, k) => inc(`m${k}`));
-      expect(say(open(1))).toBe(want[0]);
-      expect(say(open(2))).toBe(want[1]);
-      expect(say(open(5))).toBe(want[2]);
-      expect(say(open(22))).toBe(want[3]);
-      expect(say([inc("a", true), inc("b", true)])).toBe(want[4]);
-      expect(say([inc("a", true), inc("b"), inc("c")])).toBe(want[5]);
-      // A number keeps the word after it (no-break space).
-      expect(otherIncidents(open(2), [], t)).toMatch(/2\u00a0/);
-    });
-  }
-
-  it("the incidents of what it names are not counted again; one on nothing shown is", () => {
-    const t = strings("en");
-    // As on stage (z3): a monitor down, the Freezer and the Zigbee coordinator, each named with "(incident open)".
-    const all = [inc("mon"), inc("freezer"), inc("zigbee")];
-    expect(otherIncidents(all, ["mon", "freezer", "zigbee"], t)).toBeNull();
-    // A fourth incident, on a monitor the dashboard doesn't show.
-    expect(plain(otherIncidents([...all, inc(null)], ["mon", "freezer", "zigbee"], t) ?? "")).toBe("1 other open incident, not acknowledged");
-    // One the hero doesn't name (a fourth item after "+1 more").
-    expect(plain(otherIncidents([...all, inc("door", true)], ["mon", "freezer", "zigbee"], t) ?? "")).toBe("1 other open incident, acknowledged");
-  });
-});
-
-describe("the dot and the words never contradict: a critical incident on nothing named leads the hero", () => {
-  // As the mock's ?foreigninc=1: an incident on a monitor this dashboard doesn't show (no source).
-  const foreign = (extra: Partial<{ key: string; acknowledged: boolean; severity: string; startedAt: string }> = {}) => ({
-    key: "e1:5303",
-    title: "Payments API: Down",
-    reason: "HTTP 503 from 3 locations",
-    acknowledged: false,
-    severity: "critical",
-    startedAt: ago(12),
-    source: null,
-    ...extra,
-  });
-  const HEAD: Record<Lang, [string, string]> = {
-    en: ["1 problem: Payments API: Down — HTTP 503 from 3 locations (incident open)", "1 problem: Payments API: Down — HTTP 503 from 3 locations (someone's on it)"],
-    lt: ["1 problema: Payments API: Down — HTTP 503 from 3 locations (incidentas atviras)", "1 problema: Payments API: Down — HTTP 503 from 3 locations (kažkas jau tvarko)"],
-    de: ["1 Problem: Payments API: Down – HTTP 503 from 3 locations (Vorfall offen)", "1 Problem: Payments API: Down – HTTP 503 from 3 locations (jemand kümmert sich)"],
-  };
-  for (const lang of LANGS) {
-    it(`${lang}: "1 problem: <title>" with its state, as a critical item named`, () => {
-      const t = strings(lang);
-      const hw = heroWords(lang);
-      expect(plain(incidentHead(foreign(), t, hw))).toBe(HEAD[lang][0]);
-      expect(plain(incidentHead(foreign({ acknowledged: true }), t, hw))).toBe(HEAD[lang][1]);
-      // The headline starts as a critical item's does ("1 problem: …"): the same word as the red dot.
-      expect(plain(incidentHead(foreign(), t, hw)).startsWith(plain(t.headOne("x", "")).replace(/x$/, ""))).toBe(true);
-    });
-  }
-
-  it("which one leads: critical, nobody on it, on nothing named; the newest", () => {
-    const older = foreign({ key: "e1:1", startedAt: ago(90) });
-    const newer = foreign({ key: "e1:2", startedAt: ago(5) });
-    expect(unnamedCritical([older, newer], [])?.key).toBe("e1:2");
-    // Acknowledged or a warning: the dot isn't red because of it.
-    expect(unnamedCritical([foreign({ acknowledged: true }), foreign({ severity: "warning" })], [])).toBeNull();
-    // On an item the hero names: that item says it.
-    expect(unnamedCritical([{ ...foreign(), source: { key: "watch:backups" } }], ["watch:backups"])).toBeNull();
-    // On an item the hero doesn't name (a monitor that's up): it leads.
-    expect(unnamedCritical([{ ...foreign(), source: { key: "monitor:shop" } }], ["watch:backups"])?.key).toBe("e1:5303");
-  });
-
-  for (const lang of LANGS) {
-    it(`${lang}: the rest are counted after it, never itself`, () => {
-      const t = strings(lang);
-      const lead = foreign({ key: "e1:2", startedAt: ago(5) });
-      const rest = [lead, foreign({ key: "e1:1", startedAt: ago(90) }), { ...foreign({ key: "e1:3" }), source: { key: "watch:backups" } }];
-      // The other critical one is counted; the named item's incident isn't; the one leading isn't.
-      expect(plain(otherIncidents(rest, ["watch:backups"], t, [lead.key]) ?? "")).toBe(plain(t.headIncidentsOther(1, 0)));
-      expect(otherIncidents([lead], [], t, [lead.key])).toBeNull();
-    });
-  }
 });

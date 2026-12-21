@@ -319,11 +319,24 @@ def test_card_items() -> None:
         ReportItem(kind="repair", ok=False, name="ZHA", id="radio_issue"),
         ReportItem(kind="low_battery", ok=False, name="R", value=5, unit="%"),
         ReportItem(kind="threshold", ok=False, name="T", id="sensor.t"),
+        ReportItem(
+            kind="event_missing",
+            ok=False,
+            name="Bins out",
+            since=datetime(2026, 12, 20, 5, 0, tzinfo=UTC),
+        ),
     ]
     assert card_items(items) == [
         {"kind": "repair", "ok": False, "name": "ZHA"},
         {"kind": "battery", "ok": False, "name": "R", "value": 5, "unit": "%"},
         {"kind": "entity", "ok": False, "name": "T", "entity_id": "sensor.t"},
+        # 0.7.3: the card words a missed deadline itself, from its time.
+        {
+            "kind": "event_missing",
+            "ok": False,
+            "name": "Bins out",
+            "since": "2026-12-20T05:00:00Z",
+        },
     ]
     many = [ReportItem(kind="state", ok=False, name=str(n)) for n in range(150)]
     assert len(card_items(many)) == 100

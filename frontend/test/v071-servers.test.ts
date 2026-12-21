@@ -265,7 +265,7 @@ describe("a new server: the window starts at its first reading (QA r6)", () => {
     // To the newest bucket (15:20, filling now): the line fills the width.
     expect(m.span).toBe(25 * 300_000);
     expect(windowLabel(m, "24h", NOW, "en", false)).toBe("Since 13:15");
-    expect(windowLabel(m, "24h", NOW, "en", true)).toMatch(/^Since 01:15\sPM$/);
+    expect(windowLabel(m, "24h", NOW, "en", true)).toMatch(/^Since 1:15\sPM$/);
     const cpu = m.charts[0]!;
     const g = plotOf(cpu.points, m.from, m.span, cpu.max, m.gapMs);
     // No empty left side: the line starts at x = 0 and reaches the newest bucket near the right edge.

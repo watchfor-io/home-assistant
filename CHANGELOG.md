@@ -34,6 +34,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   incident** in Open incidents (scrolled to and highlighted; from the
   keyboard too). Acknowledge and Resolve are only there now, once per
   incident, never twice on the same screen.
+- A tile's number is in the text colour; its colour is in the small icon,
+  the tint and the border.
 - Lithuanian: "1 reikia dėmesio" puts the count first, like the other
   languages, so it never wraps alone onto its own line. Spanish: the
   Servers tile says "En línea".
@@ -42,6 +44,32 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 - Ignoring a stopped app whose name has a dot in it (e.g. Paradox Alarm
   Interface 3.x) no longer fails.
+- A watch whose event didn't happen in time says so in your language and
+  time format ("No ocurrió antes de las 7:00"), not in Home Assistant's
+  ("Did not happen by 20 dic, 23:57").
+- Spanish, Portuguese, French, German, Dutch and Polish: a time from
+  another day reads right after "at", "checks again at", "judged from" and
+  in the restart notes ("el 19 dic, 23:57", never "a las 19 dic, 23:57").
+  French: "depuis le 19 déc., 07:00".
+- A tile's "·" stays with the words before it, so no line is the dot
+  alone, and a long part wraps in even lines.
+- 12-hour times read "7:00 AM", as Home Assistant writes them, never
+  "07:00 AM". A watch of your own says its times in your time format on its
+  Needs attention row and on the status card too.
+- A watch's Recent incidents lead with what happened, never WatchFor's
+  rule name in the language of the day it was made (a Lithuanian card
+  showed "Door or window left open").
+- A watch whose sensors already couldn't report keeps telling WatchFor
+  "sensors gone" when you turn on the Zigbee coordinator watch mid-outage
+  (it said "unknown", and WatchFor showed that beside the open incident).
+  The incident closes once the coordinator is back and the sensors read
+  fine.
+
+### Known
+
+- Past the week's cap, a battery behind a Zigbee coordinator that is away
+  is no longer held: Device health stops listing its low level until it
+  reports again (the device stays offline). Planned for 0.7.4.
 
 ## 0.7.2 — 2026-12-20
 
@@ -256,7 +284,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   WatchFor's incident. A reason Home Assistant gives no more detail on
   ("unknown_error") says "Automatic backup failed".
 
-## 0.7.1 — unreleased
+## 0.7.1 — 2026-12-20
 
 ### Added
 
@@ -526,7 +554,7 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - **Batteries on a phone:** each time says what it is ("Last changed
   15:16"), as the column header does on a wide screen.
 
-## 0.7.0 — unreleased
+## 0.7.0 — 2026-12-19
 
 Needs WatchFor Homes. If your organization doesn't have Homes yet, stay on
 0.6.x — 0.7.0 stops the old per-watch monitors and they would alert. You can
@@ -707,7 +735,7 @@ itself.
   alert. During the start hold a failing check now waits until its sensors
   report again.
 
-## 0.6.7 — unreleased
+## 0.6.7 — 2026-12-19
 
 ### Security
 
@@ -795,7 +823,7 @@ itself.
   are unavailable.** The tile now names each watch's own reason: "sensor
   unavailable: Freezer, Water leak", "waiting for a sensor: Smoke alarm".
 
-## 0.6.6 — unreleased
+## 0.6.6 — 2026-12-18
 
 ### Fixed
 
@@ -817,7 +845,7 @@ itself.
 - **An OK watch said "What's wrong".** It says "What's checked" now; "What's
   wrong" only when something is.
 
-## 0.6.5 — unreleased
+## 0.6.5 — 2026-12-18
 
 ### Changed
 
@@ -896,7 +924,7 @@ itself.
   offered only when the add-on is installed; the alerting link respects
   your own WatchFor server.
 
-## 0.6.4 — unreleased
+## 0.6.4 — 2026-12-18
 
 ### Changed
 
@@ -929,7 +957,7 @@ itself.
   it says "waiting for a sensor: Smoke, gas or CO alarm" now, and a watch
   paused in WatchFor counts as paused.
 
-## 0.6.3 — unreleased
+## 0.6.3 — 2026-12-18
 
 ### Fixed
 
@@ -944,7 +972,7 @@ itself.
   (and when the home takes over), and its fix only says there is nothing
   to do.
 
-## 0.6.2 — unreleased
+## 0.6.2 — 2026-12-18
 
 ### Changed
 
@@ -962,7 +990,7 @@ itself.
   ("Freezer: -5 °C", "Door: silent since 14:02", "Leak sensor: can't
   report (since 14:02)").
 
-## 0.6.1 — unreleased
+## 0.6.1 — 2026-12-18
 
 ### Fixed
 
@@ -1042,7 +1070,7 @@ itself.
   install made are renamed "Home · Water leak", "Home · Watch 3" … when
   private mode is turned on, and get their names back when it is off.
 
-## 0.6.0 — unreleased
+## 0.6.0 — not released on its own (shipped in 0.6.1, 2026-12-18)
 
 ### Changed
 

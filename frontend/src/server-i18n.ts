@@ -4,6 +4,7 @@
  * every language says everything (the type requires it).
  */
 
+import { clockOr } from "./format";
 import { gluedOnce } from "./nbsp";
 
 export interface ServerStrings {
@@ -115,7 +116,7 @@ const de: ServerStrings = {
   network: "Netzwerk",
   noData: "In diesem Zeitraum nichts gemeldet",
   notSent: (v) => (v ? `Von diesem Agent (${v}) nicht gesendet; ein neuerer sendet es` : "Von dieser Agent-Version nicht gesendet; eine neuere sendet es"),
-  iowait: (v, t) => `I/O-Wartezeit Spitze ${v} um ${t}`,
+  iowait: (v, t) => `I/O-Wartezeit Spitze ${v} ${clockOr(t, "um", "am")}`,
   swap: (s) => `Swap: ${s} belegt`,
   noSwap: "kein Swap belegt",
   loadHint: "Mittel über 1 Minute",
@@ -145,7 +146,7 @@ const nl: ServerStrings = {
   network: "Netwerk",
   noData: "Niets gemeld in deze periode",
   notSent: (v) => (v ? `Niet verstuurd door deze agent (${v}); een nieuwere doet het wel` : "Niet verstuurd door deze agentversie; een nieuwere doet het wel"),
-  iowait: (v, t) => `I/O-wachttijd piek ${v} om ${t}`,
+  iowait: (v, t) => `I/O-wachttijd piek ${v} ${clockOr(t, "om", "op")}`,
   swap: (s) => `swap: ${s} in gebruik`,
   noSwap: "geen swap in gebruik",
   loadHint: "gemiddelde over 1 minuut",
@@ -175,7 +176,7 @@ const fr: ServerStrings = {
   network: "Réseau",
   noData: "Rien de reçu sur cette période",
   notSent: (v) => (v ? `Non envoyé par cet agent (${v}) ; un agent plus récent l'envoie` : "Non envoyé par cette version de l'agent ; une plus récente l'envoie"),
-  iowait: (v, t) => `attente E/S : pic ${v} à ${t}`,
+  iowait: (v, t) => `attente E/S : pic ${v} ${clockOr(t, "à", "le")}`,
   swap: (s) => `swap : ${s} utilisés`,
   noSwap: "swap inutilisé",
   loadHint: "moyenne sur 1 minute",
@@ -205,7 +206,7 @@ const pl: ServerStrings = {
   network: "Sieć",
   noData: "Brak danych w tym okresie",
   notSent: (v) => (v ? `Ten agent (${v}) tego nie wysyła; nowszy wysyła` : "Ta wersja agenta tego nie wysyła; nowsza wysyła"),
-  iowait: (v, t) => `oczekiwanie na I/O: szczyt ${v} o ${t}`,
+  iowait: (v, t) => `oczekiwanie na I/O: szczyt ${v} ${clockOr(t, "o", "")}`,
   swap: (s) => `swap: zajęte ${s}`,
   noSwap: "swap nieużywany",
   loadHint: "średnia z 1 minuty",
@@ -235,7 +236,7 @@ const es: ServerStrings = {
   network: "Red",
   noData: "Nada recibido en este periodo",
   notSent: (v) => (v ? `Este agente (${v}) no lo envía; uno más reciente sí` : "Esta versión del agente no lo envía; una más reciente sí"),
-  iowait: (v, t) => `espera de E/S: pico ${v} a las ${t}`,
+  iowait: (v, t) => `espera de E/S: pico ${v} ${clockOr(t, "a las", "el")}`,
   swap: (s) => `swap: ${s} en uso`,
   noSwap: "sin swap en uso",
   loadHint: "media de 1 minuto",
@@ -265,7 +266,7 @@ const pt: ServerStrings = {
   network: "Rede",
   noData: "Nada recebido neste período",
   notSent: (v) => (v ? `Este agente (${v}) não o envia; um mais recente envia` : "Esta versão do agente não o envia; uma mais recente envia"),
-  iowait: (v, t) => `espera de E/S: pico ${v} às ${t}`,
+  iowait: (v, t) => `espera de E/S: pico ${v} ${clockOr(t, "às", "a")}`,
   swap: (s) => `swap: ${s} em uso`,
   noSwap: "swap sem uso",
   loadHint: "média de 1 minuto",
@@ -287,6 +288,7 @@ const pt: ServerStrings = {
 
 const ptBR: ServerStrings = {
   ...pt,
+  iowait: (v, t) => `espera de E/S: pico ${v} ${clockOr(t, "às", "em")}`,
   rateLimited: (n) => `Muitos gráficos foram lidos no último minuto. Tente de novo em ${n} s.`,
   retry: "Tentar de novo",
   loading: "Lendo os gráficos…",

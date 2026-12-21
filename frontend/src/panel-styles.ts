@@ -940,10 +940,8 @@ export const panelStyles = css`
     line-height: 1.25;
     font-variant-numeric: tabular-nums;
   }
-  .kpi.tone-error .k-value,
-  .kpi.tone-warning .k-value {
-    color: color-mix(in srgb, var(--tone) 55%, var(--wf-text));
-  }
+  /* 0.7.3 (owner's colour restraint F): a tile's value stays in the text colour ("1 needs attention"); its colour is
+     in the small icon, the tint and the border only. */
   /* 0.7: never cut off: "Device health: 123 offline · 41 low batteries" wraps as far as it needs. */
   .k-sub {
     font-size: var(--wf-fs-s);
@@ -956,6 +954,9 @@ export const panelStyles = css`
   .k-part {
     display: inline-block;
     max-width: 100%;
+    /* 0.7.3 (QA, es): a part wider than the tile wraps in even lines ("comprobado / desde fuera ·"), never leaving
+       its last word and the "·" on a line of their own ("comprobado desde / fuera ·"). */
+    text-wrap: balance;
   }
   /* 0.7.1 (owner: straight): a row of tiles shares its rows (subgrid: title, value, line), so a title on two lines in
      one tile keeps every value and line of the row at the same height; the host's bars take the value and line rows. */

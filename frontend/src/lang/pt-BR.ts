@@ -104,7 +104,6 @@ export const ptBR: Strings = {
   settingsMonitorsTitle: "Monitores e servidores exibidos",
   settingsMonitorsSub: "Todos os monitores, só algumas tags ou nenhum; servidores sim ou não",
   settingsWatchesTitle: "Adicionar ou editar verificações",
-  settingsWatchesSub: "No Home Assistant: Configurar, na linha do WatchFor",
   allSettings: "Todas as configurações no Home Assistant",
   allSettingsSub: "Todo o resto, em Configurar",
   settingsQuick: "Escolha rápida",
@@ -127,7 +126,6 @@ export const ptBR: Strings = {
   settingsUnchanged: "Nada foi alterado",
   back: "Voltar",
   settingsOpen: "Configurações do WatchFor",
-  watchingN: (w, n) => `Monitorando ${w} de ${n} ${pl(n, "integração", "integrações")}`,
   groupOffline: (n) => `${n} ${pl(n, "dispositivo", "dispositivos")} offline`,
   abandonedTitle: (name, count, since) =>
     `Se você não usa mais ${name}: ${count} ${pl(count, "dispositivo dessa integração está", "dispositivos dessa integração estão")} offline${since ? ` ${since}` : ""}.`,
@@ -138,7 +136,6 @@ export const ptBR: Strings = {
   stoppedWatching: (name) => `Monitoramento de ${name} desativado — recarregando o WatchFor`,
   keptWatching: "OK — isso não será sugerido de novo",
   resolvedStill: "Incidente resolvido · a verificação ainda falha — se persistir, o WatchFor abrirá um novo incidente.",
-  resolvedStillShort: "Incidente resolvido · a verificação ainda falha",
   // Gender-free: a device name can be masculine or feminine ("Mi 10", "Lâmpada da sala").
   stoppedChecking: (name) => `A Saúde dos dispositivos não verifica mais ${name} — recarregando o WatchFor`,
   stoppedCheckingBattery: (name) => `A Saúde dos dispositivos não verifica mais a bateria de ${name} — recarregando o WatchFor`,
@@ -196,8 +193,6 @@ export const ptBR: Strings = {
   editWatches: "Editar verificações",
   editThisWatch: "Editar esta verificação",
   openDevice: "Abrir no Home Assistant",
-  excludeFromHealth: "Ignorar na Saúde dos dispositivos",
-  excludedFromHealth: "Ignorado na Saúde dos dispositivos — recarregando o WatchFor",
   watchScope: (w, n, b) =>
     `Monitorando ${w} de ${n} ${pl(n, "integração", "integrações")} para dispositivos offline e ${b} para baterias fracas`,
   change: "Alterar",
@@ -390,10 +385,6 @@ export const ptBR: Strings = {
   coordinatorNoEntity: (name) => `${name}: sensor “Connection state” ausente ou desabilitado`,
   coordinatorNotLoaded: (name) => `${name} não está em execução`,
   coordinatorRepair: (name) => `${name} informa um problema`,
-  headIncidentsOther: (n, acked) =>
-    `${n} ${pl(n, "outro incidente aberto", "outros incidentes abertos")}${
-      acked === n ? (n === 1 ? ", reconhecido" : ", todos reconhecidos") : acked ? `, ${notAcked(n - acked)}` : n === 1 ? ", não reconhecido" : ", não reconhecidos"
-    }`,
   tipFlash: "Pisque as luzes quando um site cair",
   tipAnnounce: "Anuncie no alto-falante quando um monitor cair",
   tipBattery: "Receba um aviso antes de uma bateria acabar",
@@ -464,7 +455,6 @@ export const ptBR: Strings = {
   kpiIncidents: "Incidentes abertos",
   kpiNone: "Nenhum",
   kpiExpiring: "Expiram em breve",
-  kpiExpiringSub: (name) => `próximo: ${name}`,
   daysShort: (n) => `${n} d`,
   needsAttention: "Precisa de atenção",
   homeHealth: "Saúde da casa",
@@ -478,14 +468,11 @@ export const ptBR: Strings = {
   domain: "Domínio",
   daysLeft: (n) => (n === 0 ? "expira hoje" : `${pl(n, "falta", "faltam")} ${n} ${pl(n, "dia", "dias")}`),
   expiredAgo: (n) => (n === 0 ? "expira hoje" : `expirou há ${n} ${pl(n, "dia", "dias")}`),
-  expires: "Expira em",
-  noExpiries: "Nenhum certificado ou domínio ainda.",
   viewAll: "Todos os certificados e domínios",
   searchPlaceholder: "Pesquisar monitores, servidores, verificações, dispositivos…",
   searchLabel: "Pesquisar no WatchFor",
   searchHint: "Ex.: falhando · ssl<14 · tag:loja · garagem",
   noMatches: "Nenhum resultado",
-  matchesN: (n) => (n === 0 ? "nenhum resultado" : `${n} ${pl(n, "resultado", "resultados")}`),
   clearFilter: "Limpar filtro",
   filterLabel: {
     ha: "Home Assistant online",
@@ -537,18 +524,7 @@ export const ptBR: Strings = {
     }`,
   domCerts: (certs, domains, soon) => certsSummaryPtBR(certs, domains, soon),
   domHa: "Este Home Assistant, verificado de fora pelo WatchFor",
-  kpiMonitorsSub: (down, warn, up, paused, total) => {
-    // The tile's value already says "N no ar" (or "N fora do ar"): the line adds what it doesn't.
-    if (!down && !warn && !paused) return total === 1 ? "o monitor está no ar" : `todos os ${total} monitores no ar`;
-    return [down ? `${up} no ar` : `${total} ${pl(total, "monitor", "monitores")}`, warn ? needAttn(warn) : null, paused ? pausedN(paused) : null]
-      .filter(Boolean)
-      .join(" · ");
-  },
-  kpiHostsSub: (offline, online, total) =>
-    offline ? `${offline} offline · ${online} online` : total === 1 ? "o servidor está online" : `todos os ${total} servidores online`,
-  kpiHealthSub: (total) => `${total} ${pl(total, "verificação", "verificações")} · tudo OK`,
   kpiHaPing: (rel) => `verificado de fora · último ping ${rel}`,
-  kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "reconhecido" : "não reconhecido"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "todos reconhecidos" : acked ? notAcked(open - acked) : "nenhum reconhecido"),
   incidentsTitle: "Incidentes abertos",
   showInIncidents: "Mostrar em Incidentes abertos",
@@ -559,16 +535,6 @@ export const ptBR: Strings = {
   watchWord: "(verificação)",
   fromHa: "verificado pelo Home Assistant",
   fromWatchfor: "do WatchFor",
-  headOne: (name, what) => (what ? `1 problema: ${name} — ${what}` : `1 problema: ${name}`),
-  headMany: (n, names) => `${n} ${pl(n, "problema", "problemas")}: ${names}`,
-  headIncident: (acked) => (acked ? "incidente aberto, reconhecido" : "incidente aberto, não reconhecido"),
-  headIncidentNamed: (title, acked) => `Incidente aberto: ${title} · ${acked ? "reconhecido" : "não reconhecido"}`,
-  headIncidents: (n, acked) =>
-    `${n} ${pl(n, "incidente aberto", "incidentes abertos")}${
-      acked === n ? (n === 1 ? ", reconhecido" : ", todos reconhecidos") : acked ? `, ${notAcked(n - acked)}` : n === 1 ? ", não reconhecido" : ", não reconhecidos"
-    }`,
-  headAllClear: "Tudo certo",
-  alsoAttention: (names) => `Atenção também para: ${names}`,
   pulse: { problem: "Problema", warning: "Precisa de atenção", acked: "Em tratamento", ok: "Tudo certo", none: "Sem dados" },
   alertsAfter: (min) => `O WatchFor alerta após ${min} min sem ping`,
   certsSummary: (certs, domains, soon) => certsSummaryPtBR(certs, domains, soon),

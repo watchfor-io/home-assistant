@@ -159,6 +159,26 @@ export function hour12Of(locale: Pick<HassLocale, "time_format"> | undefined): b
   return undefined;
 }
 
+/**
+ * 0.7.3: the hour as Home Assistant writes it: "3:57 PM" in 12 hours (never "03:57 PM"), "07:00" in 24. `h12` from
+ * hour12Of; undefined: the language's own clock decides.
+ */
+export function hourStyle(language: string | undefined, h12: boolean | undefined): "numeric" | "2-digit" {
+  if (h12 !== undefined) return h12 ? "numeric" : "2-digit";
+  const key = language ?? "";
+  let twelve = HOUR12_BY_LANG.get(key);
+  if (twelve === undefined) {
+    try {
+      twelve = new Intl.DateTimeFormat(language || undefined, { hour: "numeric" }).resolvedOptions().hour12 ?? false;
+    } catch {
+      twelve = false;
+    }
+    HOUR12_BY_LANG.set(key, twelve);
+  }
+  return twelve ? "numeric" : "2-digit";
+}
+const HOUR12_BY_LANG = new Map<string, boolean>();
+
 /*
  * 0.7.2 QA: the profile's time zone, as Home Assistant reads it: "server" shows every time in Home Assistant's own zone,
  * "local" (the default) in the browser's. The integration writes the times in its texts in Home Assistant's zone. The
@@ -282,8 +302,8 @@ export function capitalize(text: string): string {
 export function clockTime(value: string | number | null | undefined, locale: HassLocale | undefined, now = Date.now()): string | null {
   const ms = toMillis(value);
   if (ms === null) return null;
-  const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
   const h12 = hour12Of(locale);
+  const opts: Intl.DateTimeFormatOptions = { hour: hourStyle(locale?.language, h12), minute: "2-digit" };
   if (h12 !== undefined) opts.hour12 = h12;
   if (zones.shown) opts.timeZone = zones.shown;
   if (dayIn(ms, zones.shown) !== dayIn(now, zones.shown)) {
@@ -304,6 +324,16 @@ export function clockTime(value: string | number | null | undefined, locale: Has
  */
 export function isClockOnly(text: string): boolean {
   return /^\d{1,2}[:.]\d{2}(?:\s*[\p{L}.](?:[\p{L}.\s]*[\p{L}.])?)?$/u.test(text.trim());
+}
+
+/**
+ * 0.7.3: a time after a word that takes only a clock time (es "a las", pt "às", fr "à", de "um", nl "om", pl "o") and
+ * the word for one with its date (clockTime adds the day when it isn't today): "a las 07:00", "el 21 dic, 07:00".
+ * `dated` may be "" (pl: the date alone).
+ */
+export function clockOr(time: string, clock: string, dated: string): string {
+  const word = isClockOnly(time) ? clock : dated;
+  return word ? `${word} ${time}` : time;
 }
 
 /*
@@ -339,6 +369,8 @@ const cuePattern = (cue: string) => cue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").r
 // às", "a partir das", fr "avant", "à", de "um", nl "om", pl "o"): a date there reads wrong ("antes de las 19 dic,
 // 07:00"), so the time after them stays without one (the incident's row says the day it opened).
 const CLOCK_ONLY = /(?:^|[\s(])(?:las|às|as|das|à|avant|um|om|o)\s?:?\s$/iu;
+// French "depuis" right before the time (describe.py: "depuis {time}"), never "depuis le".
+const DEPUIS = /(?:^|[\s(])depuis\s$/iu;
 // The cue, a colon after it if any (French puts a space before it), a space; or "(".
 const CUED = new RegExp(`(?:(?:^|[\\s(])(?:${TIME_CUES.map(cuePattern).join("|")})\\s?:?\\s|\\()$`, "iu");
 
@@ -382,7 +414,7 @@ export function profileTimes(
   // Shown where it was written: Home Assistant's zone ("server", or the browser in the same zone), else moved.
   const moved = zones.server !== undefined && zones.shown === undefined && zones.server !== browserZone();
   const one = (h: string, mi: string, y?: string, mo?: string, d?: string, clockOnly = false): string | null => {
-    const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", timeZone: "UTC" };
+    const opts: Intl.DateTimeFormatOptions = { hour: hourStyle(locale?.language, h12), minute: "2-digit", timeZone: "UTC" };
     if (h12 !== undefined) opts.hour12 = h12;
     let at = new Date(Date.UTC(y ? Number(y) : 2000, y ? Number(mo) - 1 : 0, y ? Number(d) : 1, Number(h), Number(mi)));
     let dated = Boolean(y);
@@ -414,8 +446,10 @@ export function profileTimes(
       const before = text.slice(Math.max(0, offset - 24), offset);
       if (!y && !CUED.test(before)) return whole;
       const clockOnly = CLOCK_ONLY.test(before);
-      const first = one(h, mi, y, mo, d, clockOnly);
-      if (first === null) return whole;
+      const one1 = one(h, mi, y, mo, d, clockOnly);
+      if (one1 === null) return whole;
+      // 0.7.3: French "depuis 23:46" with its date is "depuis le 20 déc., 23:46" (as cant-check-i18n.ts says it).
+      const first = DEPUIS.test(before) && !isClockOnly(one1) ? `le ${one1}` : one1;
       if (sep === undefined || h2 === undefined || mi2 === undefined) return first;
       const second = one(h2, mi2, y, mo, d, clockOnly);
       return second === null ? whole : `${first}${sep}${second}`;

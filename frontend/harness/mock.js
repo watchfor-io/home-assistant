@@ -1101,6 +1101,19 @@ export function ownerEntries(variant = "") {
     const extra = bigEntries(120)[0].monitors.map((m) => ({ ...m, id: `x-${m.id}`, open_incident: null, status: m.status === "down" ? "degraded" : m.status }));
     mlist = [...mlist, ...extra];
   }
+  // 0.7.3 (QA 2026-12-20): ?missed=today|yesterday, a watch of your own whose event didn't happen by its time. The
+  // integration writes its sentence in Home Assistant's language (English here) and 24 hours; its row says when.
+  const missedQ = typeof location !== "undefined" ? new URLSearchParams(location.search).get("missed") : null;
+  if (missedQ) {
+    const at = new Date(t);
+    at.setHours(7, 0, 0, 0);
+    if (missedQ === "yesterday" || at.getTime() > t) at.setDate(at.getDate() - 1);
+    const hhmm = `${String(at.getHours()).padStart(2, "0")}:00`;
+    watchList = [
+      ...watchList,
+      { id: "watch_bins", name: "Bins out by 7", kind: "custom", state: "failing", severity: "warning", reason: `Did not happen by ${hhmm}`, problems: 1, check_names: ["Bins out by 7"], items: [{ kind: "event_missing", ok: false, name: "Bins out by 7", since: iso(at.getTime()) }] },
+    ];
+  }
   const open = incidents.length;
   return [{ entry_id: "entry_owner", organization: { ...ORG, name: "Maple Street Studio" }, updated_at: iso(t - 20_000), expiry_pending: variant === "reading" ? 6 : 0, open_incidents: open, monitors_total: mlist.length, expiring: exp, incidents, monitors: mlist, hosts: hostList, watches: watchList, extras, ...sysFields }];
 }
@@ -2176,9 +2189,17 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
         const rows =
           msg.watch === "system_health"
             ? [
-                { id: 6256, title: "System health", rule_name: "System health", reason: "1 integration failing", severity: "warning", status: "firing", started_at: iso(tNow - 52 * 60_000), resolved_at: null, url: `${DASH}6256` },
-                { id: 6248, title: "System health", rule_name: "System health", reason: "1 update waiting", severity: "warning", status: "resolved", started_at: iso(tNow - 9 * 3_600_000), resolved_at: iso(tNow - 9 * 3_600_000 + 445 * 60_000), url: `${DASH}6248` },
+                { id: 6256, title: "System health", rule_name: "System health", check_key: "system_health", reason: "1 integration failing", severity: "warning", status: "firing", started_at: iso(tNow - 52 * 60_000), resolved_at: null, url: `${DASH}6256` },
+                { id: 6248, title: "System health", rule_name: "System health", check_key: "system_health", reason: "1 update waiting", severity: "warning", status: "resolved", started_at: iso(tNow - 9 * 3_600_000), resolved_at: iso(tNow - 9 * 3_600_000 + 445 * 60_000), url: `${DASH}6248` },
               ]
+            : keyOf(msg.watch) === "door" && new URLSearchParams(location.search).get("winc") === "1"
+              ? [
+                  // 0.7.3 (0.7.2 Known): WatchFor's rule named in English the day it was made, on a Lithuanian card;
+                  // its check's key says it is the watch's own: what happened leads, never that name.
+                  { id: 6270, title: "Door or window left open", rule_name: "Door or window left open", check_key: "door_window", reason: "Durų kontaktas: atidaryta", severity: "critical", status: "firing", started_at: iso(tNow - 9 * 60_000), resolved_at: null, url: `${DASH}6270` },
+                  // An older WatchFor (no key), named after another rule: its name, as before.
+                  { id: 6268, title: "Home Assistant offline", rule_name: "Home Assistant offline", check_key: null, reason: "No heartbeat for 5 min", severity: "critical", status: "resolved", started_at: iso(tNow - 5 * 3_600_000), resolved_at: iso(tNow - 5 * 3_600_000 + 12 * 60_000), url: `${DASH}6268` },
+                ]
             : msg.watch === "device_health" && new URLSearchParams(location.search).get("openinc") === "2"
               ? [
                   // 0.7.3 (B1): two open, one from today and one from yesterday, and a closed one.

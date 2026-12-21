@@ -78,7 +78,7 @@ import { goneStrings } from "./gone-i18n";
 import { checkingWord, graceLine, pendingTileNote, startingIncidentLines, startingLine, watchStateWord } from "./pending";
 import { zigbeeHeldLine, zigbeeHeldState } from "./zigbee-held";
 import { itemPhrase, phraseOn, watchNames, type ItemPhrase } from "./item-phrase";
-import { glueText } from "./nbsp";
+import { dotGlue, glueText, NBSP } from "./nbsp";
 import { certsHeader } from "./certs-header";
 import { incidentCheckWords } from "./check-phrase";
 import {
@@ -186,7 +186,7 @@ const focusFromTab = (): boolean => performance.now() - lastTabAt < 600;
  */
 function wholeParts(text: string): TemplateResult {
   const parts = text.split(" · ");
-  return html`${parts.map((p, n) => html`${n ? " " : ""}<span class="part">${p}${n < parts.length - 1 ? " ·" : ""}</span>`)}`;
+  return html`${parts.map((p, n) => html`${n ? " " : ""}<span class="part">${p}${n < parts.length - 1 ? `${NBSP}·` : ""}</span>`)}`;
 }
 
 /**
@@ -197,7 +197,7 @@ function wholeParts(text: string): TemplateResult {
 function kpiSubParts(sub: string): string | TemplateResult[] {
   const parts = sub.split(" · ");
   if (parts.length < 2) return sub;
-  return parts.map((p, n) => html`${n ? " " : nothing}<span class="k-part">${p}${n < parts.length - 1 ? " ·" : nothing}</span>`);
+  return parts.map((p, n) => html`${n ? " " : nothing}<span class="k-part">${p}${n < parts.length - 1 ? `${NBSP}·` : nothing}</span>`);
 }
 
 export class WatchforPanelCard extends LitElement {
@@ -2002,7 +2002,8 @@ export class WatchforPanelCard extends LitElement {
       // restart, it reads grey ("starting").
       const phrase = this._itemPhrase(i);
       starting = phrase.kind === "starting" ? phrase.long : null;
-      sinceMs = d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null);
+      // 0.7.3: a missed deadline says its time in its words ("Did not happen by 07:00"), never "since 07:00" again.
+      sinceMs = phrase.kind === "missed" ? null : (d?.items.reduce<number | null>((m, x) => (x.sinceMs !== null && (m === null || x.sinceMs < m) ? x.sinceMs : m), null) ?? toMillis(itemIncident(i)?.started_at ?? null));
       // 0.7.2 QA final: its time is in the row's own "since" column: the phrase without it ("Zigbee2MQTT Bridge offline",
       // as the Home health tile says it), never "… offline since Dec 19, 11:01 PM   since Dec 19, 11:01 PM".
       const timed = phrase.kind === "counts" && sinceMs !== null ? { ...phrase, long: phrase.short } : phrase;
@@ -2140,7 +2141,7 @@ export class WatchforPanelCard extends LitElement {
             const batteries = i.w.id === "device_health" && Array.isArray(i.w.batteries) ? i.w.batteries.length : 0;
             return html`${before}<li class=${batteries ? "wcell has-link" : ""}><button class="wtile tone-${tone}" data-watch=${i.w.id} @click=${() => this._detail(i)}>
               <span class="status-icon">${icon(WATCH_ICONS[watchIconKey(i.w)])}</span>
-              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot || partly ? "pend" : ""}" title=${off ? `${state} · ${off}` : state}>${tone === "success" ? okMark() : nothing}${state}${off ? html`<span class="woff"> · ${off}</span>` : nothing}</span></span>
+              <span class="wt"><span class="wn">${this._name(i.name, this._vis?.q)}</span><span class="ws ${i.watchState === "unknown" || cannot || partly ? "pend" : ""}" title=${off ? `${state} · ${off}` : state}>${tone === "success" ? okMark() : nothing}${dotGlue(state)}${off ? html`<span class="woff">${NBSP}· ${off}</span>` : nothing}</span></span>
               ${inc ? html`<span class="wi">${this._incidentChip(inc.acked, inc.title, true, inc.critical)}</span>` : nothing}
             </button>${batteries
               ? html`<button class="wlink tone-${tone}" data-batteries @click=${() => this._batOpen()}>${wholeParts(batteryStrings(this._lang).seeAll(batteries))}</button>`

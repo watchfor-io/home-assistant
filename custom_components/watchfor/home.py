@@ -2048,6 +2048,19 @@ class HomeChannel:
             )
         if result.silent:
             ok = True
+        if ok is None and result.pending in (PENDING_ZIGBEE, PENDING_ZIGBEE_AWAY):
+            track = self._tracks.get(key)
+            if (
+                track is not None
+                and track.status == STATUS_PROBLEM
+                and track.cause == CAUSE_SENSORS_GONE
+            ):
+                # 0.7.3: held by its Zigbee coordinator after its sensors
+                # already couldn't report (the coordinator watch turned on
+                # mid-outage): "sensors gone" stands as WatchFor was told it,
+                # never "unknown" beside its open incident. It closes when the
+                # coordinator is back and the sensors read fine.
+                return [self._last_problem(base, track, severity)]
         if ok is None:
             return [
                 replace(

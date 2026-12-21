@@ -491,7 +491,7 @@ const peakTimes = (cs) => cs.flatMap((c) => [c.cap, c.foot].flatMap((x) => [...x
   });
   await openServer(pg, "just-added");
   const head = await text(charts(pg).locator(".srv-head h3"));
-  check("12-hour user: \"Since 01:45 PM\" and the peaks the same way", /^Since \d\d:\d\d\s?[AP]M$/.test(head) && /^Peak \d+% at \d\d:\d\d\s?[AP]M$/.test(await text(cards(pg).first().locator(".cap"))), `${head} | ${await text(cards(pg).first().locator(".cap"))}`);
+  check("12-hour user: \"Since 1:45 PM\" (0.7.3: never \"01:45 PM\") and the peaks the same way", /^Since (?:1[0-2]|[1-9]):\d\d\s?[AP]M$/.test(head) && /^Peak \d+% at (?:1[0-2]|[1-9]):\d\d\s?[AP]M$/.test(await text(cards(pg).first().locator(".cap"))), `${head} | ${await text(cards(pg).first().locator(".cap"))}`);
   await done(pg);
 }
 {

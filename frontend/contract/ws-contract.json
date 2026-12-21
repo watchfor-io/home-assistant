@@ -448,6 +448,7 @@
       "id": "integer",
       "title": "string",
       "rule_name": "string|null",
+      "check_key": "string|null",
       "reason": "string|null",
       "severity": "string",
       "status": "string",

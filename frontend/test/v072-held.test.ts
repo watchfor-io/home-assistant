@@ -76,7 +76,7 @@ describe("0.7.2: an incident's '(since 22:16)' in the user's time format", () =>
 
   it("EN, a 12-hour profile: 10:16 PM", () => {
     expect(profileTimes("Kitchen plug offline (since 22:16)", en12)).toMatch(/^Kitchen plug offline \(since 10:16\sPM\)$/u);
-    expect(profileTimes("Zigbee2MQTT Bridge offline (since 09:05), devices unreachable: 2", en12)).toMatch(/\(since 09:05\sAM\), devices unreachable: 2$/u);
+    expect(profileTimes("Zigbee2MQTT Bridge offline (since 09:05), devices unreachable: 2", en12)).toMatch(/\(since 9:05\sAM\), devices unreachable: 2$/u);
     // Another day: its date too, in the user's words.
     expect(profileTimes("Fridge: can't report (since 2026-12-18 22:16)", en12)).toMatch(/\(since Dec 18, 10:16\sPM\)$/u);
   });
@@ -109,7 +109,7 @@ describe("0.7.2: an incident's '(since 22:16)' in the user's time format", () =>
   it("0.7.2 review: every time in the text, not only after 'since' (never a 24/12 mix)", () => {
     expect(profileTimes("Kitchen plug: offline · judged from 22:31", en12)).toMatch(/judged from 10:31\sPM$/u);
     expect(profileTimes("Fridge: -2 °C when last seen · offline since 21:05. Devices back: 3 of 5, back, at 22:31.", en12)).toMatch(
-      /offline since 09:05\sPM\. Devices back: 3 of 5, back, at 10:31\sPM\.$/u,
+      /offline since 9:05\sPM\. Devices back: 3 of 5, back, at 10:31\sPM\.$/u,
     );
     // Round 3: "at" alone isn't the integration's ("Checked at 22:31" is someone else's words).
     expect(profileTimes("Checked at 22:31.", en12)).toBe("Checked at 22:31.");
@@ -212,14 +212,14 @@ describe("0.7.2 review round 2: only the integration's own times change", () => 
     expect(profileTimes("Front door 2026-12-18 22:16", en12)).toMatch(/Dec 18, 10:16\sPM$/u);
   });
   it("a range changes on both sides or on neither", () => {
-    expect(profileTimes("Quiet from 12:00-13:00", en12)).toMatch(/^Quiet from 12:00\sPM-01:00\sPM$/u);
-    expect(profileTimes("Quiet from 12:30/14:00", en12)).toMatch(/^Quiet from 12:30\sPM\/02:00\sPM$/u);
+    expect(profileTimes("Quiet from 12:00-13:00", en12)).toMatch(/^Quiet from 12:00\sPM-1:00\sPM$/u);
+    expect(profileTimes("Quiet from 12:30/14:00", en12)).toMatch(/^Quiet from 12:30\sPM\/2:00\sPM$/u);
     expect(profileTimes("Window 12:00-13:00", en12)).toBe("Window 12:00-13:00");
     expect(profileTimes("Window 12:30/14:00", en12)).toBe("Window 12:30/14:00");
   });
   it("the time and its AM/PM stay on one line", () => {
-    expect(profileTimes("since 01:58", en12)).toBe("since 01:58\u00a0AM");
-    expect(profileTimes("Zigbee2MQTT Bridge offline (since 01:58)", en12)).toBe("Zigbee2MQTT Bridge offline (since 01:58\u00a0AM)");
+    expect(profileTimes("since 01:58", en12)).toBe("since 1:58\u00a0AM");
+    expect(profileTimes("Zigbee2MQTT Bridge offline (since 01:58)", en12)).toBe("Zigbee2MQTT Bridge offline (since 1:58\u00a0AM)");
     expect(timeGlue("01:58 AM")).toBe("01:58\u00a0AM");
     expect(timeGlue("01:58\u202fAM")).toBe("01:58\u00a0AM");
     expect(timeGlue("Dec 19, 2026, 1:58 PM")).toBe("Dec 19, 2026, 1:58\u00a0PM");

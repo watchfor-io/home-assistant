@@ -153,6 +153,7 @@ async def test_history_latest_and_watch_incidents(
                 "id": 1,
                 "title": "System health",
                 "rule_name": "System health",
+                "check_key": "system_health",
                 "reason": "1 update waiting",
                 "severity": "warning",
                 "status": "resolved",

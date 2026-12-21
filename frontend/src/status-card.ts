@@ -14,10 +14,12 @@ import {
   noteTimeZones,
   numberLocale,
   prettyTarget,
+  profileTimes,
   relativeTime,
   toMillis,
 } from "./format";
 import { heldLine } from "./cant-check";
+import { missedDeadline, missedLine } from "./deadline";
 import { watchNames } from "./item-phrase";
 import { glueText } from "./nbsp";
 import { okMark } from "./status-words";
@@ -609,7 +611,11 @@ export class WatchforStatusCard extends LitElement {
       const held = this._held(i, false);
       if (held) return html`<span class="lead">${held}</span>`;
       // QA batch 10: a reading in the integration's words keeps its unit ("-5 °C"), display only.
-      return html`<span class="lead">${this._statusLabel(i)}</span>${i.w.reason ? html` · ${glueText(i.w.reason, watchNames(i.w))}` : nothing}`;
+      // 0.7.3: a missed deadline in the user's words and time format; the integration's times in the profile's format.
+      const missed = missedDeadline(i.w);
+      const missedAt = missed !== null ? clockTime(missed, this._hass?.locale, this._now) : null;
+      const reason = missedAt ? missedLine(this._lang, missedAt) : profileTimes(i.w.reason, this._hass?.locale, watchNames(i.w));
+      return html`<span class="lead">${this._statusLabel(i)}</span>${reason ? html` · ${glueText(reason, watchNames(i.w))}` : nothing}`;
     }
     const kind = i.w.kind === "custom" ? t.watchCustom : t.watchPreset;
     // 0.7.2 QA: some of it held by a Zigbee coordinator away: "Not checked: 6 of 7 (…)", never with a green tick.

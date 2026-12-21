@@ -14,9 +14,9 @@ import { BACKUP_CODES, detailSummary, watchDetails, withSeverity } from "../src/
 import { strings } from "../src/i18n";
 import { NBSP } from "../src/nbsp";
 import { isTrimOf, itemPhrase, lowerFirst, namedPhrase, PHRASE_SURFACES, phraseOn, type PhraseCtx } from "../src/item-phrase";
-import type { Item, WatchItem } from "../src/model";
+import type { Item } from "../src/model";
 import { baseFor, homeHealth, type Base } from "../src/overview";
-import { healthTileLead, healthTileValue, homeAttention, statusWords } from "../src/status-words";
+import { healthTileValue, homeAttention, statusWords } from "../src/status-words";
 import type { StatusPayload, WfIncident, WfMonitor, WfWatch, WfWatchItem } from "../src/types";
 
 const NOW = Date.parse("2026-12-19T15:30:00Z");
@@ -198,52 +198,30 @@ describe("the real HA's screen (shot 070): the hero, the tile, the row and the i
   });
 });
 
-describe("the Home health tile names every one its word counts (shot 070: '2 need attention' over only 'Backups — …')", () => {
+describe("the Home health tile's word counts every one (0.7.3, A1: counts only, the names in Needs attention)", () => {
   const W = (id: string, name: string, severity: "warning" | "critical", reason = "Kitchen sensor: wet"): WfWatch => ({ id, name, kind: "custom", state: "failing", severity, reason, problems: 1, check_keys: [id] });
-  const tileOf = (watches: WfWatch[], lang: Lang = "en") => {
+  const valueOf = (watches: WfWatch[], lang: Lang = "en") => {
     const b = baseOf(watches, lang);
     const t = strings(lang);
     const order = (i: Item) => (i.severity === "problem" ? 0 : 1);
     const attention = b.items.filter((i) => i.severity === "problem" || i.severity === "warning").sort((a, c) => order(a) - order(c));
-    const att = homeAttention(attention, false);
-    const named = (i: WatchItem) => namedPhrase(i.name, phraseOn("healthTile", itemPhrase(i, ctxFor(b, lang)), lang));
-    const { lead, rest } = healthTileLead(att, named, t);
-    const nameOf = (id: string) => itemOf(b, id).name;
-    return { value: healthTileValue(homeHealth(b.items), att, false, t, statusWords(lang)), line: [lead, rest].filter(Boolean).join(" · "), nameOf };
+    return healthTileValue(homeHealth(b.items), homeAttention(attention, false), false, t, statusWords(lang));
   };
 
-  it("en: the real HA's two (Backups, Device health): both named, short", () => {
-    const got = tileOf([backups("not_set_up"), deviceHealth()]);
-    expect(got.value).toBe("2 need attention");
-    expect(got.line).toBe("Backups · Device health");
+  it("en: the real HA's two (Backups, Device health)", () => {
+    expect(valueOf([backups("not_set_up"), deviceHealth()])).toBe("2 need attention");
   });
-  it("lt and de: the same, in the card's language", () => {
-    const lt = tileOf([backups("not_set_up"), deviceHealth()], "lt");
-    expect(lt.line).toBe(`${lt.nameOf("backups")} · ${lt.nameOf("device_health")}`);
-    expect(lt.line).not.toMatch(COUNT_ONLY);
-    const de = tileOf([backups("failed"), deviceHealth()], "de");
-    expect(de.value).toBe("2 zu beachten");
-    expect(de.line).toBe(`${de.nameOf("backups")} · ${de.nameOf("device_health")}`);
+  it("de: the same, in the card's language", () => {
+    expect(valueOf([backups("failed"), deviceHealth()], "de")).toBe("2 zu beachten");
   });
-  it("one: it with its phrase, as before", () => {
-    const got = tileOf([backups("not_set_up")]);
-    expect(got.value).toBe("1 needs attention");
-    expect(got.line).toBe("Backups — automatic backups not set up");
+  it("one", () => {
+    expect(valueOf([backups("not_set_up")])).toBe("1 needs attention");
   });
-  it("a critical one leads with its phrase, the rest counted", () => {
-    const got = tileOf([backups("never"), W("water", "Water leak", "critical")]);
-    expect(got.value).toBe("1 problem");
-    expect(got.line).toBe("Water leak — Kitchen sensor: wet · 1 needs attention");
+  it("critical ones count as problems", () => {
+    expect(valueOf([backups("never"), W("water", "Water leak", "critical")])).toBe("1 problem");
+    expect(valueOf([backups("never"), W("water", "Water leak", "critical"), W("smoke", "Smoke alarm", "critical")])).toBe("2 problems");
   });
-  it("two critical: both named, the rest counted", () => {
-    const got = tileOf([backups("never"), W("water", "Water leak", "critical"), W("smoke", "Smoke alarm", "critical")]);
-    expect(got.value).toBe("2 problems");
-    expect(got.line).toBe("Water leak · Smoke alarm · 1 needs attention");
-  });
-  it("five: the first three by name, then how many more", () => {
-    const got = tileOf([backups("never"), deviceHealth(), W("a", "Attic", "warning"), W("b", "Barn", "warning"), W("c", "Cellar", "warning")]);
-    expect(got.value).toBe("5 need attention");
-    expect(got.line.split(" · ")).toHaveLength(4);
-    expect(got.line).toMatch(/ · \+2 more$/);
+  it("five", () => {
+    expect(valueOf([backups("never"), deviceHealth(), W("a", "Attic", "warning"), W("b", "Barn", "warning"), W("c", "Cellar", "warning")])).toBe("5 need attention");
   });
 });

@@ -118,6 +118,22 @@ for (const [lang, w] of Object.entries(WORDS)) {
   await pg.close();
 }
 
+// 0.7.3 (0.7.2 Known): a watch's Recent incidents on a Lithuanian card led with WatchFor's rule name in English (named
+// the day it was made). A row of the watch's own check (its key) leads with what happened; one without a key keeps
+// its name, as before.
+{
+  const pg = await open("variant=door-open&lang=lt&winc=1");
+  const hh = card(pg, 2);
+  await hh.locator("button.wtile", { hasText: "Paliktos atviros durys ar langas" }).first().click();
+  await pg.waitForTimeout(900);
+  const rows = hh.locator("watchfor-detail .winc li.inc");
+  const leads = [];
+  for (let n = 0; n < (await rows.count()); n++) leads.push(await text(rows.nth(n).locator(".n")));
+  check("lt: its own check's incident leads with what happened, never the rule's English name", leads[0] === "Durų kontaktas: atidaryta" && !leads.some((x) => /Door or window left open/.test(x)), leads.join(" | "));
+  check("…a row without its check's key keeps its name", leads[1] === "Home Assistant offline", leads.join(" | "));
+  await pg.close();
+}
+
 await browser.close();
 server.close();
 console.log(failed ? `${failed} FAILED` : "all passed");

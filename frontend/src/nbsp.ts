@@ -38,6 +38,14 @@ export function plain(text: string): string {
   return text.replace(/[\u00a0\u202f]/g, " ");
 }
 
+/**
+ * 0.7.3 (QA, es): a "·" between parts of a line stays with the words before it ("fuera ·"), so no line is the dot alone
+ * nor starts with one. Display only; the text reads the same.
+ */
+export function dotGlue(text: string): string {
+  return text.replace(/ · /g, `${NBSP}· `);
+}
+
 /** A short phrase that is one thing ("just now", "à l'instant"): every space in it no-break. */
 export function phrase(text: string): string {
   return text.replace(/ /g, NBSP);

@@ -97,7 +97,6 @@ export const nl: Strings = {
   settingsMonitorsTitle: "Getoonde monitors en servers",
   settingsMonitorsSub: "Alle monitors, alleen bepaalde tags of geen; servers aan of uit",
   settingsWatchesTitle: "Bewakingen toevoegen of wijzigen",
-  settingsWatchesSub: "In Home Assistant: ‘Configureer’ bij WatchFor",
   allSettings: "Alle instellingen in Home Assistant",
   allSettingsSub: "Al het andere, via ‘Configureer’",
   settingsQuick: "Snelle keuze",
@@ -120,7 +119,6 @@ export const nl: Strings = {
   settingsUnchanged: "Niets gewijzigd",
   back: "Terug",
   settingsOpen: "WatchFor-instellingen",
-  watchingN: (w, n) => `${w} van ${n} ${integrations(n)} bewaakt`,
   groupOffline: (n) => `${n} ${plural("nl", n, { one: "apparaat", other: "apparaten" })} offline`,
   abandonedTitle: (name, count, since) =>
     `Gebruik je ${name} niet meer? ${count} ${plural("nl", count, { one: "apparaat ervan is", other: "apparaten ervan zijn" })}${since ? ` ${since}` : ""} offline.`,
@@ -132,7 +130,6 @@ export const nl: Strings = {
   stoppedWatching: (name) => `${name} wordt niet meer bewaakt — WatchFor wordt herladen`,
   keptWatching: "OK — dit wordt niet meer voorgesteld",
   resolvedStill: "Incident opgelost · de controle mislukt nog steeds — WatchFor opent een nieuw incident als het aanhoudt.",
-  resolvedStillShort: "Incident opgelost · de controle mislukt nog steeds",
   stoppedChecking: (name) => `${name} wordt niet meer gecontroleerd — WatchFor wordt herladen`,
   stoppedCheckingBattery: (name) => `Batterij van ${name} wordt niet meer gecontroleerd — WatchFor wordt herladen`,
   // Ignore menu (0.3.2): "Negeren" = HA core Repairs menu option (infinitive like every button here); tv/tv’s as
@@ -192,8 +189,6 @@ export const nl: Strings = {
   editWatches: "Bewakingen wijzigen",
   editThisWatch: "Deze bewaking wijzigen",
   openDevice: "Openen in Home Assistant",
-  excludeFromHealth: "Uitsluiten van Apparaatstatus",
-  excludedFromHealth: "Uitgesloten van Apparaatstatus — WatchFor wordt herladen",
   watchScope: (w, n, b) => `${w} van ${n} ${integrations(n)} gecontroleerd op offline apparaten, ${b} op bijna lege batterijen`,
   change: "Wijzigen",
   ackFailed: (msg) => `Bevestigen mislukt: ${msg}`,
@@ -385,8 +380,6 @@ export const nl: Strings = {
   coordinatorNoEntity: (name) => `${name}: sensor ‘Connection state’ ontbreekt of is uitgeschakeld`,
   coordinatorNotLoaded: (name) => `${name} niet actief`,
   coordinatorRepair: (name) => `${name} meldt een probleem`,
-  headIncidentsOther: (n, acked) =>
-    `${n} ${plural("nl", n, { one: "ander open incident", other: "andere open incidenten" })}${acked === n ? (n === 1 ? ", bevestigd" : ", alle bevestigd") : acked ? `, ${n - acked} niet bevestigd` : ", niet bevestigd"}`,
   tipFlash: "Laat je lampen knipperen als een website platligt",
   tipAnnounce: "Laat je speaker het melden als een monitor uitvalt",
   tipBattery: "Krijg een waarschuwing voordat een batterij leeg is",
@@ -457,7 +450,6 @@ export const nl: Strings = {
   kpiIncidents: "Open incidenten",
   kpiNone: "Geen",
   kpiExpiring: "Bijna verlopen",
-  kpiExpiringSub: (name) => `eerstvolgende: ${name}`,
   daysShort: (n) => `${n} d`,
   needsAttention: "Vraagt aandacht",
   homeHealth: "Thuisstatus",
@@ -471,14 +463,11 @@ export const nl: Strings = {
   domain: "Domein",
   daysLeft: (n) => `nog ${n} ${days(n)}`,
   expiredAgo: (n) => (n === 0 ? "verloopt vandaag" : `${n} ${days(n)} geleden verlopen`),
-  expires: "Verloopt",
-  noExpiries: "Nog geen certificaten of domeinen.",
   viewAll: "Alle certificaten en domeinen",
   searchPlaceholder: "Zoek monitors, servers, bewakingen, apparaten…",
   searchLabel: "WatchFor doorzoeken",
   searchHint: "Probeer: offline · ssl<14 · tag:webshop · garage",
   noMatches: "Geen resultaten",
-  matchesN: (n) => `${n} ${plural("nl", n, { one: "resultaat", other: "resultaten" })}`,
   clearFilter: "Filter wissen",
   filterLabel: {
     ha: "Home Assistant online",
@@ -530,18 +519,7 @@ export const nl: Strings = {
     }`,
   domCerts: (certs, domains, soon) => certsSummaryNl(certs, domains, soon),
   domHa: "Deze Home Assistant, van buitenaf gecontroleerd door WatchFor",
-  kpiMonitorsSub: (down, warn, up, paused, total) => {
-    // The tile's value already says "N online" (or "N offline"): the line adds what it doesn't.
-    if (!down && !warn && !paused) return total === 1 ? "de monitor is online" : `alle ${total} monitors online`;
-    return [down ? `${up} online` : `${total} ${monitors(total)}`, warn ? attention(warn) : null, paused ? `${paused} gepauzeerd` : null]
-      .filter(Boolean)
-      .join(" · ");
-  },
-  kpiHostsSub: (offline, online, total) =>
-    offline ? `${offline} offline · ${online} online` : total === 1 ? "de server is online" : `alle ${total} servers online`,
-  kpiHealthSub: (total) => `${total} ${watches(total)} · alles OK`,
   kpiHaPing: (rel) => `van buitenaf bewaakt · laatste ping ${rel}`,
-  kpiIncidentsSub: (name, acked) => `${name} · ${acked ? "bevestigd" : "niet bevestigd"}`,
   kpiIncidentsMany: (open, acked) => (acked === open ? "alle bevestigd" : acked ? `${open - acked} niet bevestigd` : "geen enkele bevestigd"),
   incidentsTitle: "Open incidenten",
   showInIncidents: "Tonen in Open incidenten",
@@ -552,16 +530,6 @@ export const nl: Strings = {
   watchWord: "(bewaking)",
   fromHa: "gecontroleerd door Home Assistant",
   fromWatchfor: "van WatchFor",
-  headOne: (name, what) => (what ? `1 probleem: ${name} — ${what}` : `1 probleem: ${name}`),
-  headMany: (n, names) => `${n} ${plural("nl", n, { one: "probleem", other: "problemen" })}: ${names}`,
-  headIncident: (acked) => (acked ? "open incident, bevestigd" : "open incident, niet bevestigd"),
-  headIncidentNamed: (title, acked) => `Open incident: ${title} · ${acked ? "bevestigd" : "niet bevestigd"}`,
-  headIncidents: (n, acked) =>
-    `${n} open ${plural("nl", n, { one: "incident", other: "incidenten" })}${
-      acked === n ? (n === 1 ? ", bevestigd" : ", alle bevestigd") : acked ? `, ${n - acked} niet bevestigd` : ", niet bevestigd"
-    }`,
-  headAllClear: "Alles in orde",
-  alsoAttention: (names) => `Vraagt ook aandacht: ${names}`,
   pulse: { problem: "Probleem", warning: "Vraagt aandacht", acked: "Wordt opgepakt", ok: "Alles in orde", none: "Geen gegevens" },
   alertsAfter: (min) => `WatchFor waarschuwt na ${min} min zonder ping`,
   certsSummary: (certs, domains, soon) => certsSummaryNl(certs, domains, soon),

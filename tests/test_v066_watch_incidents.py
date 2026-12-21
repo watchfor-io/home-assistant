@@ -290,6 +290,9 @@ async def test_a_watch_finds_its_incidents_by_key_after_a_rename(
         await _ws(client, {"type": "watchfor/watch/incidents", "watch": "backups"})
     )["result"]
     assert [i["id"] for i in backups["incidents"]] == [7001, 7003]
+    # 0.7.3: each row says its check, so the card leads with what happened
+    # (the rule's Lithuanian name on an English card, and the other way round).
+    assert {i["check_key"] for i in backups["incidents"]} == {"backups"}
     health = (
         await _ws(
             client, {"type": "watchfor/watch/incidents", "watch": "system_health"}

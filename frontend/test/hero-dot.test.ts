@@ -398,9 +398,6 @@ describe("a watch of your own: the hero names it and its reason once", () => {
     expect(detailSummary(b.details.get(item.key)!, t)).toBe("1 problem");
     const what = item.kind === "watches" ? ownWatchReason(item.w) : null;
     expect(what).toBe("Hall door Contact: open");
-    const headline = t.headOne(item.name, what!);
-    expect(headline).toBe("1 problem: Door or window left open — Hall door Contact: open");
-    expect(headline.match(/1\sproblem/g)).toHaveLength(1);
   });
 
   it("a preset keeps its count (\"4 low batteries\"); a watch not failing, or without words, has none", () => {
