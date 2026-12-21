@@ -4,6 +4,81 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.4 — unreleased
+
+### Fixed
+
+- **Matter that can't reach its Matter Server says so.** Device health read
+  "Can't connect — the device seems off" for every Matter device when the
+  Matter Server app stopped. It now says "Matter offline since 14:02 (6
+  devices can't report) — check that the Matter Server app or server is
+  running", like Z-Wave JS, and its Repairs issue says the same. Once the
+  app runs again (asked from the Supervisor, at most once a minute), the
+  line says Home Assistant retries within 10 minutes, or reload Matter
+  (Z-Wave JS the same, with its stick). System health no longer reports the
+  Matter Server or Z-Wave JS app as stopped at the same time: one outage,
+  one alert.
+- **Many Matter devices offline together say where to look.** Thread
+  devices offline while Wi-Fi ones work: "Thread devices offline since …
+  — check your Thread border router or Home Assistant's IPv6 network".
+  Every Matter device offline while the Matter Server runs: "the Matter
+  Server runs but reaches none: check Home Assistant's network (Matter
+  needs IPv6)". At least 3 devices and 80 % of them; one row on the
+  dashboard with the advice under it, never "Moved them? Stop watching
+  Matter". Thread is told apart by Matter's own Thread sensors. The Matter
+  Server marks devices offline over a few minutes (each at its own pace, a
+  battery sensor last); once 3 are offline for the time you set, the others
+  offline at that moment are in the same line.
+- A device with several parts (a power strip's outlets, which Home
+  Assistant 2026.12 shows as child devices) counts as one in "N devices
+  can't report", and on the dashboard. A part is named with its device:
+  "Power strip Left", not "Left".
+- **System health no longer says "OK" while an app that should start at
+  boot is stopped.** For its 20 minutes it says it's checking that app and
+  when you'll hear: "Paradox Alarm Interface hasn't started yet (it should
+  start at boot). If it's still stopped at 15:56, WatchFor alerts."
+  WatchFor still waits the 20 minutes before it alerts.
+- On a phone, a group's devices (e.g. "zha: 23 devices offline") read as
+  names again, not a letter column; the count goes under the group's name.
+- A low battery behind a Zigbee coordinator that is away stays listed as
+  low for as long as the coordinator is away, also past the week and
+  through a restart, so its incident stays open instead of closing and
+  opening again when the coordinator is back. A battery that was fine still
+  shows "not checked" after a week.
+- The status card's line under its headline says "Device health: warning"
+  for a low battery, as its row does, not "Device health failing".
+- The note to add the WatchFor dashboard no longer shows when you already
+  have one (WatchFor added again), and a browser tab that was open before
+  the note came hides it too. As before, anyone who opens the WatchFor
+  dashboard hides it.
+- With two WatchFor entries on different WatchFor servers, a row's
+  "Incident open" chip finds its own incident, never the other server's with
+  the same number.
+- With the Zigbee coordinator watch on, System health no longer also names
+  a ZHA that watch reports as down: one lost radio, one incident. Without
+  the Zigbee watch, System health names it as before.
+
+### Known
+
+- With Home Assistant's language different from your profile's, the
+  integration's own sentences on tiles and in dialogs ("Hall door: closed",
+  "ZHA hasn't run since Home Assistant started") stay in Home Assistant's
+  language; incident names follow your profile. After you change Home
+  Assistant's language, closed incidents written before keep the words of
+  the day.
+- Each monitor's response-time bars are one read from WatchFor, so a
+  dashboard with many monitors fills its bars over a few minutes. Fewer,
+  larger reads need a change on WatchFor's side first.
+- Thread outages were tested with recorded registries and simulated
+  devices only, not with a real Thread network. HomeKit devices on Thread
+  (not through Matter) aren't told apart.
+
+### Tests
+
+- Tests install with Home Assistant's own package constraints
+  (`pip install -r requirements_test.txt -c constraints_test.txt`); CI
+  checks the file matches the installed Home Assistant.
+
 ## 0.7.3 — 2026-12-21
 
 ### Changed

@@ -12,7 +12,7 @@ blueprint:
     (https://companion.home-assistant.io/docs/notifications/critical-notifications/).
   domain: automation
   author: WatchFor
-  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.7.3/blueprints/automation/watchfor/notify_phone.yaml
+  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.7.4/blueprints/automation/watchfor/notify_phone.yaml
   homeassistant:
     min_version: "2026.12.0"
   input:
