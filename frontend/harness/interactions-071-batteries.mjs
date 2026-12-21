@@ -47,7 +47,8 @@ const openFromTile = async (pg) => {
   const head = await dialog(pg).locator(".b-head [role=columnheader]").allTextContents();
   check("…sentence-case headers: Device, Level, Last changed, State", head.slice(0, 4).join("|") === "Device|Level|Last changed|State" && head.every((h) => h !== h.toUpperCase() || !h.trim()), head.join("|"));
   const first = rows(pg).first();
-  check("…a row: its name and area, level with a bar, when it changed, its state", (await text(first.locator(".b-area"))) === "Bathroom" && (await text(first.locator(".b-v"))) === "0 %" && (await first.locator(".b-bar").count()) === 1 && /^(?:yesterday )?\d{2}:\d{2}$/.test(await text(first.locator(".b-changed .b-wide"))) && (await text(first.locator(".b-state"))) === "Critical", await text(first));
+  // (Its time today, or dated when the mock's "changed" falls before midnight: "Dec 20, 23:14", as the card dates it.)
+  check("…a row: its name and area, level with a bar, when it changed, its state", (await text(first.locator(".b-area"))) === "Bathroom" && (await text(first.locator(".b-v"))) === "0 %" && (await first.locator(".b-bar").count()) === 1 && /^(?:[A-Z][a-z]{2} \d{1,2}, )?\d{2}:\d{2}$/.test(await text(first.locator(".b-changed .b-wide"))) && (await text(first.locator(".b-state"))) === "Critical", await text(first));
   const back = rows(pg).filter({ hasText: "Back door contact" });
   check("…a binary one: 'Low' (no percent), 'Low'", (await text(back.locator(".b-v"))) === "Low" && (await text(back.locator(".b-state"))) === "Low", await text(back));
   const states = await dialog(pg).locator(".b-state").allTextContents();
