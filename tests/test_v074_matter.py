@@ -654,6 +654,11 @@ async def test_the_server_marks_them_offline_over_minutes(
     assert result.reason.startswith("Matter devices offline since ")
     assert "(6 devices can't report)" in result.reason
     assert evaluator.matter.since == NOW + timedelta(seconds=82)
+    # On the card: every one of the 6 in the group, offline since its time.
+    members = [i for i in result.items if i.group]
+    assert len(members) == 6
+    assert all(not i.ok and i.state == "unavailable" for i in members)
+    assert {i.name: i.since for i in members}["Desk"] == NOW + timedelta(seconds=172)
 
 
 async def test_matter_devices_offline_on_every_network(

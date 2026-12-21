@@ -2783,7 +2783,15 @@ class DeviceHealthEvaluator(Evaluator):
             in_group = set(self.matter.device_ids)
             for device_id in in_group:
                 if (index := item_of.get(device_id)) is not None:
-                    items[index] = replace(items[index], group=group_name)
+                    # One offline for less than the "gone after" time is in
+                    # the group as offline too (see _matter_group).
+                    items[index] = replace(
+                        items[index],
+                        group=group_name,
+                        ok=False,
+                        state=items[index].state or STATE_UNAVAILABLE,
+                        since=items[index].since or offline_now[device_id],
+                    )
             unavailable = [u for u in unavailable if u[2] not in in_group]
         abandoned = self._abandoned(unavailable, platform_of, per_device)
         if abandoned:
