@@ -160,6 +160,7 @@ export const pt: Strings = {
   issueDegraded: (name) => `${name}: degradado`,
   issueOffline: (name) => `${name} offline`,
   issueFailing: (name) => `${name} em falha`,
+  issueWarning: (name) => `${name}: aviso`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, days) => (days <= 0 ? `${name}: SSL expirado` : `${name}: SSL expira em ${n1(days, "dia", "dias")}`),
   issueIncident: (name) => `${name}: incidente aberto`,

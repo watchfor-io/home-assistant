@@ -73,6 +73,7 @@ export const fr: Strings = {
   issueDegraded: (name) => `${name} : dégradé`,
   issueOffline: (name) => `${name} hors ligne`,
   issueFailing: (name) => `${name} : problème`,
+  issueWarning: (name) => `${name} : avertissement`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, days) =>
     days <= 0 ? `${name} : SSL expiré` : `${name} : SSL expire dans ${days} ${plural("fr", days, { one: "jour", other: "jours" })}`,

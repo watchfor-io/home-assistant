@@ -79,6 +79,7 @@ export const pl: Strings = {
   issueDegraded: (name) => `${name}: zakłócenia`,
   issueOffline: (name) => `${name}: offline`,
   issueFailing: (name) => `${name}: problem`,
+  issueWarning: (name) => `${name}: ostrzeżenie`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, days) => (days <= 0 ? `${name}: SSL wygasł` : `${name}: SSL wygasa za ${num(days, DAY)}`),
   issueIncident: (name) => `${name}: otwarty incydent`,

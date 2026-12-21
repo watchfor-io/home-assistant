@@ -77,6 +77,7 @@ export const ptBR: Strings = {
   issueDegraded: (name) => `${name} degradado`,
   issueOffline: (name) => `${name} offline`,
   issueFailing: (name) => `${name} com falha`,
+  issueWarning: (name) => `${name}: aviso`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, days) =>
     days <= 0 ? `${name}: SSL expirado` : `${name}: SSL expira em ${days} ${pl(days, "dia", "dias")}`,

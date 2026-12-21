@@ -70,6 +70,7 @@ export const es: Strings = {
   issueDegraded: (name) => `${name}: degradado`,
   issueOffline: (name) => `${name}: sin conexión`,
   issueFailing: (name) => `${name}: problema`,
+  issueWarning: (name) => `${name}: advertencia`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, days) => (days <= 0 ? `${name}: SSL caducado` : `${name}: SSL caduca en ${n(days, "día", "días")}`),
   issueIncident: (name) => `${name}: incidente abierto`,

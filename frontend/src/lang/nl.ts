@@ -70,6 +70,7 @@ export const nl: Strings = {
   issueDegraded: (name) => `${name} verstoord`,
   issueOffline: (name) => `${name} offline`,
   issueFailing: (name) => `${name}: probleem`,
+  issueWarning: (name) => `${name}: waarschuwing`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, d) => (d <= 0 ? `${name}: SSL verlopen` : `${name}: SSL verloopt over ${d} ${days(d)}`),
   issueIncident: (name) => `${name}: open incident`,

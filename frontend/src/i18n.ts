@@ -43,6 +43,8 @@ export interface Strings {
   issueDegraded(name: string): string;
   issueOffline(name: string): string;
   issueFailing(name: string): string;
+  /** 0.7.4: a watch failing as a warning (a low battery), in the row's word: "Device health: warning". */
+  issueWarning(name: string): string;
   issueResource(name: string, what: string, pct: string): string;
   issueSsl(name: string, days: number): string;
   issueIncident(name: string): string;
@@ -446,6 +448,7 @@ const en: Strings = {
   issueDegraded: (name) => `${name} degraded`,
   issueOffline: (name) => `${name} offline`,
   issueFailing: (name) => `${name} failing`,
+  issueWarning: (name) => `${name}: warning`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, days) =>
     days <= 0 ? `${name} SSL expired` : `${name} SSL expires in ${days} ${plural("en", days, { one: "day", other: "days" })}`,
@@ -1020,6 +1023,7 @@ const lt: Strings = {
   issueDegraded: (name) => `${name}: veikia su sutrikimais`,
   issueOffline: (name) => `${name}: nėra ryšio`,
   issueFailing: (name) => `${name}: problema`,
+  issueWarning: (name) => `${name}: įspėjimas`,
   issueResource: (name, what, pct) => `${name}: ${what} ${pct}`,
   issueSsl: (name, days) => (days <= 0 ? `${name}: SSL baigė galioti` : `${name}: SSL galioja dar ${days} d.`),
   issueIncident: (name) => `${name}: atviras incidentas`,
