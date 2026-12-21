@@ -327,6 +327,7 @@ async def test_status_payload(
             "rule_name": "Status code",
             # Not a home check's rule: no key.
             "check_key": None,
+            "home_words": False,
             "severity": "critical",
             "acknowledged": False,
             "started_at": entry["incidents"][0]["started_at"],

@@ -67,7 +67,8 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   the day the rule was made (a Lithuanian card showed "Door or window left
   open" beside the Lithuanian words). WatchFor's name for it is in the
   *Open in WatchFor* tooltip. Monitor and server incidents keep WatchFor's
-  names, and so does Home Assistant offline.
+  names, and so do Home Assistant offline, sensors gone, and every check of
+  a home in private mode (WatchFor words those itself, in English).
 - A watch OK again with its critical incident still open: Home health says
   "1 problem", as the top of the dashboard does, with "9 of 9 OK · 1
   incident open" under it (it said "1 needs attention").

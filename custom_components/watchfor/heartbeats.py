@@ -961,8 +961,10 @@ class HeartbeatManager:
                 return
             runner.last_occurrence = now
             runner.result = WatchResult(True, what)
-            self._notify()
+            # 0.7.3 review: the home first (it forgets a missed deadline), so
+            # the card's push never carries the miss beside "happened".
             self.home.occurrence(runner)
+            self._notify()
 
         return on_occurrence
 

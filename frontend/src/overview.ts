@@ -129,6 +129,9 @@ export interface ItemIncidents {
   /** True only when every one of them is acknowledged. */
   acked: boolean;
   title: string | null;
+  /** 0.7.3 review: WatchFor's title and when it started, so the chip's tooltip dates its times as its row does. */
+  wfTitle?: string | null;
+  startedAt?: string | number | null;
   /** The incident an Acknowledge button acts on: the newest one nobody acknowledged. */
   ackTarget: string | number | null;
   /** The single open incident's id (Resolve on a row is offered only when there is exactly one). */
@@ -151,7 +154,7 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
     const inc = itemIncident(i);
     if (!inc) return null;
     const acked = !!inc.acknowledged;
-    return { count: 1, ackedCount: acked ? 1 : 0, acked, title: inc.title ?? null, ackTarget: acked ? null : inc.id, target: inc.id, critical: !acked && isCritical(inc.severity), show: null };
+    return { count: 1, ackedCount: acked ? 1 : 0, acked, title: inc.title ?? null, wfTitle: inc.wf_title ?? null, startedAt: inc.started_at ?? null, ackTarget: acked ? null : inc.id, target: inc.id, critical: !acked && isCritical(inc.severity), show: null };
   }
   const open = rows.find((r) => !r.acknowledged) ?? null;
   const ackedCount = rows.filter((r) => r.acknowledged).length;
@@ -160,6 +163,8 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
     ackedCount,
     acked: !open,
     title: (open ?? rows[0]!).title,
+    wfTitle: (open ?? rows[0]!).wfTitle,
+    startedAt: (open ?? rows[0]!).startedAt,
     ackTarget: open?.id ?? null,
     target: rows.length === 1 ? rows[0]!.id : null,
     critical: rows.some((r) => !r.acknowledged && isCritical(r.severity)),
@@ -199,7 +204,7 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       const source = byIncident.get(key) ?? (x.monitor_id && !onHome ? (byMonitor.get(`${e.entry_id}|${x.monitor_id}`) ?? null) : null);
       const wfTitle = x.title || x.monitor_name || String(x.id);
       // 0.7.3: one of its watch's checks, known by key: the card's words, in its language (incident-lead.ts).
-      const lead = onHome && source?.kind === "watches" ? homeIncidentLead(source.w, x.check_key, x.reason, lang) : null;
+      const lead = onHome && source?.kind === "watches" ? homeIncidentLead(source.w, x.check_key, x.reason, lang, x.home_words) : null;
       rows.push({
         key,
         id: x.id,

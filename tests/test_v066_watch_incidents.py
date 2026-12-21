@@ -234,10 +234,18 @@ async def test_not_a_home(
     assert (answer["supported"], answer["incidents"]) == (False, [])
 
 
-def _keyed(incident_id: int, rule: str, metric: str, *, started: str) -> Incident:
+def _keyed(
+    incident_id: int,
+    rule: str,
+    metric: str,
+    *,
+    started: str,
+    detected: str | None = None,
+) -> Incident:
     """A home rule that says the check it judges (its metric), named in some language."""
     return Incident.from_api(
         {
+            **({"root_cause": {"detected": detected}} if detected else {}),
             "id": incident_id,
             "status": "firing",
             "severity": "warning",
@@ -247,6 +255,69 @@ def _keyed(incident_id: int, rule: str, metric: str, *, started: str) -> Inciden
             "started_at": started,
         }
     )
+
+
+async def test_a_reason_in_the_homes_own_words_only(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    home_ping: AsyncMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """0.7.3 review: the card leads with a reason only when it is the home's own words.
+
+    WatchFor's fixed English ("Sensors gone from Home Assistant", its line
+    for an empty summary, a private home's counts) never replaces the
+    check's name in the card's language.
+    """
+    await _setup(hass)
+    mock_client.list_incidents.side_effect = None
+    mock_client.list_incidents.return_value = [
+        _keyed(
+            7101,
+            "Atsarginės kopijos",
+            "metrics['home.check.backups.problem']",
+            started="2026-12-19T22:16:00Z",
+            detected="Paskutinė kopija prieš 9 d.",
+        ),
+        _keyed(
+            7102,
+            "Atsarginės kopijos",
+            "metrics['home.check.backups.problem']",
+            started="2026-12-19T21:16:00Z",
+            detected="Home Assistant reports a problem",
+        ),
+        _keyed(
+            7103,
+            "Atsarginės kopijos: jutikliai dingo",
+            "home.check.backups.gone",
+            started="2026-12-19T20:16:00Z",
+            detected="Sensors gone from Home Assistant",
+        ),
+        _keyed(
+            7104,
+            "Atsarginės kopijos",
+            "metrics['home.check.backups.problem']",
+            started="2026-12-19T19:16:00Z",
+        ),
+    ]
+    client = await hass_ws_client(hass)
+    msg = {"type": "watchfor/watch/incidents", "watch": "backups"}
+    rows = (await _ws(client, msg))["result"]["incidents"]
+    assert [(i["id"], i["home_words"]) for i in rows] == [
+        (7101, True),
+        (7102, False),
+        (7103, False),
+        (7104, False),
+    ]
+    # A private home: WatchFor rebuilds its summaries (counts, in English).
+    entry = hass.config_entries.async_entries("watchfor")[0]
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_PRIVATE_MODE: True}
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    rows = (await _ws(client, msg))["result"]["incidents"]
+    assert [i["home_words"] for i in rows] == [False] * 4
 
 
 async def test_a_watch_finds_its_incidents_by_key_after_a_rename(

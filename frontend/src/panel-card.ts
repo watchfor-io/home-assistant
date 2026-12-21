@@ -1417,7 +1417,8 @@ export class WatchforPanelCard extends LitElement {
     const tone = inc.acked ? "work" : inc.critical ? "error" : "warning";
     // 0.7.3 review: the incident's words as its row says them (the profile's time format, names kept whole).
     const names = i.kind === "watches" ? watchNames(i.w) : [];
-    const title = inc.title ? glueText(profileTimes(inc.title, this._hass?.locale, names) ?? inc.title, names) : null;
+    const keep = [inc.wfTitle ?? "", ...names];
+    const title = inc.title ? glueText(profileTimes(inc.title, this._hass?.locale, keep, inc.startedAt ?? undefined) ?? inc.title, names) : null;
     const label = `${t.incidentOpen} · ${state}${title ? ` — ${title}` : ""}`;
     return html`<button class="chip inc go-inc tone-${tone}" title=${`${label}. ${t.showInIncidents}`} aria-label=${`${label}. ${t.showInIncidents}`} @click=${() => this._showIncident(inc.show, i)}>${icon(ICONS.incident)}<span class="ct">${t.incidentOpen}<span class="inc-state">&nbsp;· ${state}</span></span></button>`;
   }

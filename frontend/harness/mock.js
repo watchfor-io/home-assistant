@@ -967,12 +967,15 @@ export function ownerEntries(variant = "") {
       if (w.id === "freezer") return { ...base, ...unavailable, cant_check: listed([["sensor.garage_freezer_temperature", "Garage freezer temperature", 12]]) };
       return base;
     });
-    // -gone (QA): past the grace WatchFor was told "sensors gone" for Water leak: its gone rule's incident (by key).
+    // -gone (QA): past the grace WatchFor was told "sensors gone" for Water leak: its gone rule's incident (by key),
+    // with WatchFor's own reason, as the integration sends it (0.7.3 review: not the home's words).
     if (variant === "cantcheck-held") {
       incidents = [{ id: 7102, monitor_id: "home", monitor_name: "Maple Street", title: "Water leak", rule_name: "Water leak", check_key: "water", acknowledged: false, severity: "critical", started_at: ago(30), reason: "Bathroom leak sensor: wet", url: "https://watchfor.io/dashboard/organization/incidents/7102" }];
     }
     if (variant === "cantcheck-gone") {
-      incidents = [{ id: 7101, monitor_id: "home", monitor_name: "Maple Street", title: "Water leak: sensors gone", rule_name: "Water leak: sensors gone", check_key: "water", acknowledged: false, severity: "warning", started_at: ago(4), reason: "Bathroom leak sensor offline", url: "https://watchfor.io/dashboard/organization/incidents/7101" }];
+      // Its title as the integration words it, in Home Assistant's language (rule_gone).
+      const ltGone = typeof location !== "undefined" && new URLSearchParams(location.search).get("lang") === "lt";
+      incidents = [{ id: 7101, monitor_id: "home", monitor_name: "Maple Street", title: ltGone ? "Vandens nuotėkis: jutikliai dingo" : "Water leak: sensors gone", rule_name: "Water leak: sensors gone", check_key: "water", acknowledged: false, severity: "warning", started_at: ago(4), reason: "Sensors gone from Home Assistant", home_words: false, url: "https://watchfor.io/dashboard/organization/incidents/7101" }];
     }
     // Sensors ignored earlier: one until it reports again, one for good (Ignored & paused, each with its way back).
     sysFields = {

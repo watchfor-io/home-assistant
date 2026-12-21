@@ -57,6 +57,8 @@ export interface WatchIncidents {
     rule_name?: string | null;
     /** 0.7.3: the check it is about (one of the watch's check_keys); null from an older integration or WatchFor. */
     check_key?: string | null;
+    /** 0.7.3 review: `reason` is the home's own words (see WfIncident). */
+    home_words?: boolean | null;
     reason?: string | null;
     severity?: string | null;
     status?: string | null;
@@ -1409,7 +1411,7 @@ export class WatchforDetail extends LitElement {
             const missed = watch && !x.resolved_at && (!x.check_key || (watch.check_keys ?? []).includes(x.check_key)) ? missedDeadline(watch) : null;
             const missedAt = missed !== null ? clockTime(missed, this.hass?.locale, Date.now()) : null;
             const reason = missedAt ? missedLine(lang, missedAt) : profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at);
-            const lead = watch ? homeIncidentLead(watch, x.check_key, x.reason, lang) : null;
+            const lead = watch ? homeIncidentLead(watch, x.check_key, x.reason, lang, x.home_words) : null;
             const title =
               lead?.from === "label"
                 ? lead.text

@@ -352,6 +352,9 @@ def build_entry_payload(
                 "rule_name": incident.rule_name,
                 # 0.7 QA: the home check it is about, by key (in any language).
                 "check_key": incident.check_key,
+                # 0.7.3 review: its reason is the home's own words (the card
+                # leads with them), never WatchFor's fixed English.
+                "home_words": runtime.heartbeats.home.home_words(incident),
                 "severity": incident.severity,
                 "acknowledged": incident.status == "acknowledged",
                 "started_at": incident.started_at.isoformat()

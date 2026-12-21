@@ -32,6 +32,11 @@ export interface WfIncident {
   rule_name?: string | null;
   /** 0.7+ (QA): the home check it is about, by key (matched in any language). */
   check_key?: string | null;
+  /**
+   * 0.7.3 review: `reason` is the home's own words for its check (the card may lead with them); false for WatchFor's
+   * fixed English ("Sensors gone from Home Assistant", its fallback, a private home's counts).
+   */
+  home_words?: boolean | null;
   severity?: string | null;
   acknowledged?: boolean | null;
   started_at?: string | null;

@@ -48,6 +48,14 @@ describe("0.7.3: a missed deadline in the user's words", () => {
     expect(missedLine("en", "7:00 AM")).toBe("Did not happen by 7:00 AM");
     expect(missedLine("lt", "07:00")).toBe("Neįvyko iki 07:00");
   });
+  it("es, pt: one o'clock takes the singular article (0.7.3 review)", () => {
+    expect(missedLine("es", "1:00")).toBe("No ocurrió antes de la 1:00");
+    expect(missedLine("es", "01:30")).toBe("No ocurrió antes de la 01:30");
+    expect(missedLine("es", "13:00")).toBe("No ocurrió antes de las 13:00");
+    expect(missedLine("es", "1:00\u00a0p.\u00a0m.")).toBe("No ocurrió antes de la 1:00\u00a0p.\u00a0m.");
+    expect(missedLine("pt", "1:00")).toBe("Não aconteceu até à 1:00");
+    expect(missedLine("pt", "11:00")).toBe("Não aconteceu até às 11:00");
+  });
 
   it("the row's time, never the integration's sentence: in the card's language and the profile's format", () => {
     const today = bins("2026-12-20T07:00:00Z");

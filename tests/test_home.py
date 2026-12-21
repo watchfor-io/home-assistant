@@ -1035,6 +1035,88 @@ async def test_a_missed_deadline_is_a_problem_until_it_happens(
     assert check(last_report(home_ping), key)["status"] == "ok"
 
 
+async def test_a_missed_deadline_on_a_watch_with_its_own_check_key(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """0.7.3 review: a watch made from a suggestion keeps its check's key; the card still fails."""
+    freezer.move_to("2026-12-14T14:00:00+00:00")  # 06:00 in US/Pacific
+    hass.states.async_set(COFFEE, "off")
+    watch = {**SCHEDULE_WATCH, "check_key": "door_window"}
+    options = entry_options(**{CONF_PRESETS: {"alive": True}, CONF_WATCHES: [watch]})
+    entry = await setup_entry(
+        hass, make_config_entry(data=home_entry_data(), options=options)
+    )
+    await settle(hass, freezer, 3)
+    for _ in range(63):
+        await settle(hass, freezer, 60)
+    assert check(last_report(home_ping), "door_window")["status"] == "problem"
+    shown = next(
+        w
+        for w in entry.runtime_data.heartbeats.watches_payload()
+        if w["id"] == "watch_dddddddddddd"
+    )
+    assert (shown["state"], shown["reason"]) == ("failing", "Did not happen by 07:00")
+
+
+async def test_a_missed_deadline_changed_or_removed_starts_afresh(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    home_ping: AsyncMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """0.7.3 review: a new time, or the watch gone, never keeps the old miss."""
+    freezer.move_to("2026-12-14T14:00:00+00:00")  # 06:00 in US/Pacific
+    hass.states.async_set(COFFEE, "off")
+    options = entry_options(
+        **{CONF_PRESETS: {"alive": True}, CONF_WATCHES: [SCHEDULE_WATCH]}
+    )
+    entry = await setup_entry(
+        hass, make_config_entry(data=home_entry_data(), options=options)
+    )
+    await settle(hass, freezer, 3)
+    for _ in range(63):
+        await settle(hass, freezer, 60)
+    key = "watch_dddddddddddd"
+    assert check(last_report(home_ping), key)["status"] == "problem"
+    # Its time moved to 09:00 (07:03 now): not missed, never "by 07:00".
+    later = {**SCHEDULE_WATCH, "deadline": "09:00"}
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_WATCHES: [later]}
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass, freezer, 3)
+
+    def card() -> dict[str, Any]:
+        return next(
+            w for w in entry.runtime_data.heartbeats.watches_payload() if w["id"] == key
+        )
+
+    assert card()["state"] != "failing"
+    await passes(hass, freezer, 6)
+    assert entry.runtime_data.heartbeats.home.missed_at(key) is None
+    assert check(last_report(home_ping), key)["status"] == "ok"
+    # Missed again at 09:00, then the watch removed: its miss goes with it.
+    for _ in range(120):
+        await settle(hass, freezer, 60)
+    assert entry.runtime_data.heartbeats.home.missed_at(key) is not None
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_WATCHES: []}
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass, freezer, 3)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_WATCHES: [later]}
+    )
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass, freezer, 3)
+    assert entry.runtime_data.heartbeats.home.missed_at(key) is None
+
+
 # ------------------------------------------------------------- the rest
 
 

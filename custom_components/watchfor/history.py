@@ -280,6 +280,7 @@ async def async_watch_incidents(
                 # leads with what happened in its own words, never the rule's
                 # name in the language of the day it was made.
                 "check_key": i.check_key,
+                "home_words": home.home_words(i),
                 "reason": i.reason or i.detected or None,
                 "severity": i.severity,
                 "status": i.status,

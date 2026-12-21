@@ -59,6 +59,13 @@ describe("homeIncidentLead", () => {
     // Stale ("alive" too, on another watch's list): still WatchFor's title.
     expect(homeIncidentLead({ ...door, check_keys: ["door_window", "alive"] }, "alive", "No data for 15 min", "lt")).toBeNull();
   });
+  it("not the home's own words (sensors gone, a private home): WatchFor's title, never its fixed English (0.7.3 review)", () => {
+    expect(homeIncidentLead(door, "door_window", "Sensors gone from Home Assistant", "lt", false)).toBeNull();
+    expect(homeIncidentLead(door, "door_window", "1 sensor reports a problem", "lt", false)).toBeNull();
+    expect(homeIncidentLead(door, "door_window", "Durų kontaktas: atidaryta", "lt", true)).toEqual({ text: "Durų kontaktas: atidaryta", from: "reason" });
+    const rows = base("lt", [inc(5121, { title: "Paliktos atviros durys ar langas: jutikliai dingo", rule_name: "Door or window left open: sensors gone", check_key: "door_window", home_words: false, reason: "Sensors gone from Home Assistant" })]).incidents;
+    expect(rows.find((r) => String(r.id) === "5121")).toMatchObject({ title: "Paliktos atviros durys ar langas: jutikliai dingo", lead: null });
+  });
   it("a deadline the event missed: the card's own missed line, never the integration's sentence (0.7.3 review)", () => {
     const coffee = {
       id: "watch_coffee",

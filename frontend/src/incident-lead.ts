@@ -69,6 +69,7 @@ export function homeIncidentLead(
   checkKey: string | null | undefined,
   reason: string | null | undefined,
   lang: string,
+  homeWords?: boolean | null,
 ): IncidentLead | null {
   if (!checkKey) return null;
   const device = deviceCheckOf(w, checkKey);
@@ -80,6 +81,9 @@ export function homeIncidentLead(
   // A deadline the event missed: the card words it itself under the watch's own name (deadline.ts), never the
   // integration's sentence in Home Assistant's language and 24 hours.
   if (missedDeadline(w) !== null) return null;
+  // 0.7.3 review: not the home's own words (its sensors gone, WatchFor's fallback, a private home's counts): WatchFor's
+  // fixed English, so its title in the card's language stays ("…: jutikliai dingo").
+  if (homeWords === false) return null;
   const said = (reason ?? "").trim();
   return said ? { text: said, from: "reason" } : null;
 }

@@ -494,6 +494,11 @@ def home_key(spec: WatchSpec) -> str:
     return spec.check_key or spec.key
 
 
+# WatchFor's own line for a home check's problem when Home Assistant sent no
+# summary (its incident's "detected"): English, never this home's words.
+WATCHFOR_PROBLEM_LINE: Final = "Home Assistant reports a problem"
+
+
 def key_map(options: Mapping[str, Any]) -> dict[str, str]:
     """Runner key → check key (Device health → devices offline, watches)."""
     keys: dict[str, str] = dict(PRESET_CHECK_KEYS)
@@ -1104,7 +1109,11 @@ class HomeChannel:
                 dropped = True
         for name, target in (("occurred", self._occurred), ("missed", self._missed)):
             for key, value in (stored.get(name) or {}).items():
-                if when := dt_util.parse_datetime(str(value)):
+                # 0.7.3 review: only of the checks there now (a watch removed,
+                # or "must happen by" turned off and on again, starts afresh).
+                if str(key) not in keys - fresh:
+                    dropped = True
+                elif when := dt_util.parse_datetime(str(value)):
                     target[str(key)] = when
         if self._carried is not None:
             # The tracks as they were (the store may not have them yet).
@@ -2318,6 +2327,16 @@ class HomeChannel:
         deadline_utc = dt_util.as_utc(deadline)
         occurred = self._occurred.get(key)
         missed = self._missed.get(key)
+        if (
+            missed is not None
+            and dt_util.as_local(missed).strftime("%H:%M")
+            != f"{int(hour):02d}:{int(minute or 0):02d}"
+        ):
+            # 0.7.3 review: its time was changed since (never "missed 07:00"
+            # on the card beside WatchFor's "by 09:00"): judged afresh.
+            missed = None
+            self._missed.pop(key, None)
+            self._save()
         if missed is not None and occurred is not None and occurred > missed:
             missed = None
             self._missed.pop(key, None)
@@ -3131,13 +3150,17 @@ class HomeChannel:
                 return until
         return None
 
-    def missed_at(self, key: str) -> datetime | None:
+    def missed_at(self, runner_key: str) -> datetime | None:
         """When a "must happen by" watch's event last missed its time.
 
-        0.7.3 review: what WatchFor was told (``_schedule_check``), for the
+        0.7.3 review: what WatchFor was told (``_schedule_check``, by its
+        check's key, which a watch made from a suggestion keeps), for the
         card; None once the event happened again.
         """
-        return self._missed.get(key)
+        for key in self.check_keys().get(runner_key, []):
+            if (missed := self._missed.get(key)) is not None:
+                return missed
+        return None
 
     def check_keys(self) -> dict[str, list[str]]:
         """Runner key → its checks' keys (0.7 QA: an incident's rule says its key).
@@ -3190,6 +3213,22 @@ class HomeChannel:
             return None
         return self.local_rule_name(
             getattr(incident, "check_key", None), getattr(incident, "check_kind", None)
+        )
+
+    def home_words(self, incident: Any) -> bool:
+        """Whether an incident's reason is this home's own words for its check.
+
+        0.7.3 review: the card leads with it then. Never WatchFor's fixed
+        English: "sensors gone", its fallback for an empty summary, or a
+        private home's counts (WatchFor rebuilds those itself).
+        """
+        said = getattr(incident, "reason", None) or getattr(incident, "detected", None)
+        return (
+            self.rule_label(incident) is not None
+            and getattr(incident, "check_kind", None) == "problem"
+            and not self.private
+            and bool(said)
+            and said != WATCHFOR_PROBLEM_LINE
         )
 
     def check_names(self) -> dict[str, list[str]]:

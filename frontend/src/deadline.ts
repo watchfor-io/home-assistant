@@ -17,6 +17,9 @@ export function missedDeadline(w: Pick<WfWatch, "items">): string | number | nul
   return row?.since ?? null;
 }
 
+/** 0.7.3 review: one o'clock takes the singular article (es "antes de la 1:00", pt "até à 1:00"). */
+const oneOClock = (time: string): boolean => /^0?1[:.\s]/.test(time.trim());
+
 const MISSED: Record<string, (time: string) => string> = {
   en: (time) => `Did not happen by ${time}`,
   lt: (time) => `Neįvyko iki ${time}`,
@@ -24,8 +27,8 @@ const MISSED: Record<string, (time: string) => string> = {
   nl: (time) => `Niet gebeurd vóór ${time}`,
   fr: (time) => (isClockOnly(time) ? `Pas arrivé avant ${time}` : `Pas arrivé avant le ${time}`),
   pl: (time) => `Nie nastąpiło do ${time}`,
-  es: (time) => (isClockOnly(time) ? `No ocurrió antes de las ${time}` : `No ocurrió antes del ${time}`),
-  pt: (time) => (isClockOnly(time) ? `Não aconteceu até às ${time}` : `Não aconteceu até ${time}`),
+  es: (time) => (isClockOnly(time) ? `No ocurrió antes de ${oneOClock(time) ? "la" : "las"} ${time}` : `No ocurrió antes del ${time}`),
+  pt: (time) => (isClockOnly(time) ? `Não aconteceu até ${oneOClock(time) ? "à" : "às"} ${time}` : `Não aconteceu até ${time}`),
   "pt-BR": (time) => `Não aconteceu até ${time}`,
 };
 
