@@ -61,10 +61,11 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   Device health's check ("Senkančios baterijos"), on its Open incidents row,
   in the watch's dialog and its Recent incidents, and on the status card
   (where the row already says what happened, its incident line is just
-  "Incident · 4 min"). It led with WatchFor's rule name, in the language of the day the rule was
-  made (a Lithuanian card showed "Door or window left open" beside the
-  Lithuanian words). WatchFor's name for it is in the *Open in WatchFor*
-  tooltip. Monitor and server incidents keep WatchFor's names.
+  "Incident · 4 min"). It led with WatchFor's rule name, in the language of
+  the day the rule was made (a Lithuanian card showed "Door or window left
+  open" beside the Lithuanian words). WatchFor's name for it is in the
+  *Open in WatchFor* tooltip. Monitor and server incidents keep WatchFor's
+  names.
 - A watch whose sensors already couldn't report keeps telling WatchFor
   "sensors gone" when you turn on the Zigbee coordinator watch mid-outage
   (it said "unknown", and WatchFor showed that beside the open incident).
@@ -88,6 +89,10 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - Past the week's cap, a battery behind a Zigbee coordinator that is away
   is no longer held: Device health stops listing its low level until it
   reports again (the device stays offline). Planned for 0.7.4.
+- The status card's line under its headline names Device health with only a
+  low battery as "Device health failing", while its row says "Warning ·
+  Hallway motion: 15 %". It will use the watch's own short words ("Device
+  health: 1 low battery"), as the dashboard does. Planned for 0.7.4.
 
 ## 0.7.2 — 2026-12-20
 
