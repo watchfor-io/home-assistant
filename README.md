@@ -12,7 +12,7 @@ leave your home.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-dark.png">
-  <img alt="The WatchFor dashboard in Home Assistant (demo data): a red status pulse with the headline '1 problem', key-number tiles, an open incident with Acknowledge and Resolve, Needs attention with a down mail server and a low battery, Home health watches and every monitor grouped by type" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
+  <img alt="The WatchFor dashboard in Home Assistant (demo data): a red status pulse with the headline '1 problem', key-number tiles, an open incident with Acknowledge and Resolve, Needs attention with a down game server and a low battery, Home health watches and every monitor grouped by type" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
 </picture>
 
 **Secure by design, in facts:**
