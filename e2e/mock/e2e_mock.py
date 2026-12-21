@@ -88,6 +88,9 @@ def _shape_monitors() -> None:
             m.setdefault(key, copy.deepcopy(value))
         m.update(name=name, type=kind, target=target, tags=["home-assistant"])
         m["status_since"] = iso(datetime.now(UTC) - timedelta(hours=5))
+        if kind == "ssl" and m.get("ssl_days_left") is None:
+            # A checked certificate has its expiry (the recording is of a brand-new one).
+            m.update(ssl_days_left=64, ssl_expires_at=iso(datetime.now(UTC) + timedelta(days=64, hours=3)))
     # One down, with its incident open (the panel's incident rows, Acknowledge).
     down = base.monitors[sorted(base.monitors)[2]]
     down.update(status="down", status_reason="connection_refused")

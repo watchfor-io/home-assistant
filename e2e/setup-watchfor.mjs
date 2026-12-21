@@ -107,4 +107,13 @@ const status = await until(async () => {
   return s && s.watches.some((w) => w.kind === "custom") && s;
 }, { timeout: 30000 });
 log(`watches: ${(status?.watches ?? []).map((w) => w.id).join(", ")}`);
+
+// 0.7.3: WatchFor no longer adds a dashboard of its own; added the supported way, as Settings › Dashboards › Add
+// dashboard › WatchFor does (a dashboard whose config is the custom:watchfor strategy), at /dashboard-watchfor.
+const boards = await sock.call({ type: "lovelace/dashboards/list" });
+if (!boards.some((d) => d.url_path === "dashboard-watchfor")) {
+  await sock.call({ type: "lovelace/dashboards/create", url_path: "dashboard-watchfor", title: "WatchFor", icon: "mdi:shield-check", show_in_sidebar: true, require_admin: false, mode: "storage" });
+  await sock.call({ type: "lovelace/config/save", url_path: "dashboard-watchfor", config: { strategy: { type: "custom:watchfor" } } });
+  log("dashboard added: /dashboard-watchfor");
+}
 sock.close();

@@ -12,7 +12,7 @@ leave your home.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-dark.png">
-  <img alt="The WatchFor dashboard in Home Assistant (demo data): a red status pulse with the headline '1 problem: Device health — 23 devices offline', key-number tiles, an open incident with Acknowledge and Resolve, Needs attention with the offline devices, Home health watches and every monitor grouped by type" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
+  <img alt="The WatchFor dashboard in Home Assistant (demo data): a red status pulse with the headline '1 problem', key-number tiles, an open incident with Acknowledge and Resolve, Needs attention with a down mail server and a low battery, Home health watches and every monitor grouped by type" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
 </picture>
 
 **Secure by design, in facts:**
@@ -44,7 +44,7 @@ leave your home.
   Teams, PagerDuty, ntfy, Pushover, webhooks and more (16 channel types), with
   on-call and escalation if you use them. No SMS or phone calls.
 - **Two-way:** a device per WatchFor monitor, a `watchfor_incident` event,
-  acknowledge/resolve/pause/maintenance actions, a status card, a one-click
+  acknowledge/resolve/pause/maintenance actions, a status card, a ready-made
   dashboard, Assist tools, device triggers, conditions and actions in the
   automation editor, and five blueprints (phone, lights, speaker, expiring
   certificates and domains, monitor down → your actions).
@@ -69,6 +69,7 @@ account), or use an API key.
 - [Install](#install)
 - [Set up](#set-up)
 - [What you get](#what-you-get)
+- [And in WatchFor](#and-in-watchfor)
 - [Who can do what](#who-can-do-what)
 - [Assist and AI agents](#assist-and-ai-agents)
 - [Automations and blueprints](#automations-and-blueprints)
@@ -84,24 +85,23 @@ account), or use an API key.
 
 ### From the Marketplace (recommended)
 
-WatchFor is not in the Marketplace catalog yet, so you add it from its link
-once. After that it installs and updates like anything else in the
-Marketplace.
-
-1. Select the button, or go to **Settings › Marketplace › Add from link** and
-   enter `watchfor-io/home-assistant`:
+1. Go to **Settings › Marketplace**, search for **WatchFor**, open it and
+   select **Install**. The Marketplace installs the latest stable release into
+   `custom_components/watchfor/`.
+2. Not listed? WatchFor is still waiting for its place in the Marketplace
+   catalog. Until then, add it from its link once: select the button, or go to
+   **Settings › Marketplace › Add from link** and enter
+   `watchfor-io/home-assistant`. Then install it as in step 1; after that it
+   updates like anything else in the Marketplace.
 
    [![Open your Home Assistant instance and add this repository to the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=watchfor-io&repository=home-assistant&category=integration)
 
-2. Adding a repository from a link needs a GitHub connection. If Home Assistant
-   asks, select **Connect GitHub** and approve it on GitHub. The connection
-   can't see private repositories or change anything on GitHub; you can revoke
-   it on GitHub under *Settings › Applications › Authorized OAuth Apps*. Then
-   add the repository again.
-3. Open **WatchFor** in the Marketplace and select **Install**. The
-   Marketplace installs the latest stable release into
-   `custom_components/watchfor/`.
-4. Set it up (below). New versions show up under **Settings › Updates**, with
+   Adding a repository from a link needs a GitHub connection. If Home
+   Assistant asks, select **Connect GitHub** and approve it on GitHub. The
+   connection can't see private repositories or change anything on GitHub;
+   you can revoke it on GitHub under *Settings › Applications › Authorized
+   OAuth Apps*. Then add the repository again.
+3. Set it up (below). New versions show up under **Settings › Updates**, with
    their release notes.
 
 ### By hand (zip)
@@ -153,7 +153,7 @@ Home Assistant OS (Samba share, Terminal & SSH) and Container:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/setup-dark.png">
-  <img alt="The setup step 'What should WatchFor watch?' with Home Assistant online, backups, device health and system health" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/setup-light.png">
+  <img alt="The setup step 'What should WatchFor watch?' (demo home): what it found in this home, then Home Assistant online, backups, device health and system health" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/setup-light.png">
 </picture>
 
 **Expect alerts right away if something is already wrong** (a battery at or
@@ -302,6 +302,21 @@ Certificate and domain dates come from the Pro plan's per-monitor numbers
 when available, otherwise from each monitor's page in WatchFor (read a few
 monitors per minute, each one every 6 hours) — so they work on every plan.
 On the Free plan *Uptime (30 days)* is created disabled.
+
+## And in WatchFor
+
+Home Assistant decides what to watch; WatchFor decides who hears about it and
+how urgently.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-overview-light.png">
+  <img alt="A home in WatchFor (demo data): Needs attention with a critical water leak and its open incident, then six health groups (Home Assistant, Safety, Devices offline, Low batteries, System, My watches), each with its state, its checks and an hourly bar for the last 24 hours" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-overview-dark.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-homes-cards-light.png">
+  <img alt="The Homes list in WatchFor (demo data): three homes as cards, each with its state, what needs attention, batteries, devices offline and its problems over the last 24 hours" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-homes-cards-dark.png">
+</picture>
 
 ## Who can do what
 
@@ -580,7 +595,7 @@ Everything is in the visual editor.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/card-dark.png">
-  <img alt="The WatchFor status card with two failing watches, Acknowledge buttons and the Home Assistant watches, plus a WatchFor monitor tile" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/card-light.png">
+  <img alt="The WatchFor status card (demo data): a down mail server with its open incident and Acknowledge, the other monitors and the Home Assistant watches, plus a WatchFor monitor tile with its response time and 30-day uptime" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/card-light.png">
 </picture>
 
 ```yaml

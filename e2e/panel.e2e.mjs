@@ -85,7 +85,7 @@ pg.on("pageerror", (e) => errors.push(e.message));
 screenshotEachStep((path) => pg.screenshot({ path, timeout: 10000 }));
 const card = (n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention + Home health, 3 monitors, 4 servers
 const openPanel = async () => {
-  await pg.goto(`${BASE}/watchfor/0`);
+  await pg.goto(`${BASE}/dashboard-watchfor/0`);
   await pg.locator("watchfor-panel-card").nth(4).waitFor({ timeout: 30000 });
   await pg.waitForTimeout(1500);
 };

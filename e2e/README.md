@@ -36,13 +36,15 @@ One podman pod, `wf-e2e`, with three containers:
 | `wf-e2e-mosq` | `eclipse-mosquitto:2.0.22` | the MQTT broker for the fake Zigbee2MQTT devices (`scripts/fake_z2m.py`) and the Zigbee2MQTT bridge |
 
 Ports, on 127.0.0.1 only: 18392 Home Assistant, 18393 the mock (`/e2e/requests?since=N`, `POST /e2e/clear`).
-Override with `E2E_PORT`, `E2E_MOCK_PORT`, `E2E_POD`; `E2E_RUN_DIR` moves the run directory.
+Override with `E2E_PORT`, `E2E_MOCK_PORT`, `E2E_POD`; `E2E_RUN_DIR` moves the run directory; `E2E_ORG_NAME` names
+the organization (default "Load test"; the README's screenshots use a demo name).
 
 `up` onboards Home Assistant (`scripts/ha_onboard.py`; the owner's credentials go to `e2e/.run/ha-test.env`),
 adds MQTT and five Zigbee2MQTT devices with areas, then `e2e/setup-watchfor.mjs` adds WatchFor through the config
 flow (an API key, the mock as the server), clicks the alert-route steps that work offline (test alert, the app,
 Telegram pairing; checks the mock received each), turns on the suggested watches and adds three of your own
-(Water leak, Freezer too warm, Door or window left open).
+(Water leak, Freezer too warm, Door or window left open), then adds the WatchFor dashboard at `/dashboard-watchfor`
+as *Settings › Dashboards › Add dashboard › WatchFor* does (0.7.3: the integration no longer adds one itself).
 
 ## The steps (`e2e/panel.e2e.mjs`)
 

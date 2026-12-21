@@ -38,6 +38,8 @@ CHURN_SECONDS = int(os.environ.get("MOCK_CHURN", "120"))
 HOMES_ON = os.environ.get("MOCK_HOMES", "1") != "0"
 CLAIM = os.environ.get("MOCK_CLAIM", "linked")
 ALIVE_SECONDS = int(os.environ.get("MOCK_ALIVE", "60"))
+# The organization's name (the README's screenshots use a demo name).
+ORG_NAME = os.environ.get("MOCK_ORG_NAME", "Load test")
 # Reports above this many in a minute are "coalesced" (202).
 REPORTS_PER_MINUTE = int(os.environ.get("MOCK_REPORTS_PER_MINUTE", "24"))
 TYPES = ["http", "http", "ssl", "dns", "icmp", "tcp", "heartbeat"]
@@ -163,7 +165,7 @@ async def me(_: web.Request) -> web.Response:
             "object": "api_key_identity",
             "organization": {
                 "id": "00000000-0000-0000-0000-00000000beef",
-                "name": "Load test",
+                "name": ORG_NAME,
                 "slug": "load",
             },
             "scope": "write",
@@ -299,6 +301,11 @@ async def metrics(_: web.Request) -> web.Response:
         lines.append(
             f'watchfor_monitor_uptime_ratio{{monitor_id="{mid}",window="30d"}} 0.9995'
         )
+        if expires := m.get("ssl_expires_at"):
+            at = datetime.fromisoformat(str(expires).replace("Z", "+00:00"))
+            lines.append(
+                f'watchfor_ssl_certificate_expiry_timestamp_seconds{{monitor_id="{mid}"}} {at.timestamp():.0f}'
+            )
     return web.Response(text="\n".join(lines) + "\n", content_type="text/plain")
 
 
