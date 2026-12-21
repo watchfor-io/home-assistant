@@ -440,6 +440,8 @@ class HeartbeatManager:
             # An integration that can't reach its device is device health's
             # only while device health watches it (0.6.5).
             system.covers_entry = self._device_health_covers
+            # 0.7.4: and a ZHA the Zigbee coordinator watch reports down.
+            system.zha_reported = self._zha_reported
             system.recent_restarts = self.restarts.recent
             system.sources = [self.errors.news, self.addons.news]
             if self._health_carry is not None:
@@ -468,6 +470,28 @@ class HeartbeatManager:
         return health is not None and any(
             stuck.domain == domain for stuck in health.stuck.values()
         )
+
+    def _zha_reported(self, entry_id: str) -> bool:
+        """The Zigbee coordinator watch reports this ZHA entry down right now (0.7.4).
+
+        Only while that watch is on: System health then doesn't name ZHA in
+        "Integrations not loading" too (one lost radio, one incident).
+        """
+        runner = self.runners.get(PRESET_ZIGBEE)
+        zigbee = runner.evaluator if runner is not None else None
+        return isinstance(zigbee, ZigbeeEvaluator) and entry_id in zigbee.zha_down
+
+    def _in_order(self) -> list[Runner]:
+        """The watches in the order a round judges them: System health last (0.7.4).
+
+        It leaves out what another watch reports right now (Device health's
+        server outages, the Zigbee coordinator watch's ZHA), so it reads
+        their verdicts of the same round (after a reload or a restart too).
+        """
+        runners = list(self.runners.values())
+        return [r for r in runners if r.key != PRESET_SYSTEM_HEALTH] + [
+            r for r in runners if r.key == PRESET_SYSTEM_HEALTH
+        ]
 
     def _device_health(self) -> DeviceHealthEvaluator | None:
         """Device health's evaluator, when that watch is on."""
@@ -722,7 +746,7 @@ class HeartbeatManager:
         """Every watch once, then the whole home in one report."""
         self.gone.batching = True
         try:
-            for runner in self.runners.values():
+            for runner in self._in_order():
                 if runner.evaluator is not None:
                     await self._evaluate(runner)
         finally:
@@ -987,7 +1011,7 @@ class HeartbeatManager:
         # of per-watch ones).
         self.gone.batching = True
         try:
-            for runner in list(self.runners.values()):
+            for runner in self._in_order():
                 evaluator = runner.evaluator
                 if evaluator is None or not evaluator.sends_keepalive:
                     continue

@@ -3430,6 +3430,9 @@ class SystemHealthEvaluator(Evaluator):
         # device health's only then; otherwise it counts here, as it did
         # before 0.6.5 (never nowhere).
         self.covers_entry: Callable[[str], bool] = _covers_nothing
+        # 0.7.4: whether the Zigbee coordinator watch reports a ZHA entry down
+        # right now (the manager sets it): then ZHA isn't named here too.
+        self.zha_reported: Callable[[str], bool] = _covers_nothing
         # 0.7: the unexpected restarts of the last 24 hours (the manager's
         # RestartTracker) and since when the recorder hasn't been recording.
         self.recent_restarts: Callable[[datetime], list[datetime]] = _no_restarts
@@ -3650,6 +3653,11 @@ class SystemHealthEvaluator(Evaluator):
                 continue
             seen.add(entry.entry_id)
             since = self._failing_since.setdefault(entry.entry_id, now)
+            if entry.domain == ZHA_DOMAIN and self.zha_reported(entry.entry_id):
+                # 0.7.4: a ZHA the Zigbee coordinator watch reports down is
+                # its incident, never a second one here (one lost radio). Its
+                # clock goes on: with that watch off it counts from then.
+                continue
             if now - since < self.integration_grace or starting:
                 held = held or starting
                 continue
@@ -3825,6 +3833,9 @@ class ZigbeeEvaluator(Evaluator):
         self.booted_at: datetime | None = None
         self.hold_until: datetime | None = None
         self._down_before: set[str] = set()
+        # 0.7.4: the ZHA entries its last verdict says are down (a problem,
+        # past the grace or a repair): System health doesn't name them too.
+        self.zha_down: frozenset[str] = frozenset()
 
     @override
     def _clean_memory(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -3980,6 +3991,7 @@ class ZigbeeEvaluator(Evaluator):
 
     @override
     def evaluate(self, now: datetime) -> WatchResult:
+        self.zha_down = frozenset()
         holding = (
             self.booted_at is not None
             and self.hold_until is not None
@@ -4002,8 +4014,11 @@ class ZigbeeEvaluator(Evaluator):
         grace_names: list[str] = []
         grace_until: datetime | None = None
         items: list[ReportItem] = []
+        zha_down: set[str] = set()
 
         def item(ok: bool, state: str, since: datetime | None = None) -> None:
+            if not ok and coordinator.kind == KIND_ZHA and coordinator.config_entry_id:
+                zha_down.add(coordinator.config_entry_id)
             items.append(
                 ReportItem(
                     kind=KIND_COORDINATOR,
@@ -4092,6 +4107,7 @@ class ZigbeeEvaluator(Evaluator):
                     ),
                 )
             )
+        self.zha_down = frozenset(zha_down)
         if problems:
             return WatchResult(False, ". ".join(problems), len(problems), tuple(items))
         if not running and not grace:

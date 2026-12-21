@@ -775,9 +775,12 @@ without WatchFor it can't build itself.
   over: a radio lost in an update). It keeps that across restarts, also while the
   watch is off, until ZHA runs again or is removed, or you leave ZHA out of
   the watch, so a leftover the watch once saw go stays reported until then.
-  System health still reports it. Device health keeps its own such record of
-  a ZHA it reports while it watches ZHA's devices (also once ZHA is left out
-  of the Zigbee watch, or Device health is off), until ZHA runs again. A
+  System health still reports ZHA failing to start, but not while the Zigbee
+  coordinator watch reports that ZHA down (one lost radio, one incident;
+  with that watch off it does, counted from when ZHA went). Device health
+  keeps its own such record of a ZHA it reports while it watches ZHA's
+  devices (also once ZHA is left out of the Zigbee watch, or Device health
+  is off), until ZHA runs again. A
   watch turned back on judges every other coordinator from what it reads.
   Turned on for the first time while ZHA hasn't run since Home Assistant
   started, the Zigbee watch says "ZHA hasn't run since Home Assistant
