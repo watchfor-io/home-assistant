@@ -118,19 +118,102 @@ for (const [lang, w] of Object.entries(WORDS)) {
   await pg.close();
 }
 
-// 0.7.3 (0.7.2 Known): a watch's Recent incidents on a Lithuanian card led with WatchFor's rule name in English (named
-// the day it was made). A row of the watch's own check (its key) leads with what happened; one without a key keeps
-// its name, as before.
+// 0.7.3 (0.7.2 Known, coordinator): a home check's incident on a Lithuanian card led with WatchFor's rule name in English
+// (named the day it was made), and a dialog named one incident two ways. Known by its check's key, it leads with the
+// card's words everywhere: what happened (its reason) on the Open incidents row, the dialog's band and Recent
+// incidents; WatchFor's title only in the "Open in WatchFor" tooltip. A row without a key keeps its name.
 {
+  const RULE = /Door or window left open/;
+  const LEAD = "Durų kontaktas: atidaryta";
   const pg = await open("variant=door-open&lang=lt&winc=1");
+  const incRow = card(pg, 1).locator("li.inc-row").first();
+  check("lt: the Open incidents row leads with what happened", (await text(incRow.locator(".inc-title"))) === LEAD, await text(incRow.locator(".inc-title")));
+  check("…never the same words twice under it", (await incRow.locator(".inc-why").count()) === 0, await text(incRow));
+  const goTip = (await incRow.locator("a.go-wf").getAttribute("title")) ?? "";
+  check("…WatchFor's title kept in its Open in WatchFor tooltip", goTip === "Atidaryti WatchFor: Door or window left open", goTip);
   const hh = card(pg, 2);
   await hh.locator("button.wtile", { hasText: "Paliktos atviros durys ar langas" }).first().click();
   await pg.waitForTimeout(900);
+  const band = await text(hh.locator("watchfor-detail .incident .grow"));
+  check("lt: the dialog's band leads with the same words", band.startsWith(LEAD), band);
   const rows = hh.locator("watchfor-detail .winc li.inc");
   const leads = [];
   for (let n = 0; n < (await rows.count()); n++) leads.push(await text(rows.nth(n).locator(".n")));
-  check("lt: its own check's incident leads with what happened, never the rule's English name", leads[0] === "Durų kontaktas: atidaryta" && !leads.some((x) => /Door or window left open/.test(x)), leads.join(" | "));
+  check("…and its Recent incidents", leads[0] === LEAD, leads.join(" | "));
   check("…a row without its check's key keeps its name", leads[1] === "Home Assistant offline", leads.join(" | "));
+  const recTip = (await rows.first().locator("a.icon-btn").getAttribute("title")) ?? "";
+  check("…its Open in WatchFor tooltip keeps WatchFor's title", recTip === "Atidaryti WatchFor: Door or window left open", recTip);
+  // Nowhere else on the page: every card's text, tooltips and labels (the two Open in WatchFor tooltips aside).
+  const found = await pg.evaluate((src) => {
+    const re = new RegExp(src);
+    const hits = [];
+    const walk = (root) => {
+      for (const el of root.querySelectorAll("*")) {
+        for (const a of ["title", "aria-label"]) {
+          const v = el.getAttribute(a);
+          const tip = a === "title" && el.matches("a.go-wf, .winc a.icon-btn");
+          if (v && re.test(v) && !tip) hits.push(`${el.tagName.toLowerCase()}.${el.className}[${a}]: ${v}`);
+        }
+        for (const n of el.childNodes) if (n.nodeType === 3 && re.test(n.textContent ?? "")) hits.push(`${el.tagName.toLowerCase()}.${el.className}: ${n.textContent.trim()}`);
+        if (el.shadowRoot) walk(el.shadowRoot);
+      }
+    };
+    walk(document);
+    return hits;
+  }, RULE.source);
+  check("lt: WatchFor's English rule name appears nowhere else on the card", found.length === 0, found.slice(0, 4).join(" | "));
+  await pg.close();
+}
+
+// 0.7.3: one of Device health's checks leads with its label in the card's language (WatchFor's "Devices offline", "Low
+// batteries" are English), on the Open incidents rows and the dialog's band; its problems under it, as before.
+{
+  const pg = await open("variant=dh-checks&lang=lt");
+  const titles = [];
+  const incRows = card(pg, 1).locator("li.inc-row");
+  for (let n = 0; n < (await incRows.count()); n++) titles.push(await text(incRows.nth(n).locator(".inc-title")));
+  check("lt: Device health's incidents lead with its checks' Lithuanian labels", titles.includes("Prietaisai be ryšio") && titles.includes("Senkančios baterijos") && !titles.some((x) => /Devices offline|Low batteries/.test(x)), titles.join(" | "));
+  const hh = card(pg, 2);
+  await hh.locator("button.wtile", { hasText: "Prietaisų būklė" }).first().click();
+  await pg.waitForTimeout(900);
+  const bands = await hh.locator("watchfor-detail .incident .grow").allTextContents();
+  check("…and in the dialog's band", bands.length === 2 && bands.every((b) => /^(Prietaisai be ryšio|Senkančios baterijos)/.test(b.trim())), bands.join(" | "));
+  await pg.close();
+  // Its Recent incidents (from the watch's own list): the label leads, what happened under it.
+  const p2 = await open("openinc=2&lang=lt");
+  await card(p2, 2).locator("button.wtile", { hasText: "Prietaisų būklė" }).first().click();
+  await p2.waitForTimeout(900);
+  const recent = [];
+  const rows = card(p2, 2).locator("watchfor-detail .winc li.inc");
+  for (let n = 0; n < (await rows.count()); n++) recent.push(await text(rows.nth(n).locator(".n")));
+  check("…and its Recent incidents (what happened under the label)", recent.length === 3 && recent[0] === "Prietaisai be ryšio3 devices offline" && recent.slice(1).every((x) => x.startsWith("Senkančios baterijos")), recent.join(" | "));
+  await p2.close();
+}
+
+// The same incident on an English card: what happened leads, WatchFor's title in the tooltip only.
+{
+  const pg = await open("variant=door-open&lang=en&winc=1");
+  const incRow = card(pg, 1).locator("li.inc-row").first();
+  check("en: the Open incidents row leads with what happened", (await text(incRow.locator(".inc-title"))) === "Hall door Contact: open", await text(incRow));
+  check("…the watch still named in its source line", (await text(incRow.locator(".inc-src"))).endsWith("Door or window left open"), await text(incRow.locator(".inc-src")));
+  await pg.close();
+}
+
+// The compact status card: the row says what happened while the watch fails, so its incident line is just
+// "Incidentas · 4 min" (never the same words twice, never WatchFor's English rule name on an lt card).
+{
+  const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  pg.on("pageerror", (e) => check("no page errors (status card, lt door)", false, e.message));
+  await pg.goto(`${base}?view=status&push=0&scenario=owner&variant=door-open&lang=lt&winc=1`);
+  await pg.waitForTimeout(1500);
+  const sc = pg.locator("watchfor-status-card");
+  const row = sc.locator("li", { has: pg.locator(".incident") }).filter({ hasText: "Paliktos atviros durys ar langas" }).first();
+  const line = await text(row.locator(".incident .itext"));
+  const said = await text(row);
+  check("status card lt: the door row's incident line is just 'Incidentas · …'", /^Incidentas · \d/.test(line), line);
+  check("…the row itself says what happened, once", (said.match(/Durų kontaktas: atidaryta/g) ?? []).length === 1, said);
+  const all = (await sc.evaluateAll((els) => els.map((e) => e.shadowRoot?.textContent ?? "").join(" "))).replace(/\s+/g, " ");
+  check("…WatchFor's English rule name nowhere on it", !/Door or window left open/.test(all), all.slice(0, 160));
   await pg.close();
 }
 

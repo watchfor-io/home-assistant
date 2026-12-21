@@ -78,7 +78,7 @@ import { goneStrings } from "./gone-i18n";
 import { checkingWord, graceLine, pendingTileNote, startingIncidentLines, startingLine, stillChecking, watchStateWord } from "./pending";
 import { zigbeeHeldLine, zigbeeHeldState } from "./zigbee-held";
 import { itemPhrase, lowerFirst, phraseOn, watchNames, type ItemPhrase } from "./item-phrase";
-import { dotGlue, glueText, NBSP } from "./nbsp";
+import { dotGlue, glueText, NBSP, plain } from "./nbsp";
 import { certsHeader } from "./certs-header";
 import { incidentCheckWords } from "./check-phrase";
 import {
@@ -1456,7 +1456,11 @@ export class WatchforPanelCard extends LitElement {
       ${rows.length
         ? html`<ul class="incs">${rows.map((row) => {
             // 0.7.2: the reason's "(since 22:16)" in the user's time format (display only, never sent anywhere).
-            const r = { ...row, reason: profileTimes(row.reason, this._hass?.locale, [row.title ?? "", ...this._names(b)], row.startedAt) };
+            const reason = profileTimes(row.reason, this._hass?.locale, [row.wfTitle ?? "", ...this._names(b)], row.startedAt);
+            // 0.7.3: a home check the card knows by key leads with the card's words (incident-lead.ts): its label, or
+            // what happened (its reason, in the profile's time format); WatchFor's title is the link's tooltip.
+            const names = row.source?.kind === "watches" ? watchNames(row.source.w) : [];
+            const r = { ...row, reason, title: row.lead === "reason" && reason ? glueText(reason, names) : row.title };
             // 0.7.2 QA final: when it opened ("opened 11:18 PM", "opened Dec 19, 11:18 PM"), never a second "since" beside
             // the reason's own ("… offline since Dec 19, 11:01 PM").
             const openedAt = clockTime(r.startedAt ?? null, this._hass?.locale, this._now);
@@ -1468,7 +1472,9 @@ export class WatchforPanelCard extends LitElement {
             // Device health's checks names its own problems, never the watch's combined count. QA batch 10: a reading in it
             // keeps its unit ("-5 °C"), display only.
             const own = held || !r.source ? null : incidentCheckWords(r, this._itemPhrase(r.source), this._base?.details.get(r.source.key), this._t, this._lang);
-            const why = glueText(held ? held.why : (own ?? (r.source ? phraseOn("incidentRow", this._itemPhrase(r.source), this._lang) : "")) || (r.reason ?? ""), r.source?.kind === "watches" ? watchNames(r.source.w) : []);
+            const said = glueText(held ? held.why : (own ?? (r.source ? phraseOn("incidentRow", this._itemPhrase(r.source), this._lang) : "")) || (r.reason ?? ""), names);
+            // Never the same words twice: what happened already leads.
+            const why = said && plain(said).trim() !== plain(r.title).trim() ? said : "";
             const url = safeUrl(r.url ?? r.source?.url ?? null);
             const rowTone = incidentRowTone(r);
             const writes = admin && changesWatchfor(b.entries, r.entryId);
@@ -1490,7 +1496,7 @@ export class WatchforPanelCard extends LitElement {
                   ? html`<button class="btn text sm" title=${t.resolveHint} ?disabled=${!!this._busy} @click=${(e: Event) => this._resolve(e, r.id, r.entryId, r.title, r.source)} aria-label=${`${t.resolve}: ${r.title}`}>${this._busy === `res:${r.id}` ? t.resolving : t.resolve}</button>`
                   : nothing}
                 ${r.source ? html`<button class="icon-btn" @click=${() => this._detail(r.source!)} title=${t.details} aria-label=${`${t.details}: ${r.title}`}>${icon(ICONS.chevronRight)}</button>` : nothing}
-                ${url ? html`<a class="btn outline sm go-wf" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor}>${icon(ICONS.open)}<span class="lbl">${t.openInWatchfor}</span></a>` : nothing}
+                ${url ? html`<a class="btn outline sm go-wf" href=${url} target="_blank" rel="noopener noreferrer" title=${r.wfTitle && r.wfTitle !== r.title ? `${t.openInWatchfor}${t.colon}${r.wfTitle}` : t.openInWatchfor}>${icon(ICONS.open)}<span class="lbl">${t.openInWatchfor}</span></a>` : nothing}
               </span>
             </li>`;
           })}</ul>`

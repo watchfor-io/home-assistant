@@ -13,6 +13,15 @@ export interface OpenIncident {
   url?: string | null;
 }
 
+/**
+ * 0.7.3, the card's own (never sent): a watch's incident on one of its checks known by key is shown as the card's words
+ * (`title`, see incident-lead.ts); WatchFor's title is kept in `wf_title`, and `lead` says where `title` came from.
+ */
+export interface ShownIncident extends OpenIncident {
+  wf_title?: string | null;
+  lead?: "label" | "reason" | null;
+}
+
 /** One open incident of the organization (`entries[].incidents`, integration 0.2.1+). */
 export interface WfIncident {
   id: string | number;

@@ -32,7 +32,8 @@ const garageWent = (pg, lang, h12) =>
     ([lang, h12]) => {
       const went = new Date(globalThis.__zh072Went);
       const day = (d) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-      const opts = { hour: "2-digit", minute: "2-digit", hour12: h12 };
+      // A 12-hour clock has no leading zero ("1:54 AM"), as the card and Home Assistant write it.
+      const opts = { hour: h12 ? "numeric" : "2-digit", minute: "2-digit", hour12: h12 };
       if (day(went) !== day(new Date())) Object.assign(opts, { month: "short", day: "numeric" });
       return new Intl.DateTimeFormat(lang, opts).format(went).replace(/\s+/gu, " ");
     },

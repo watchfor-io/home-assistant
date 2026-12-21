@@ -12,13 +12,19 @@ import type { KpiFilter } from "./viewstate";
 import { cantCheck, cantCheckItems, cantTone } from "./cant-check";
 import { hostViewOf } from "./host";
 import { stillChecking } from "./pending";
+import { homeIncidentLead, type IncidentLead } from "./incident-lead";
 
 /** One open WatchFor incident, tied to the dashboard item it is about (if that item is shown). */
 export interface IncidentRow {
   key: string;
   id: string | number;
   entryId: string;
+  /** What it is shown as: the card's words for a home check it knows by key (`lead`), else WatchFor's title. */
   title: string;
+  /** 0.7.3: WatchFor's own title (its rule's name), for the "Open in WatchFor" link's tooltip. */
+  wfTitle: string;
+  /** 0.7.3: where `title` came from when it isn't WatchFor's: the check's label, or its reason (times still raw). */
+  lead?: IncidentLead["from"] | null;
   acknowledged: boolean;
   startedAt: string | number | null;
   severity: string | null;
@@ -88,7 +94,7 @@ export function baseFor(
     details,
     expiries,
     unreported: collectUnreportedExpiries(payload, scope, expiries),
-    incidents: collectIncidents(payload, items, scope.entryId),
+    incidents: collectIncidents(payload, items, scope.entryId, lang),
     expiryPending: entries.reduce((n, e) => n + (e.expiry_pending ?? 0), 0),
     summary: summarize(items, payload, { entryId: scope.entryId, tagsOrTypesFiltered: scope.tags.length > 0, checking: (i) => watchChecking(i, now) }, t, numLocale, lang),
     orgName: org?.name ?? null,
@@ -172,7 +178,7 @@ export function hasCriticalIncident(base: Pick<Base, "incidents">, i: Item): boo
   return !!inc && isCritical(inc.severity);
 }
 
-export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string): IncidentRow[] {
+export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string, lang = "en"): IncidentRow[] {
   const byMonitor = new Map<string, Item>();
   // 0.7: a watch's incidents are on the home's monitor, found by rule name.
   const byIncident = new Map<string, Item>();
@@ -191,11 +197,16 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       seen.add(key);
       const onHome = !!x.monitor_id && x.monitor_id === e.home?.monitor_id;
       const source = byIncident.get(key) ?? (x.monitor_id && !onHome ? (byMonitor.get(`${e.entry_id}|${x.monitor_id}`) ?? null) : null);
+      const wfTitle = x.title || x.monitor_name || String(x.id);
+      // 0.7.3: one of its watch's checks, known by key: the card's words, in its language (incident-lead.ts).
+      const lead = onHome && source?.kind === "watches" ? homeIncidentLead(source.w, x.check_key, x.reason, lang) : null;
       rows.push({
         key,
         id: x.id,
         entryId: e.entry_id,
-        title: x.title || x.monitor_name || String(x.id),
+        title: lead?.text ?? wfTitle,
+        wfTitle,
+        lead: lead?.from ?? null,
         acknowledged: !!x.acknowledged,
         startedAt: x.started_at ?? null,
         severity: x.severity ?? null,
@@ -219,6 +230,7 @@ export function collectIncidents(payload: StatusPayload, items: Item[], entryId?
       id: inc.id,
       entryId: i.entryId,
       title: inc.title || i.name,
+      wfTitle: inc.wf_title || inc.title || i.name,
       acknowledged: !!inc.acknowledged,
       startedAt: inc.started_at ?? null,
       severity: inc.severity ?? null,

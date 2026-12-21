@@ -217,7 +217,8 @@ if (run("words")) {
       const vh = txt(head?.querySelector(".visually-hidden"));
       const rows = roots.flatMap((r) => [...r.querySelectorAll(".att-panel .att > li")]).map((li) => txt(li));
       const tile = [...roots[0].querySelectorAll(".kpi")].map((k) => txt(k)).find((x) => x.startsWith("Home health")) ?? "";
-      const why = roots.flatMap((r) => [...r.querySelectorAll(".inc-row .inc-why")]).map((x) => txt(x));
+      // 0.7.3: the second line, or the title when what happened leads the row (incident-lead.ts).
+      const why = roots.flatMap((r) => [...r.querySelectorAll(".inc-row")]).map((x) => txt(x.querySelector(".inc-why")) || txt(x.querySelector(".inc-title")));
       const sub = roots[0].querySelector(".subline");
       return { text: txt(head).slice(vh.length).trim(), sub: sub ? txt(sub) : "", rows, tile, why };
     });

@@ -673,13 +673,19 @@ export class WatchforStatusCard extends LitElement {
     const since = compactDuration(inc.started_at ?? null, this._now, t.durUnits);
     const busy = this._busy.has(String(inc.id));
     const canAck = !acked && !!this._hass?.user?.is_admin && changesWatchfor(this._snap.data?.entries ?? [], i.entryId);
+    // 0.7.3: a home check the card knows by key, in the card's words as on the dashboard (incident-lead.ts).
+    const names = i.kind === "watches" ? watchNames(i.w) : [];
+    // The reason is already the row's own line while the watch fails ("Failing · Hall door: open"): then the incident
+    // line is just "Incident · 4 min" (never the same words twice); once it is OK again, the line says what happened.
+    const saidAbove = inc.lead === "reason" && i.kind === "watches" && i.watchState === "failing";
+    const title = saidAbove ? t.incident : inc.title && inc.lead === "reason" ? glueText(profileTimes(inc.title, this._hass?.locale, [inc.wf_title ?? "", ...names]) ?? inc.title, names) : inc.title;
     return html`<div class="incident tone-${severityTone(i.severity === "ok" ? "warning" : i.severity)}">
       ${icon(ICONS.incident)}
-      <span class="itext"><span>${inc.title || t.incident}</span>${since ? html`<span class="since"> · ${since}</span>` : nothing}</span>
+      <span class="itext"><span>${title || t.incident}</span>${since ? html`<span class="since"> · ${since}</span>` : nothing}</span>
       ${acked ? html`<span class="chip">${icon(ICONS.check)}${t.acknowledged}</span>` : nothing}
       ${canAck
         ? html`<button class="btn" ?disabled=${busy} @click=${(e: Event) => this._acknowledge(e, i)}
-            aria-label=${`${t.acknowledge}: ${inc.title || i.name}`}>${busy ? t.acknowledging : t.acknowledge}</button>`
+            aria-label=${`${t.acknowledge}: ${title || i.name}`}>${busy ? t.acknowledging : t.acknowledge}</button>`
         : nothing}
     </div>`;
   }

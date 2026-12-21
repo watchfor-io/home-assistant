@@ -696,10 +696,15 @@ export function ownerEntries(variant = "") {
     // -acked: someone is on it; -two: and a second door.
     const two = variant === "door-open-two";
     // 0.7.1 review: ?sensor=eBike lock, the sensor's name as its user wrote it (it must never get a capital).
-    const sensor = (typeof location !== "undefined" && new URLSearchParams(location.search).get("sensor")) || "Hall door Contact";
-    const hall = { kind: "entity", ok: false, name: sensor, since: iso(t - 9 * MIN), state: "Open", entity_id: "binary_sensor.hall_door_contact", icon: "mdi:door-open" };
+    // 0.7.3: ?winc=1&lang=lt, a Lithuanian Home Assistant (its sensor named in Lithuanian, its states and the integration's
+    // words in it) whose WatchFor rule was named in English the day it was made.
+    const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
+    const ltHome = q.get("winc") === "1" && q.get("lang") === "lt";
+    const sensor = q.get("sensor") || (ltHome ? "Durų kontaktas" : "Hall door Contact");
+    const opened = ltHome ? "atidaryta" : "open";
+    const hall = { kind: "entity", ok: false, name: sensor, since: iso(t - 9 * MIN), state: ltHome ? "Atidaryta" : "Open", entity_id: "binary_sensor.hall_door_contact", icon: "mdi:door-open" };
     const back = { ...hall, name: "Back door Contact", since: iso(t - 4 * MIN), entity_id: "binary_sensor.back_door_contact" };
-    const reason = two ? `${sensor}: open · Back door Contact: open` : `${sensor}: open`;
+    const reason = two ? `${sensor}: ${opened} · Back door Contact: ${opened}` : `${sensor}: ${opened}`;
     const acked = variant === "door-open-acked";
     incidents = [
       { id: 5120, monitor_id: "home", monitor_name: "Maple Street", title: "Door or window left open", rule_name: "Door or window left open", check_key: "door", acknowledged: acked, severity: "critical", started_at: iso(t - 9 * MIN), reason, url: "https://watchfor.io/dashboard/organization/incidents/5120" },
@@ -2211,22 +2216,22 @@ export function createHass({ scenario = "demo", dark = false, language = "en", a
               ? [
                   // 0.7.3 (0.7.2 Known): WatchFor's rule named in English the day it was made, on a Lithuanian card;
                   // its check's key says it is the watch's own: what happened leads, never that name.
-                  { id: 6270, title: "Door or window left open", rule_name: "Door or window left open", check_key: "door_window", reason: "Durų kontaktas: atidaryta", severity: "critical", status: "firing", started_at: iso(tNow - 9 * 60_000), resolved_at: null, url: `${DASH}6270` },
+                  { id: 5120, title: "Door or window left open", rule_name: "Door or window left open", check_key: "door_window", reason: new URLSearchParams(location.search).get("lang") === "lt" ? "Durų kontaktas: atidaryta" : "Hall door Contact: open", severity: "critical", status: "firing", started_at: iso(tNow - 9 * 60_000), resolved_at: null, url: `${DASH}5120` },
                   // An older WatchFor (no key), named after another rule: its name, as before.
                   { id: 6268, title: "Home Assistant offline", rule_name: "Home Assistant offline", check_key: null, reason: "No heartbeat for 5 min", severity: "critical", status: "resolved", started_at: iso(tNow - 5 * 3_600_000), resolved_at: iso(tNow - 5 * 3_600_000 + 12 * 60_000), url: `${DASH}6268` },
                 ]
             : msg.watch === "device_health" && new URLSearchParams(location.search).get("openinc") === "2"
               ? [
                   // 0.7.3 (B1): two open, one from today and one from yesterday, and a closed one.
-                  { id: 6264, title: "Devices offline", rule_name: "Devices offline", check_key: "device_health", reason: "3 devices offline", severity: "critical", status: "firing", started_at: iso(tNow - 25 * 60_000), resolved_at: null, url: `${DASH}6264` },
-                  { id: 6260, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "firing", started_at: iso(tNow - 26 * 3_600_000), resolved_at: null, url: `${DASH}6260` },
-                  { id: 6259, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "resolved", started_at: iso(tNow - 30 * 3_600_000), resolved_at: iso(tNow - 30 * 3_600_000 + 72 * 60_000), url: `${DASH}6259` },
+                  { id: 6264, title: "Devices offline", rule_name: "Devices offline", check_key: "devices_offline", reason: "3 devices offline", severity: "critical", status: "firing", started_at: iso(tNow - 25 * 60_000), resolved_at: null, url: `${DASH}6264` },
+                  { id: 6260, title: "Low batteries", rule_name: "Low batteries", check_key: "batteries_low", reason: "1 low battery", severity: "info", status: "firing", started_at: iso(tNow - 26 * 3_600_000), resolved_at: null, url: `${DASH}6260` },
+                  { id: 6259, title: "Low batteries", rule_name: "Low batteries", check_key: "batteries_low", reason: "1 low battery", severity: "info", status: "resolved", started_at: iso(tNow - 30 * 3_600_000), resolved_at: iso(tNow - 30 * 3_600_000 + 72 * 60_000), url: `${DASH}6259` },
                 ]
             : msg.watch === "device_health"
               ? [
                   // QA batch 8 (real HA): a low battery is an "info" incident.
-                  { id: 6262, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "firing", started_at: iso(tNow - 57 * 60_000), resolved_at: null, url: `${DASH}6262` },
-                  { id: 6259, title: "Low batteries", rule_name: "Low batteries", check_key: "device_health", reason: "1 low battery", severity: "info", status: "resolved", started_at: iso(tNow - 2 * 3_600_000), resolved_at: iso(tNow - 2 * 3_600_000 + 72 * 60_000), url: `${DASH}6259` },
+                  { id: 6262, title: "Low batteries", rule_name: "Low batteries", check_key: "batteries_low", reason: "1 low battery", severity: "info", status: "firing", started_at: iso(tNow - 57 * 60_000), resolved_at: null, url: `${DASH}6262` },
+                  { id: 6259, title: "Low batteries", rule_name: "Low batteries", check_key: "batteries_low", reason: "1 low battery", severity: "info", status: "resolved", started_at: iso(tNow - 2 * 3_600_000), resolved_at: iso(tNow - 2 * 3_600_000 + 72 * 60_000), url: `${DASH}6259` },
                 ]
               : [];
         state.watchIncidents = [...(state.watchIncidents ?? []), msg];

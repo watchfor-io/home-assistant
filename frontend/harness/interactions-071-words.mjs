@@ -301,6 +301,7 @@ for (const [lang, word] of [
   check(`devhealth/${lang}: an info incident reads '${word}', amber, never Warning`, (await tx(sev.locator(".visually-hidden"))).startsWith(word) && (await sev.getAttribute("title")) === word && ((await sev.getAttribute("class")) ?? "").includes("tone-warning"), `${await sev.getAttribute("title")}`);
   await pg.close();
 }
+// 0.7.3: an incident row's words are its second line, or its title when what happened leads it (incident-lead.ts).
 // 0.7.1 review: a capital at the start of a row or a tile changed a user's own name ("iPhone" → "IPhone"). A sensor
 // called "eBike lock": the hero, its Needs attention row, its incident's row and its tile say "eBike lock: open".
 for (const lang of ["en", "lt", "de"]) {
@@ -316,7 +317,7 @@ for (const lang of ["en", "lt", "de"]) {
       name,
       hero: txt(roots[0].querySelector(".headline")),
       row: txt(li?.querySelector(".att-sum")),
-      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
+      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why")) || txt(r.querySelector(".inc-title"))),
       tile: txt(tile?.querySelector(".ws")),
     };
   });
@@ -358,7 +359,7 @@ const backupSurfaces = (pg) =>
       kpiValue: txt(kpi?.querySelector(".k-value")),
       kpiSub: txt(kpi?.querySelector(".k-sub")),
       row: txt(li?.querySelector(".att-sum")),
-      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
+      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why")) || txt(r.querySelector(".inc-title"))),
       tile: txt(tile?.querySelector(".ws")),
     };
   });
@@ -459,7 +460,7 @@ const zigbeeSurfaces = (pg) =>
       kpiSub: txt(kpi?.querySelector(".k-sub")),
       row: txt(li?.querySelector(".att-sum")),
       rowSince: txt(li?.querySelector(".since")),
-      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
+      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why")) || txt(r.querySelector(".inc-title"))),
       tile: txt(tile?.querySelector(".ws")),
     };
   });

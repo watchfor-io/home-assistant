@@ -7,6 +7,7 @@ import { pendingSentence, watchStateWord } from "./pending";
 import { alarmOffline, cantCheck, heldLine } from "./cant-check";
 import { watchNames } from "./item-phrase";
 import { glueText } from "./nbsp";
+import { homeIncidentLead } from "./incident-lead";
 import { cantCheckStrings } from "./cant-check-i18n";
 import { downsample, historyDays, historySeries, sparkline, uptimeBar } from "./charts";
 import { fetchHistory, fetchLatest, historySupported, type LatestPayload } from "./data";
@@ -941,10 +942,14 @@ export class WatchforDetail extends LitElement {
     const inc = itemIncident(i);
     const autoTarget = automateTarget(i);
     // Every open incident of this item (a monitor can have several, one per alert rule).
+    // 0.7.3: a home check the card knows by key, in the card's words as everywhere (incident-lead.ts): its label, or what
+    // happened in the profile's time format.
+    const said = (title: string, lead: string | null | undefined, wfTitle: string | null | undefined): string =>
+      lead === "reason" ? glueText(profileTimes(title, hass?.locale, this._keep({ title: wfTitle })) ?? title) : title;
     const open: { id: number | string; title: string; acknowledged: boolean; startedAt: string | number | null }[] = this._openIncidents.length
-      ? this._openIncidents.map((r) => ({ id: r.id, title: r.title, acknowledged: r.acknowledged, startedAt: r.startedAt }))
+      ? this._openIncidents.map((r) => ({ id: r.id, title: said(r.title, r.lead, r.wfTitle), acknowledged: r.acknowledged, startedAt: r.startedAt }))
       : inc
-        ? [{ id: inc.id, title: inc.title || t.incident, acknowledged: !!inc.acknowledged, startedAt: inc.started_at ?? null }]
+        ? [{ id: inc.id, title: inc.title ? said(inc.title, inc.lead, inc.wf_title) : t.incident, acknowledged: !!inc.acknowledged, startedAt: inc.started_at ?? null }]
         : [];
     let iconPath: string;
     let subtitle = "";
@@ -1357,6 +1362,7 @@ export class WatchforDetail extends LitElement {
     title: string,
     why: string | null,
     open = false,
+    wfTitle?: string | null,
   ): TemplateResult {
     const t = this.t;
     // As everywhere (and the history bars above): missing or "critical" is red; "warning", "info" (a low battery): amber.
@@ -1371,7 +1377,7 @@ export class WatchforDetail extends LitElement {
       <span class="sev tone-${sev}" title=${sevText}>${icon(ICONS.incident)}<span class="visually-hidden">${sevText}${t.colon}</span></span>
       <span class="n">${title}${why && why !== title ? html`<span class="why">${why}</span>` : nothing}</span>
       <span class="s" title=${absoluteTime(x.started_at ?? null, this.hass?.locale) ?? ""}>${w.open ? html`<span class="open-now">${w.text}</span>` : w.text}</span>
-      ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
+      ${url ? html`<a class="icon-btn" href=${url} target="_blank" rel="noopener noreferrer" title=${wfTitle && wfTitle !== title ? `${t.openInWatchfor}${t.colon}${wfTitle}` : t.openInWatchfor} aria-label=${`${t.openInWatchfor}${t.colon}${title}`}>${icon(ICONS.open)}</a>` : nothing}
     </li>`;
   }
 
@@ -1387,19 +1393,23 @@ export class WatchforDetail extends LitElement {
     if (r === null || !r.supported) return nothing;
     const all = safeUrl(r.all_url ?? null);
     const name = this._item?.name ?? "";
-    const ownKeys = this._item?.kind === "watches" ? (this._item.w.check_keys ?? []) : [];
+    const watch = this._item?.kind === "watches" ? this._item.w : null;
     const rows = r.incidents.slice(0, 5);
     return html`<div class="winc">
       <h3>${t.recentIncidents}</h3>
       ${rows.length
         ? html`<ul class="items">${rows.map((x) => {
             // Its own check's incident carries the watch's name: what happened leads. 0.7.2: its "(since 22:16)" in the
-            // user's time format (display only). 0.7.3: by its check's key too: a rule's name is in the language of the
-            // day it was made (a Lithuanian card showed "Door or window left open").
+            // user's time format (display only). 0.7.3: by its check's key too, as everywhere (incident-lead.ts): a rule's
+            // name is in the language of the day it was made (a Lithuanian card showed "Door or window left open"); one of
+            // Device health's checks leads with its label, what happened under it.
             const reason = profileTimes(x.reason, this.hass?.locale, this._keep(x), x.started_at);
-            const own = !!x.check_key && ownKeys.includes(x.check_key);
-            const title = glueText(reason && (own || !x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
-            return this._incRow(x, title, null, !x.resolved_at);
+            const lead = watch ? homeIncidentLead(watch, x.check_key, x.reason, lang) : null;
+            const title =
+              lead?.from === "label"
+                ? lead.text
+                : glueText(reason && (lead || !x.title || x.title === name || x.rule_name === name) ? reason : x.title || reason || t.incident);
+            return this._incRow(x, title, lead?.from === "label" ? glueText(reason) : null, !x.resolved_at, x.title);
           })}</ul>`
         : html`<div class="note">${r.error ? t.loadError : g.noIncidents30d}</div>`}
       ${all ? html`<a class="all-inc" href=${all} target="_blank" rel="noopener noreferrer">${g.allIncidents}${r.total > rows.length ? ` (${r.total})` : ""}${icon(ICONS.open)}</a>` : nothing}

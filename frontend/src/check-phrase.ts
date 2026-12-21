@@ -11,35 +11,18 @@ import { goneStrings } from "./gone-i18n";
 import type { DetailItem, WatchDetails } from "./groups";
 import type { Strings } from "./i18n";
 import { type ItemPhrase, lowerFirst, phraseOn } from "./item-phrase";
+import { type DeviceCheck, deviceCheckOf } from "./incident-lead";
 import type { IncidentRow } from "./overview";
-import type { WfBattery, WfWatch } from "./types";
+import type { WfBattery } from "./types";
 
-export type DeviceCheck = "devices_offline" | "batteries_low" | "batteries_critical";
-
-/** Device health's checks, in the order the integration sends their keys and names (check_keys, check_names). */
-export const DEVICE_CHECKS: readonly DeviceCheck[] = ["devices_offline", "batteries_low", "batteries_critical"];
+// 0.7.3: moved to incident-lead.ts (the model reads them too); kept here for the card's older imports.
+export { DEVICE_CHECKS, type DeviceCheck, deviceCheckOf } from "./incident-lead";
 
 /** How many problems a row names before "+2 more". */
 const NAMED = 3;
 
 /** Home Assistant's own critical level when the card isn't told a battery's state (an older integration). */
 const CRITICAL_PCT = 5;
-
-const isCheck = (key: unknown): key is DeviceCheck => typeof key === "string" && (DEVICE_CHECKS as readonly string[]).includes(key);
-
-/**
- * Which of Device health's checks an incident is about: by its check's key (WatchFor sends it), else by its rule's name
- * at the same place in the watch's check names (an older WatchFor). Null for any other watch or an unknown check.
- */
-export function deviceCheckOf(w: Pick<WfWatch, "id" | "check_keys" | "check_names">, checkKey?: string | null, ruleName?: string | null): DeviceCheck | null {
-  if (w.id !== "device_health") return null;
-  if (checkKey) return isCheck(checkKey) ? checkKey : null;
-  if (!ruleName) return null;
-  const at = (w.check_names ?? []).indexOf(ruleName);
-  if (at < 0) return null;
-  const key = w.check_keys?.[at] ?? DEVICE_CHECKS[at];
-  return isCheck(key) ? key : null;
-}
 
 /** A battery's state as the integration graded it (its battery list), else from its level as Home Assistant does. */
 function batteryStatus(x: DetailItem, batteries: readonly WfBattery[] | null | undefined): BatteryStatus {

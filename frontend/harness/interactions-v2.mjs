@@ -263,7 +263,7 @@ await p3.close();
   await p8.waitForFunction(() => window.__wf?.ready === true);
   await p8.waitForTimeout(600);
   // 0.7.3 (owner): Resolve lives only in Open incidents.
-  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => (c._config.parts ?? []).includes("incidents")));
+  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => c._config.part === "incidents" || (c._config.parts ?? []).includes("incidents")));
   const row = p8.locator("watchfor-panel-card").nth(idx);
   await row.locator(".inc-side button", { hasText: /^Resolve$/ }).first().click();
   await p8.waitForTimeout(300);
@@ -816,7 +816,8 @@ await p2.close();
   const incs = pg.locator("watchfor-panel-card").nth(1);
   check("only this home: no Acknowledge or Resolve anywhere", (await allButtons(pg, /^(Acknowledge|Resolve)/)) === 0);
   check("…the incidents panel says why, once", (await incs.locator(".access-note").count()) === 1 && (await text(incs.locator(".access-note"))) === "The WatchFor connection can change only this home.", await text(incs.locator(".access-note")));
-  check("…and so does Needs attention, once", (await pg.locator("watchfor-panel-card").nth(2).locator(".access-note").count()) === 1);
+  // 0.7.3 (owner): Acknowledge and Resolve live only in Open incidents, so Needs attention has nothing to explain.
+  check("…Needs attention says nothing of it (no actions there)", (await pg.locator("watchfor-panel-card").nth(2).locator(".access-note").count()) === 0);
   check("…Home Assistant's own actions stay (Add a watch, Edit watches)", (await pg.locator("watchfor-panel-card").nth(2).getByRole("button", { name: /Add a watch/ }).count()) === 1);
   await pg.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Website" }).first().click();
   await pg.waitForTimeout(500);

@@ -56,9 +56,15 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 - 12-hour times read "7:00 AM", as Home Assistant writes them, never
   "07:00 AM". A watch of your own says its times in your time format on its
   Needs attention row and on the status card too.
-- A watch's Recent incidents lead with what happened, never WatchFor's
-  rule name in the language of the day it was made (a Lithuanian card
-  showed "Door or window left open").
+- An incident on one of your home's checks reads the same everywhere, in
+  your language: what happened ("Durų kontaktas: atidaryta"), or the name of
+  Device health's check ("Senkančios baterijos"), on its Open incidents row,
+  in the watch's dialog and its Recent incidents, and on the status card
+  (where the row already says what happened, its incident line is just
+  "Incident · 4 min"). It led with WatchFor's rule name, in the language of the day the rule was
+  made (a Lithuanian card showed "Door or window left open" beside the
+  Lithuanian words). WatchFor's name for it is in the *Open in WatchFor*
+  tooltip. Monitor and server incidents keep WatchFor's names.
 - A watch whose sensors already couldn't report keeps telling WatchFor
   "sensors gone" when you turn on the Zigbee coordinator watch mid-outage
   (it said "unknown", and WatchFor showed that beside the open incident).
