@@ -544,6 +544,22 @@ BACK_DEVICES: Final = "devices"
 BACK_SENSORS: Final = "sensors"
 
 
+# 0.7.3: battery entities that aren't the device's own battery, by integration
+# and Home Assistant's translation key: a Matter car charger's "State of
+# charge" is the car's (device class battery in Home Assistant), never a low
+# battery at 15 %.
+NOT_DEVICE_BATTERIES: Final = frozenset({("matter", "evse_soc")})
+
+
+def battery_entity(entry: er.RegistryEntry) -> bool:
+    """A device's own battery: a sensor or binary sensor of device class battery."""
+    return (
+        entry.domain in ("sensor", "binary_sensor")
+        and (entry.device_class or entry.original_device_class) == "battery"
+        and (entry.platform, entry.translation_key) not in NOT_DEVICE_BATTERIES
+    )
+
+
 def real_state(state: State | None) -> bool:
     """A real reading: not missing, unavailable, unknown or restored (0.7.1)."""
     return (
@@ -1639,12 +1655,7 @@ class DeviceHealthEvaluator(Evaluator):
             device = devices.async_get(device_id)
             if device is None or device.disabled_by is not None:
                 continue
-            device_class = entry.device_class or entry.original_device_class
-            if (
-                entry.domain in ("sensor", "binary_sensor")
-                and device_class == "battery"
-                and entry.platform not in self.battery_excluded
-            ):
+            if battery_entity(entry) and entry.platform not in self.battery_excluded:
                 # Battery entities are often diagnostic; they still count.
                 batteries[entry.entity_id] = (device_id, entry.config_entry_id)
             if entry.entity_category is None and entry.domain in DEVICE_DOMAINS:
@@ -1752,8 +1763,7 @@ class DeviceHealthEvaluator(Evaluator):
             if (
                 entry.device_id is None
                 or entry.disabled_by is not None
-                or entry.domain not in ("sensor", "binary_sensor")
-                or (entry.device_class or entry.original_device_class) != "battery"
+                or not battery_entity(entry)
             ):
                 continue
             seen.add(entry.entity_id)

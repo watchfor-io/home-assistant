@@ -80,6 +80,15 @@ BUSY_SUPERVISOR_STATES: Final = ("freeze", "setup", "startup", "shutdown", "stop
 BUSY_BACKUP_STATES: Final = ("create_backup", "receive_backup", "restore_backup")
 # The Supervisor's own repair for an app that failed to start at boot.
 BOOT_FAIL_ISSUE: Final = "issue_addon_boot_fail"
+# 0.7.3: apps Home Assistant stops itself when their integration is disabled
+# (Matter's and Z-Wave JS's, by the slug each integration uses, its
+# ADDON_SLUG), their "start at boot" left on: never "app stopped" while every
+# entry of that integration is disabled (the user's choice). Merely failing,
+# or not set up at all: they count as any app.
+PAIRED_INTEGRATIONS: Final = {
+    "core_matter_server": "matter",
+    "core_zwave_js": "zwave_js",
+}
 # Public catalogues: the official repository, and those every Supervisor
 # lists by default (the community's, ESPHome's, Music Assistant's).
 PUBLIC_REPOSITORY: Final = "core"
@@ -310,6 +319,7 @@ class AddonWatch:
                 and str(info.get("boot") or "") == "auto"
                 and str(info.get("startup") or "") != "once"
                 and slug not in self.ignored | self.snoozed | reported
+                and not self._integration_disabled(slug)
             ):
                 candidates[slug] = info
         before = self.stopped_since
@@ -366,6 +376,14 @@ class AddonWatch:
             lines=tuple(lines),
             held=starting and len(shown) < len(candidates),
         )
+
+    def _integration_disabled(self, slug: str) -> bool:
+        """Its paired integration (PAIRED_INTEGRATIONS) is there, every entry disabled."""
+        domain = PAIRED_INTEGRATIONS.get(slug)
+        if domain is None:
+            return False
+        entries = self.hass.config_entries.async_entries(domain, include_ignore=False)
+        return bool(entries) and all(e.disabled_by is not None for e in entries)
 
     @callback
     def _check(self, slug: str) -> None:

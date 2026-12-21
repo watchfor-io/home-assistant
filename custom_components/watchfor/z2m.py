@@ -39,7 +39,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_WATCHES, DOMAIN, LOGGER, SIGNAL_STATUS_UPDATED, page_link
-from .watches import WatchSpec, explicit_entities
+from .watches import WatchSpec, battery_entity, explicit_entities
 from .zigbee import KIND_Z2M, async_find_coordinators
 
 if TYPE_CHECKING:
@@ -214,7 +214,7 @@ def relevant_sensors(hass: HomeAssistant, options: Mapping[str, Any]) -> list[st
             continue
         device_class = entry.device_class or entry.original_device_class
         battery = any(
-            (e.device_class or e.original_device_class) == "battery"
+            battery_entity(e)
             for e in er.async_entries_for_device(entities, entry.device_id)
         )
         if entry.entity_id in watched or (battery and device_class in SAFETY_CLASSES):

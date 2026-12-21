@@ -29,7 +29,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import (
@@ -1270,6 +1270,45 @@ async def test_apps_ignored_snoozed_or_already_in_repairs(
         translation_placeholders={"reference": "core_mosquitto"},
     )
     assert watch.news(now + timedelta(minutes=30), False, "en") == HealthNews()
+
+
+@pytest.mark.parametrize("disabled", [True, False])
+async def test_an_app_stopped_because_its_integration_is_disabled(
+    hass: HomeAssistant, supervised: dict[str, Any], disabled: bool
+) -> None:
+    """Disabling Matter or Z-Wave JS stops its app, start at boot left on (0.7.3).
+
+    Home Assistant does that itself (the user's choice): never "app stopped".
+    Merely failing (enabled, not running): as any app.
+    """
+    supervised["addons"] = {
+        "core_matter_server": _app("Matter Server"),
+        "core_zwave_js": _app("Z-Wave JS"),
+    }
+    supervised["refresh"]()
+    for domain in ("matter", "zwave_js"):
+        entry = MockConfigEntry(
+            domain=domain, disabled_by=ConfigEntryDisabler.USER if disabled else None
+        )
+        entry.add_to_hass(hass)
+        if not disabled:
+            entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    watch = AddonWatch(hass, {})
+    now = dt_util.utcnow()
+    watch.news(now, False, "en")
+    watch.confirmed = {"core_matter_server", "core_zwave_js"}
+    news = watch.news(now + timedelta(minutes=30), False, "en")
+    if not disabled:
+        assert [i.key for i in news.items] == ["core_matter_server", "core_zwave_js"]
+        return
+    assert news == HealthNews()
+    assert watch.stopped_since == {}
+    # A second Matter entry, enabled: Matter isn't off, its app counts again.
+    MockConfigEntry(domain="matter").add_to_hass(hass)
+    watch.news(now + timedelta(minutes=31), False, "en")
+    watch.confirmed = {"core_matter_server"}
+    news = watch.news(now + timedelta(minutes=52), False, "en")
+    assert [i.key for i in news.items] == ["core_matter_server"]
 
 
 async def test_apps_without_the_supervisor(hass: HomeAssistant) -> None:

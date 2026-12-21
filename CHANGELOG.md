@@ -103,6 +103,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   API limit is kept). If it still has to wait, the charts show their loading
   state with "WatchFor is loading a lot at once. The charts follow in 42 s.",
   counting down, and load by themselves; Try again is only for real errors.
+- Disabling Matter or Z-Wave JS no longer makes System health report its app
+  (Matter Server, Z-Wave JS) as stopped 20 minutes later: Home Assistant stops
+  that app itself when you disable the integration. A failing one still
+  counts.
+- A Matter car charger's state of charge is the car's battery, not the
+  charger's: it no longer shows as a low battery.
 
 ### Known
 

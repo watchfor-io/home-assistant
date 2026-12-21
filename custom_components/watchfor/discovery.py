@@ -21,6 +21,7 @@ from .watches import (
     CONDITION_STATE_IS,
     SKIP_PLATFORMS,
     WatchSpec,
+    battery_entity,
     describe_rule,
 )
 
@@ -390,8 +391,6 @@ def battery_count(hass: HomeAssistant) -> int:
     devices = {
         entry.device_id
         for entry in registry.entities.values()
-        if entry.device_id
-        and entry.disabled_by is None
-        and (entry.device_class or entry.original_device_class) == "battery"
+        if entry.device_id and entry.disabled_by is None and battery_entity(entry)
     }
     return len(devices)
