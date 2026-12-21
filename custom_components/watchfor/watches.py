@@ -201,7 +201,8 @@ BATTERY_MEMORY_MAX: Final = timedelta(days=7)
 BATTERY_MEMORY_REFRESH: Final = timedelta(hours=12)
 # 0.7.1 review: a last verdict held while a Zigbee coordinator can't speak for
 # its devices lasts this long at most (as a battery's last known level); then
-# they are "not checked".
+# they are "not checked". 0.7.4: a fine battery's; a low one (as an offline
+# device, 0.7.2 review) stays low for as long as it's away.
 HELD_MAX: Final = BATTERY_MEMORY_MAX
 # An integration that fails to start counts as down (its devices can't
 # report) only if it ran within this long: an entry left behind after a
@@ -1868,6 +1869,11 @@ class DeviceHealthEvaluator(Evaluator):
 
         return sorted(rows.values(), key=order), frozenset(seen)
 
+    def _known_low(self, entity_id: str, known: Any) -> bool:
+        """A remembered reading (a level, or a binary one's state) that is low."""
+        grade = self._battery_grade(entity_id, State(entity_id, str(known)))
+        return grade not in (None, LEVEL_OK)
+
     def _battery_grade(self, entity_id: str, state: State | None) -> str | None:
         """ok, low or critical by the person's limits (None: no level, "nan" too)."""
         if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
@@ -2770,11 +2776,14 @@ class DeviceHealthEvaluator(Evaluator):
         # Each device a coordinator that can't speak hides: since when.
         hidden_since = {d: since for _, since, group in skipped.values() for d in group}
 
-        def holds(device_id: str) -> bool:
+        def holds(device_id: str, low: bool) -> bool:
             # 0.7.1 review: a battery's last verdict held for a week at most
-            # (as long as its level is remembered).
+            # (as long as its level is remembered). 0.7.4: a low one for as
+            # long as it's away, as an offline device (a battery that can't
+            # report is still low: never OK after a week, never a new
+            # incident when it's back still low).
             since = hidden_since.get(device_id)
-            return since is not None and now - since <= HELD_MAX
+            return since is not None and (low or now - since <= HELD_MAX)
 
         # 0.7.1 QA batch 10: a device offline before its coordinator went
         # away stays offline (its last verdict) until it can say otherwise:
@@ -2837,9 +2846,9 @@ class DeviceHealthEvaluator(Evaluator):
             hidden += hid
             if (
                 hid
-                and holds(device_id)
                 and entity_id not in self.snoozed_batteries
                 and (last := self._battery_verdicts.get(entity_id)) is not None
+                and holds(device_id, last[0] is not None)
             ):
                 # Its last verdict stands while nothing can read it: a low
                 # battery stays the same problem (never closed by the bridge
@@ -2867,7 +2876,17 @@ class DeviceHealthEvaluator(Evaluator):
                     else levels.get(entity_id)
                 )
                 at = dt_util.parse_datetime(known[1]) if known else None
-                if known is None or at is None or now - at > BATTERY_MEMORY_MAX:
+                if (
+                    known is None
+                    or at is None
+                    or (
+                        now - at > BATTERY_MEMORY_MAX
+                        # 0.7.4: low when last read, behind a coordinator
+                        # that can't speak: still low (also after a reload or
+                        # a restart a week on).
+                        and not (hid and self._known_low(entity_id, known[0]))
+                    )
+                ):
                     waiting = True
                     batteries_waiting = True
                     continue
@@ -3009,12 +3028,19 @@ class DeviceHealthEvaluator(Evaluator):
             hidden_judged += hid
         self._battery_verdicts = verdicts
 
-        # Forget batteries no longer watched, and levels too old to use.
+        # Forget batteries no longer watched, and levels too old to use. 0.7.4:
+        # not a low one's behind a coordinator that can't speak (it stays low
+        # for as long as it's away, through a reload or a restart too).
+        still_low = {
+            entity_id
+            for entity_id, (text, _, _) in verdicts.items()
+            if text is not None and self._batteries[entity_id][0] in hidden_since
+        }
         stores: tuple[dict[str, list[Any]], ...] = (levels, binary)
         for store in stores:
             for entity_id in list(store):
                 at = dt_util.parse_datetime(store[entity_id][1])
-                if (
+                if entity_id not in still_low and (
                     entity_id not in self._batteries
                     or at is None
                     or now - at > BATTERY_MEMORY_MAX
