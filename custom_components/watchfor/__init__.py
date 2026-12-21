@@ -63,7 +63,7 @@ from .const import (
     legacy_monitor_ids,
 )
 from .coordinator import WatchForConfigEntry, WatchForCoordinator
-from .dashboard import async_dismiss_dashboard_tip, async_show_dashboard_tip
+from .dashboard import async_forget_dashboard, async_show_dashboard_tip
 from .entity import device_model, org_device_name
 from .errorlog import async_remove_error_log
 from .extras import DashboardExtras, async_remove_extras
@@ -230,7 +230,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WatchForConfigEntry) -> 
         fresh.discard(entry.unique_id)
         coordinator.async_hold_new_devices(NEW_DEVICE_HOLD_SECONDS)
         # 0.7.3: WatchFor no longer adds a dashboard itself; a note says how.
-        async_show_dashboard_tip(hass)
+        await async_show_dashboard_tip(hass)
     await coordinator.async_config_entry_first_refresh()
     # 0.7.1 review: a quiet reload goes on from the urgencies last read.
     entry.async_on_unload(coordinator.async_hand_over)
@@ -382,9 +382,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: WatchForConfigEntry) ->
     await async_remove_shared_memory(hass, entry.entry_id)
     await async_remove_extras(hass, entry.entry_id)
     # A dashboard an earlier version added is the person's: never removed.
-    # The note on adding one is the install's: it goes with the last entry.
+    # The note on adding one is the install's: it goes with the last entry,
+    # and so does what it remembers of the dashboard (0.7.4).
     if not others:
-        async_dismiss_dashboard_tip(hass)
+        await async_forget_dashboard(hass)
     await async_remove_home_store(hass, entry.entry_id)
     await async_remove_restarts(hass, entry.entry_id)
     await async_remove_error_log(hass, entry.entry_id)

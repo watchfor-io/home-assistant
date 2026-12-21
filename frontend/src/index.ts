@@ -17,6 +17,7 @@ import { resolveMonitor, WatchforMonitorCard } from "./monitor-card";
 import { WatchforSpark } from "./spark";
 import { WatchforStatusCard } from "./status-card";
 import { WatchforDashboardStrategy } from "./strategy";
+import { watchFromPage } from "./dashboard-note";
 import { pageLanguage, strategyDescription } from "./strategy-i18n";
 import { watchforDeviceKind } from "./ha";
 import type { HomeAssistant } from "./types";
@@ -132,5 +133,8 @@ if (!w.customStrategies.some((s) => s.type === "watchfor" && s.strategyType === 
     documentationURL: DOCS,
   });
 }
+
+// 0.7.4: the note on adding the WatchFor dashboard goes on any page once one is there (dashboard-note.ts).
+watchFromPage();
 
 console.info(`%c WATCHFOR-CARD %c ${VERSION} `, "color:#fff;background:#0758fc;font-weight:600", "color:#0758fc;background:transparent");

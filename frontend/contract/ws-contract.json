@@ -30,7 +30,7 @@
     "watchfor/sensors/candidates": { "result": "#Candidates", "ts": "{ candidates: WfCandidate[] }", "import": "WfCandidate", "from": "src/types", "$comment": "the generic gone.ts passes to callWS" },
     "watchfor/sensors/fix": { "result": "#SensorFix" },
     "watchfor/silenced/dismiss": { "result": "#Dismissed" },
-    "watchfor/dashboard_opened": { "result": "#Dismissed", "$comment": "the strategy, once per page: the note on adding the dashboard goes (0.7.3)" },
+    "watchfor/dashboard_opened": { "result": "#Dismissed", "$comment": "the strategy, once per page: the note on adding the dashboard goes (0.7.3); 0.7.4: also dashboard-note.ts when the note comes while a WatchFor dashboard is on screen or one is found, and the integration remembers it" },
     "watchfor/tips/dismiss": { "result": "#Dismissed" },
     "watchfor/z2m/availability": { "result": "#Z2mAction", "ts": "{ restart_required?: boolean }", "$comment": "the generic panel-card.ts passes to callWS" }
   },

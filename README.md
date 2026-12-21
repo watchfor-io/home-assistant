@@ -460,7 +460,8 @@ actions:
 
 Add it once: **Settings › Dashboards › Add dashboard › WatchFor ›
 Create** (its name and icon are filled in; right after setup a note links
-there). It builds itself and keeps itself up to date.
+there, unless a WatchFor dashboard is already there; it goes once one is
+opened). It builds itself and keeps itself up to date.
 
 - **Status headline** that names the problem and its incident ("1 problem:
   Device health — 4 low batteries · incident open, acknowledged") next to a
