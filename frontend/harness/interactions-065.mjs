@@ -238,7 +238,8 @@ async function leaves(pg, name, path) {
   const tile = ((await hh.locator("button.wtile", { hasText: "System health" }).textContent()) ?? "").replace(/\s+/g, " ");
   check("start grace: the tile says when it checks again", /Checks again at \d{1,2}:\d{2}/.test(tile), tile);
   const sub = (await card(pg, 0).getByRole("button", { name: /^Home health/ }).locator(".k-sub").textContent()) ?? "";
-  check("…the Home health tile names it", /System health: checks again at \d{1,2}:\d{2}/.test(sub), sub);
+  // 0.7.3 (variant A1): the tile in a word, no names (which one: its section).
+  check("…the Home health tile says it, no names", /checking after restart/.test(sub) && !/System health/.test(sub), sub);
   check("…never 'waiting for first check' for it", !/waiting for first check/.test(sub));
   await hh.locator("button.wtile", { hasText: "System health" }).first().click();
   await pg.waitForTimeout(500);

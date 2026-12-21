@@ -60,7 +60,7 @@ const LANGS: Record<string, StatusWords> = {
   es: {
     allOk: "Todo bien",
     allUp: "Todos funcionan",
-    allOnline: "Todos en línea",
+    allOnline: "En línea",
     noReport: "Aún sin datos",
     notSent: "Sin enviar",
     open: (n) => `${n} ${plural("es", n, { one: "abierto", other: "abiertos" })}`,
@@ -159,10 +159,24 @@ export function healthTileLead(
 /**
  * 0.7.1 (owner): the Home health tile's word, the hero's: "1 problem" when something critical, "2 need attention" when
  * something needs a look (a watch, the host over a limit, also a local one); "All OK" only when nothing does; else the
- * count ("5 of 8 OK": not judged yet, can't check).
+ * count ("5 of 8 OK": not judged yet, can't check). 0.7.3 (owner: never a bare 0): none judged OK yet is a word,
+ * "Checking" while something is still being checked, else "Can't check"; never "0 of 8 OK", which reads as all failing.
  */
-export function healthTileValue(h: Pick<HomeHealth, "ok" | "total">, att: HomeAttention, allOk: boolean, t: Strings, sw: StatusWords): string {
+export function healthTileValue(
+  h: Pick<HomeHealth, "ok" | "total"> & Partial<Pick<HomeHealth, "failing" | "cantCheck">>,
+  att: HomeAttention,
+  allOk: boolean,
+  t: Strings,
+  sw: StatusWords,
+  cantState?: string,
+): string {
   if (att.critical) return t.problems(att.critical);
   if (att.count) return t.needAttention(att.count);
-  return allOk ? sw.allOk : t.kpiHealthOk(h.ok, h.total);
+  if (allOk) return sw.allOk;
+  if (h.ok === 0 && h.total > 0) {
+    const cant = h.cantCheck?.length ?? 0;
+    if ((h.failing ?? 0) + cant < h.total) return t.watchState.unknown ?? t.kpiHealthOk(h.ok, h.total);
+    if (cant && cantState) return cantState;
+  }
+  return t.kpiHealthOk(h.ok, h.total);
 }

@@ -20,6 +20,17 @@ All notable changes to WatchFor for Home Assistant. Versions follow
   delete it like any dashboard.
 - The WatchFor dashboard's description in Add dashboard is in your
   language.
+- **The top of the WatchFor dashboard says how things are in a word and a
+  count:** "1 problem" (something down or broken, or a critical incident),
+  "Degraded" when only warnings need attention (a low battery, a
+  certificate soon, a check that can't run), "All good" otherwise; while
+  Home Assistant starts or WatchFor doesn't watch the home, it says that.
+  What and where is listed once, in Needs attention. The tiles show counts,
+  never names, and Home health says "Checking" while nothing is judged yet
+  (never "0 of 8 OK").
+- Lithuanian: "1 reikia dėmesio" puts the count first, like the other
+  languages, so it never wraps alone onto its own line. Spanish: the
+  Servers tile says "En línea".
 
 ### Fixed
 

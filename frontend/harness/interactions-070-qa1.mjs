@@ -25,7 +25,8 @@ const open = async (q, viewport = { width: 1440, height: 1000 }) => {
 const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health
 const text = async (loc) => ((await loc.first().textContent()) ?? "").replace(/\s+/g, " ").trim();
 const head = async (pg) => (await text(card(pg, 0).locator(".headline"))).replace(/^[^:]+: /, "");
-const sub = (pg) => text(card(pg, 0).locator(".subline"));
+// 0.7.3 (owner, variant A1): the hero has no line under it any more ("" when none).
+const sub = async (pg) => ((await card(pg, 0).locator(".subline").count()) ? text(card(pg, 0).locator(".subline")) : "");
 const kpi = (pg, name) => card(pg, 0).locator(".kpi", { hasText: name });
 const pulse = async (pg) => (await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "";
 const attPanel = (pg) => pg.locator("watchfor-panel-card").locator(".att-panel");
@@ -34,7 +35,7 @@ const attPanel = (pg) => pg.locator("watchfor-panel-card").locator(".att-panel")
 {
   const pg = await open("variant=allok&slot=1");
   check("waiting for a slot: never 'All good' — 'Waiting for a home slot'", (await head(pg)) === "Waiting for a home slot", await head(pg));
-  check("…why: 'WatchFor isn't watching this home yet'", (await sub(pg)) === "WatchFor isn't watching this home yet", await sub(pg));
+  check("…nothing under it: what to do is in Needs attention (0.7.3)", (await sub(pg)) === "", await sub(pg));
   check("…amber, calm (no ping)", (await pulse(pg)).includes("s-warning") && !(await pulse(pg)).includes("ping"), await pulse(pg));
   const ha = kpi(pg, "Home Assistant");
   check("Home Assistant: 'Not watched from outside · waiting for a slot' (never 'Online · checked from outside')", (await text(ha.locator(".k-value"))) === "Not watched from outside" && (await text(ha.locator(".k-sub"))) === "waiting for a slot" && !/checked from outside/.test(await text(ha)), await text(ha));
@@ -55,7 +56,8 @@ for (const [q, why] of [
   ["variant=allok&homeblocked=1", "This WatchFor connection can't add this home. Reconnect it in Settings › Repairs."],
 ]) {
   const pg = await open(q);
-  check(`${q}: 'Not watched from outside', never 'All good'`, (await head(pg)) === "Not watched from outside" && (await sub(pg)) === why && (await pulse(pg)).includes("s-warning"), `${await head(pg)} | ${await sub(pg)}`);
+  // 0.7.3 (variant A1): the status word only (why: in Home health's note, ${why.length} characters).
+  check(`${q}: 'Not watched from outside', never 'All good'`, (await head(pg)) === "Not watched from outside" && (await sub(pg)) === "" && (await pulse(pg)).includes("s-warning"), `${await head(pg)} | ${await sub(pg)}`);
   check(`${q}: the Home Assistant tile says so too`, (await text(kpi(pg, "Home Assistant").locator(".k-value"))) === "Not watched from outside");
   await pg.close();
 }
@@ -68,8 +70,8 @@ for (const [q, why] of [
 // ---------------------------------------------------------------- P2: can't check, one order everywhere
 {
   const pg = await open("variant=cantcheck-warn");
-  check("a Safety watch that can't check leads before a warning: 'Water leak +2 can't check'", (await head(pg)) === "Water leak +2 can't check", await head(pg));
-  check("…the warning follows, with its reason", /Also needs attention: Device health — 23 devices offline/.test(await sub(pg)), await sub(pg));
+  // 0.7.3 (variant A1): Degraded, no names; the order is Needs attention's (below).
+  check("a Safety watch that can't check and a warning: 'Degraded', no names", (await head(pg)) === "Degraded" && (await sub(pg)) === "", await head(pg));
   const rows = (await attPanel(pg).locator("li.att-row .att-name").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
   check("Needs attention in the same order (the can't-check line first)", /can't check$/.test(rows[0] ?? "") && rows[1] === "Device health", rows.join(" | "));
   const hh = kpi(pg, "Home health");
@@ -79,7 +81,7 @@ for (const [q, why] of [
 {
   const pg = await open("variant=cantcheck-problem");
   // QA 0.7.1 (real shapes): Device health is always a warning; the critical problem is a watch of your own.
-  check("a critical problem still leads; '3 can't check' under it", /^1 problem: Appliance reports a problem/.test(await head(pg)) && /3 can't check/.test(await sub(pg)), `${await head(pg)} | ${await sub(pg)}`);
+  check("a critical problem leads: '1 problem', no names (0.7.3)", (await head(pg)) === "1 problem" && (await sub(pg)) === "", `${await head(pg)} | ${await sub(pg)}`);
   check("…and Home health keeps it: '· 3 can't check'", /· 3 can't check$/.test(await text(kpi(pg, "Home health").locator(".k-sub"))), await text(kpi(pg, "Home health").locator(".k-sub")));
   await pg.close();
 }
@@ -148,7 +150,8 @@ for (const [q, why] of [
   const rowText = await text(row);
   check("…Needs attention: the alarm in the same words, with its incident", ((await row.getAttribute("class")) ?? "").includes("tone-error") && HELD.test(rowText) && /Incident open/.test(rowText) && !/1 device offline/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
   const h = `${await head(pg)} | ${await sub(pg)}`;
-  check("…the hero: 'Water leak — wet when last seen · offline since …'", /Water leak — wet when last seen · offline since/.test(h) && !/device offline/.test(h), h);
+  // 0.7.3 (owner, variant A1): the alarm counted, never named (its words are on its row, above).
+  check("…the hero: '1 problem', no names", h === "1 problem | ", h);
   const cantRows = await card(pg, 2).locator("li.cant-row").allTextContents();
   check("…and it is not on the can't-check line", cantRows.every((r) => !/Water leak|Bathroom leak/.test(r)), cantRows.join(" | "));
   await tile.click();
@@ -178,24 +181,17 @@ for (const [q, why] of [
   await pg.close();
 }
 
-// ---------------------------------------------------------------- the hero: each item with its reason and state
+// ---------------------------------------------------------------- the hero: a status and a count (0.7.3, owner A1)
 {
-  const pg = await open("variant=homeinc");
-  // The Shop's certificate is the certificate monitor's: said once (QA).
-  check("several: how many in the headline ('2 need attention': one certificate said once)", (await head(pg)) === "2 need attention", await head(pg));
-  check("…each with its reason, the incident's state on its own item", (await sub(pg)) === "Device health — 23 devices offline · 3 low batteries (someone's on it) · Shop — certificate expires in 9 days", await sub(pg));
-  await pg.close();
-  const one = await open("variant=");
-  // QA 0.7.1 (real shapes): Device health is a warning (never a problem), so the owner's home has two that need
-  // attention, each with its reason and the incident's state on its own.
-  check("the owner's home: 'Device health — … (someone's on it)', the certificate with its reason (once)", (await head(one)) === "2 need attention" && (await sub(one)) === "Device health — 23 devices offline · 3 low batteries (someone's on it) · Shop — certificate expires in 9 days", `${await head(one)} | ${await sub(one)}`);
-  await one.close();
-  // A certificate monitor alone: its name without the repeated noun.
-  const alone = await open("variant=&certonly=1");
-  check("a certificate monitor alone: 'shop.maplestreet.studio — certificate expires in 9 days' (never '… certificate — certificate …')", (await sub(alone)).endsWith("· shop.maplestreet.studio — certificate expires in 9 days") && !/certificate — certificate/.test(await sub(alone)), await sub(alone));
-  await alone.close();
+  // Only warnings (Device health, a certificate soon): "Degraded", no number, no names, nothing under it; what and
+  // where is in Needs attention, each row with its incident's state.
+  for (const q of ["variant=homeinc", "variant=", "variant=&certonly=1", "variant=homeinc-open"]) {
+    const pg = await open(q);
+    check(`${q}: 'Degraded', nothing under it`, (await head(pg)) === "Degraded" && (await sub(pg)) === "", `${await head(pg)} | ${await sub(pg)}`);
+    await pg.close();
+  }
   const open2 = await open("variant=homeinc-open");
-  check("not acknowledged: '(incident open)' on its item", /Device health — 23 devices offline · 3 low batteries \(incident open\)/.test(await sub(open2)), await sub(open2));
+  check("not acknowledged: 'Incident open · Not acknowledged' on its row", /Incident open\s·\sNot acknowledged/.test(await text(attPanel(open2).locator("li.att-row", { hasText: "Device health" }))), await text(attPanel(open2).locator("li.att-row", { hasText: "Device health" })));
   await open2.close();
 }
 
@@ -208,7 +204,9 @@ for (const [q, why] of [
   const db = dlg.locator(".db");
   check("host dialog: the database over its limit is amber with 'Over its limit'", (await db.count()) === 1 && (await db.getAttribute("class"))?.includes("over") && /Over its limit/.test(await text(db)), await text(db));
   const hh = await text(card(pg, 0).locator("button.host-tile"));
-  check("…and says which limit it crossed", /Database 1\.2 GB — over your 1 GB limit/.test(`${hh} ${await sub(pg)} ${await head(pg)}`), `${await head(pg)} | ${hh}`);
+  // 0.7.3 (owner, variant A1): the hero says "Degraded"; Needs attention says which limit.
+  const hostRow = await text(attPanel(pg));
+  check("…and Needs attention says which limit it crossed (the hero 'Degraded')", /Database 1\.2 GB — over your 1 GB limit/.test(hostRow) && (await head(pg)) === "Degraded", `${await head(pg)} | ${hh} | ${hostRow}`);
   await pg.close();
 }
 
@@ -226,7 +224,8 @@ for (const [q, why] of [
 // ---------------------------------------------------------------- QA: past the grace, "sensors gone" in WatchFor
 {
   const pg = await open("variant=cantcheck-gone");
-  check("its 'sensors gone' incident: still 'Water leak +2 can't check' (never the alarm)", (await head(pg)) === "Water leak +2 can't check", await head(pg));
+  // 0.7.3 (variant A1): its "sensors gone" incident is a warning here: "Degraded", never named (a critical one counts).
+  check("its 'sensors gone' incident (a warning): 'Degraded', never named", (await head(pg)) === "Degraded", await head(pg));
   const rows = (await attPanel(pg).locator("li.att-row .att-name").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
   check("…one line in Needs attention (no row of its own as if it were the alarm)", rows.length === 1 && /can't check$/.test(rows[0] ?? ""), rows.join(" | "));
   check("…its tile: 'Can't check', amber (Safety)", /Can't check/.test(await text(card(pg, 2).locator("button.wtile", { hasText: "Water leak" }))) && ((await card(pg, 2).locator("button.wtile", { hasText: "Water leak" }).first().getAttribute("class")) ?? "").includes("tone-warning"));
@@ -237,7 +236,7 @@ for (const [q, why] of [
 // ---------------------------------------------------------------- QA final: wording
 {
   const pg = await open("variant=allok&host=disk");
-  check("one thing: the hero names it ('Disk 92% full — …'), never '1 needs attention: …'", (await head(pg)) === "Disk 92% full — over your 90% limit (2.4 GB free)", await head(pg));
+  check("one thing over a limit: 'Degraded' (0.7.3), the disk in Needs attention", (await head(pg)) === "Degraded", await head(pg));
   await pg.close();
   const un = await open("variant=unavail&more=1");
   const unSub = await text(kpi(un, "Home health").locator(".k-sub"));
@@ -248,7 +247,7 @@ for (const [q, why] of [
   check("…in Lithuanian, the plural form: '4 jutikliai nepasiekiami'", /\b4 jutikliai nepasiekiami\b/.test(ltSub), ltSub);
   await lt.close();
   const two = await open("variant=unavail");
-  check("…two are still named ('sensor unavailable: Smoke…, Door…')", /sensor unavailable: Smoke, gas or CO alarm, Door or window left open/.test(await text(kpi(two, "Home health").locator(".k-sub"))), await text(kpi(two, "Home health").locator(".k-sub")));
+  check("…two are counted too, never named (0.7.3)", /\b2 sensors unavailable\b/.test(await text(kpi(two, "Home health").locator(".k-sub"))) && !/Smoke/.test(await text(kpi(two, "Home health").locator(".k-sub"))), await text(kpi(two, "Home health").locator(".k-sub")));
   await two.close();
   const over = await open("variant=allok&overlimit=5");
   const hh = kpi(over, "Home health");
@@ -262,39 +261,30 @@ for (const [q, why] of [
   await sys.close();
 }
 
-// ---------------------------------------------------------------- QA 2: one count model (hero = Home health)
+// ---------------------------------------------------------------- QA 2: the hero and Home health agree (0.7.3, A1)
 {
-  // How many can't check, have a problem, or are the host's, as the hero and the Home health tile each say.
-  const counts = async (pg) => {
-    const h = await head(pg);
-    const sl = await sub(pg);
+  // The hero counts problems only ("1 problem"), else "Degraded"; the Home health tile counts each kind.
+  for (const [q, hero, value, sub] of [
+    ["variant=cantcheck", "Degraded", "6 of 9 OK", /3 can't check$/],
+    ["variant=cantcheck-problem", "1 problem", "1 problem", /3 can't check$/],
+    ["variant=cantcheck-warn", "Degraded", "1 needs attention", /3 can't check$/],
+    ["variant=allok&host=disk", "Degraded", "1 needs attention", /^9 watches$/],
+  ]) {
+    const pg = await open(q);
     const kv = await text(kpi(pg, "Home health").locator(".k-value"));
     const ks = await text(kpi(pg, "Home health").locator(".k-sub"));
-    const plus = /\+(\d+) can't check/.exec(h);
-    const heroCant = plus ? Number(plus[1]) + 1 : /can't check$/.test(h) ? 1 : Number(/(\d+) can't check/.exec(sl)?.[1] ?? 0);
-    const tileCant = Number(/(\d+) can't check/.exec(ks)?.[1] ?? 0);
-    const heroProblems = Number(/^(\d+) problems?/.exec(h)?.[1] ?? 0) + (/Also needs attention: Device health/.test(sl) ? 1 : 0);
-    // 0.7.1 (owner): the tile's word is the hero's ("1 problem", "2 need attention"), the host included in it.
-    const tileHost = /Host: /.test(ks) ? 1 : 0;
-    const tileProblems = Number(/^(\d+) (?:problems?|needs? attention)$/.exec(kv)?.[1] ?? 0) + Number(/(\d+) needs? attention/.exec(ks)?.[1] ?? 0) - tileHost;
-    const heroHost = /Disk \d+% full/.test(`${h} ${sl}`) ? 1 : 0;
-    return { heroCant, tileCant, heroProblems, tileProblems, heroHost, tileHost, h, sl, kv, ks };
-  };
-  for (const q of ["variant=cantcheck", "variant=cantcheck-problem", "variant=cantcheck-warn", "variant=allok&host=disk"]) {
-    const pg = await open(q);
-    const c = await counts(pg);
-    check(`${q}: the hero and Home health count the same (can't check ${c.tileCant}, problems ${c.tileProblems}, host ${c.tileHost})`, c.heroCant === c.tileCant && c.heroProblems === c.tileProblems && c.heroHost === c.tileHost, JSON.stringify(c));
+    check(`${q}: the hero '${hero}', Home health '${value}'`, (await head(pg)) === hero && kv === value && sub.test(ks), `${await head(pg)} | ${kv} | ${ks}`);
     await pg.close();
   }
-  // Ignored for good: one fewer on both.
+  // Ignored for good: one fewer on the tile; the hero still Degraded.
   const pg = await open("variant=cantcheck");
   const row = card(pg, 2).locator("li.cant-row");
   await row.getByRole("button", { name: "Ignore: Garage freezer temperature" }).click();
   await pg.waitForTimeout(250);
   await row.locator("watchfor-ignore").last().getByRole("menuitem", { name: /For good/ }).click();
   await pg.waitForTimeout(1100);
-  const c = await counts(pg);
-  check("ignored for good: both count one fewer (2 can't check)", c.heroCant === 2 && c.tileCant === 2, JSON.stringify(c));
+  const ks = await text(kpi(pg, "Home health").locator(".k-sub"));
+  check("ignored for good: the tile counts one fewer (2 can't check), the hero still Degraded", /\b2 can't check\b/.test(ks) && (await head(pg)) === "Degraded", `${await head(pg)} | ${ks}`);
   await pg.close();
 }
 
@@ -303,15 +293,10 @@ for (const [q, why] of [
   // How many things each says: the hero (its number, "Also needs attention: …" items, can't check), the Needs
   // attention badge, and the tiles (Home health's problems, can't check and host; the Monitors tile's down and
   // "need attention").
+  // 0.7.3 (owner, variant A1): the hero says problems only ("1 problem" beside a list of 5 is fine), else "Degraded";
+  // never "All good" while the badge counts something.
   const things = async (pg) => {
-    const h = await head(pg);
-    const sl = await sub(pg);
-    const lead = /^(\d+) (?:problems?|needs? attention)\b/.exec(h);
-    const plus = /\+(\d+) can't check/.exec(h);
-    const heroCant = plus ? Number(plus[1]) + 1 : /can't check$/.test(h) ? 1 : Number(/(\d+) can't check/.exec(sl)?.[1] ?? 0);
-    const single = !lead && !/can't check/.test(h) && !/^All (good|clear)/.test(h) && h.length > 0 ? 1 : 0;
-    const also = (/Also needs attention: (.*)$/.exec(sl)?.[1] ?? "").split(" — ").length - 1;
-    const hero = (lead ? Number(lead[1]) : single) + also + heroCant;
+    const hero = await head(pg);
     const badge = Number((await text(card(pg, 2).locator(".att-panel .ph .count, .att-panel .count").first()).catch(() => "0")) || 0);
     const hv = await text(kpi(pg, "Home health").locator(".k-value"));
     const hsub = await text(kpi(pg, "Home health").locator(".k-sub"));
@@ -325,22 +310,22 @@ for (const [q, why] of [
       Number(/(\d+) can't check/.exec(hsub)?.[1] ?? 0) +
       Number(/^(\d+) down$/.exec(mv)?.[1] ?? 0) +
       Number(/(\d+) needs? attention/.exec(`${mv} · ${ms}`)?.[1] ?? 0); // the value when nothing is down, else the line
-    return { hero, badge, tiles, h, sl, hv, hsub, mv, ms };
+    return { hero, badge, tiles, hv, hsub, mv, ms };
   };
   const scenarios = [
-    ["variant=homeinc", 2], // hero-several: Device health, Shop (its certificate once)
-    ["variant=homeinc-open", 2],
-    ["variant=unack", 2],
-    ["variant=&certonly=1", 2], // the certificate monitor alone: its own row, counted
-    ["variant=cantcheck", 3],
-    ["variant=cantcheck-problem", 5],
-    ["variant=cantcheck-warn", 4],
-    ["variant=allok&host=disk", 1],
+    ["variant=homeinc", 2, "Degraded"], // Device health, Shop (its certificate once)
+    ["variant=homeinc-open", 2, "Degraded"],
+    ["variant=unack", 2, "Degraded"],
+    ["variant=&certonly=1", 2, "Degraded"], // the certificate monitor alone: its own row, counted
+    ["variant=cantcheck", 3, "Degraded"],
+    ["variant=cantcheck-problem", 5, "1 problem"],
+    ["variant=cantcheck-warn", 4, "Degraded"],
+    ["variant=allok&host=disk", 1, "Degraded"],
   ];
-  for (const [q, n] of scenarios) {
+  for (const [q, n, hero] of scenarios) {
     const pg = await open(q);
     const c = await things(pg);
-    check(`${q}: hero, badge and tiles all count ${n}`, c.hero === n && c.badge === n && c.tiles === n, JSON.stringify(c));
+    check(`${q}: badge and tiles count ${n}, the hero says '${hero}'`, c.hero === hero && c.badge === n && c.tiles === n, JSON.stringify(c));
     await pg.close();
   }
   // Folded, never lost: the certificate monitor is one row with its site, and still has its dialog under Monitors.
@@ -387,11 +372,8 @@ for (const [q, why] of [
 {
   // Everything fine but a certificate in 21 days (the many-items home, 2560 wide): a calm amber dot, and the
   // headline says what is coming up, never "All good". A home with nothing coming up: green, "All good".
-  const WANT = {
-    en: /^1 thing coming up: shop\.maplestreet\.studio — certificate expires in 21 days$/,
-    lt: /^1 dalykas artėja: shop\.maplestreet\.studio certificate — sertifikatas baigiasi po 21 dienos$/,
-    de: /^1 Sache steht an: shop\.maplestreet\.studio certificate — Zertifikat läuft in 21 Tagen ab$/,
-  };
+  // 0.7.3 (owner, variant A1): a certificate soon is a warning: "Degraded" (the Expiring tile says the days).
+  const WANT = { en: /^Degraded$/, lt: /^Veikia su trikdžiais$/, de: /^Eingeschränkt$/ };
   for (const [lang, want] of Object.entries(WANT)) {
     const pg = await open(`variant=allclear-many&lang=${lang}`, { width: 2560, height: 1400 });
     const h = await head(pg);

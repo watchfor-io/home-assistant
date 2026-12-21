@@ -131,8 +131,9 @@ for (const lang of ["en", "lt", "de"]) {
 // the hero's word, amber ("1 needs attention · Host: Disk 92% full — over your 90% limit"), also for a host that is only local
 // information (not one of the home's checks in WatchFor), and its section header the same colour.
 for (const [kind, lang, word, host] of [
-  ["disk-local", "en", "1 needs attention", "Host: Disk 92% full — over your 90% limit"],
-  ["disk", "en", "1 needs attention", "Host: Disk 92% full — over your 90% limit"],
+  // 0.7.3 (owner, variant A1): the tile counts, never names ("9 watches"); the disk is in Needs attention.
+  ["disk-local", "en", "1 needs attention", "8 watches"],
+  ["disk", "en", "1 needs attention", "9 watches"],
   ["disk-local", "lt", null, null],
 ]) {
   const pg = await open(`view=v2&scenario=owner&variant=allok&host=${kind}&lang=${lang}`);
@@ -143,7 +144,7 @@ for (const [kind, lang, word, host] of [
   const sub = ((await tile.locator(".k-sub").textContent()) ?? "").trim();
   const cls = (await tile.getAttribute("class")) ?? "";
   const sw = lang === "lt" ? "Viskas gerai" : "All OK";
-  check(`${lang}/${kind}: the headline names the disk`, /Disk 92%|Diskas|disko|92 %/i.test(head), head);
+  check(`${lang}/${kind}: the headline a status, never the disk (0.7.3)`, /(Degraded|Veikia su trikdžiais)$/.test(head) && !/Disk 92%|Diskas|disko|92 %/i.test(head), head);
   check(
     `${lang}/${kind}: Home health says the hero's word in amber, never '${sw}'`,
     value !== sw && (word ? value === word && sub === host : /\d/.test(value)) && cls.includes("tone-warning") && (await tile.locator("svg.okmark").count()) === 0,
@@ -166,7 +167,8 @@ for (const [lang, notSeen, held, english] of [
   const top = pg.locator("watchfor-panel-card").first();
   const head = ((await top.locator(".headline").textContent()) ?? "").replace(/\s+/g, " ").trim();
   const row = ((await pg.locator("watchfor-panel-card").nth(2).locator(".att-panel li.att-row").first().textContent()) ?? "").replace(/\s+/g, " ").trim();
-  check(`${lang}: not in Home Assistant right now, in the user's words (hero and Needs attention)`, head.includes(notSeen) && row.includes(notSeen) && !(english && (english.test(head) || english.test(row))), `${head} | ${row.slice(0, 160)}`);
+  // 0.7.3 (owner, variant A1): the hero a status, never the name; Needs attention says it.
+  check(`${lang}: not in Home Assistant right now, in the user's words (Needs attention; the hero names nothing)`, !head.includes("Freezer") && row.includes(notSeen) && !(english && (english.test(head) || english.test(row))), `${head} | ${row.slice(0, 160)}`);
   // Its dialog says it the same way.
   await pg.locator("watchfor-panel-card").nth(2).locator(`button.wtile[data-watch="${statusId("freezer")}"]`).click();
   await pg.waitForTimeout(500);
@@ -176,7 +178,7 @@ for (const [lang, notSeen, held, english] of [
   const hp = await open(`view=v2&scenario=owner&variant=cantcheck-held&lang=${lang}`);
   const hhead = ((await hp.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "").replace(/\s+/g, " ").trim();
   const tile = ((await hp.locator("watchfor-panel-card").nth(2).locator(`button.wtile[data-watch="${statusId("water")}"] .ws`).textContent()) ?? "").replace(/\s+/g, " ").trim();
-  check(`${lang}: a held alarm in Home Assistant's own word for the user ('${held}')`, hhead.toLowerCase().includes(held) && tile.toLowerCase().includes(held) && !(english && (english.test(hhead) || english.test(tile))), `${hhead} | ${tile}`);
+  check(`${lang}: a held alarm in Home Assistant's own word for the user ('${held}'; the hero counts it)`, !hhead.toLowerCase().includes(held) && tile.toLowerCase().includes(held) && !(english && (english.test(hhead) || english.test(tile))), `${hhead} | ${tile}`);
   await hp.close();
 }
 
@@ -238,7 +240,11 @@ for (const [lang, noReport, allUp] of [
   const pg = await open(`view=v2&scenario=owner&qa8=1&lang=${lang}`);
   const hero = pg.locator("watchfor-panel-card").first();
   const head = (await hero.locator(".hl").first().textContent() ?? "").replace(/\s+/g, " ").trim();
-  if (lang === "en") check("qa8/en: the hero never cuts a name ending in a status word ('qa071 down — Down')", /qa071 down — Down/.test(head) && /qa071 up — Down/.test(head), head);
+  // 0.7.3 (owner, variant A1): the hero counts ("2 problems"), never names; the names stay whole in Needs attention.
+  if (lang === "en") {
+    const rows = (await pg.locator("watchfor-panel-card").locator(".att-panel li.att-row .att-name").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
+    check("qa8/en: the hero counts ('2 problems'), the names whole in Needs attention ('qa071 down', 'qa071 up')", /2 problems/.test(head) && !/qa071/.test(head) && rows.includes("qa071 down") && rows.includes("qa071 up"), `${head} | ${rows.join(" / ")}`);
+  }
   const mons = pg.locator("watchfor-panel-card").filter({ has: pg.locator("ul.mgrid") }).first();
   const tile = mons.locator("button.mtile", { hasText: "qa071 cert" });
   const meta = await tx(tile.locator(".mt-meta"));
@@ -315,7 +321,8 @@ for (const lang of ["en", "lt", "de"]) {
     };
   });
   const said = "eBike lock: open";
-  check(`names/${lang}: the hero says the sensor's name as written`, got.hero.includes(said), got.hero);
+  // 0.7.3 (owner, variant A1): the hero names nothing; the name as written is on its row, incident and tile.
+  check(`names/${lang}: the hero names nothing`, !got.hero.includes("Bike"), got.hero);
   check(`names/${lang}: …its Needs attention row`, got.row.startsWith(said), got.row);
   check(`names/${lang}: …its incident's row`, got.why.length > 0 && got.why.every((w) => w.startsWith(said)), JSON.stringify(got.why));
   check(`names/${lang}: …its tile`, got.tile.startsWith(said), got.tile);
@@ -332,7 +339,10 @@ const BACKUP_WORDS = {
   lt: { not_set_up: "automatinės atsarginės kopijos neįjungtos", never: "dar nėra nė vienos kopijos", failed: "paskutinė kopija nepavyko", too_old: "paskutinė kopija prieš 3 d." },
   de: { not_set_up: "automatische Backups nicht eingerichtet", never: "noch kein Backup", failed: "letztes Backup fehlgeschlagen", too_old: "letztes Backup vor 3 Tagen" },
 };
-const COUNT_ONLY = /needs? attention|Reikia dėmesio|zu beachten/i;
+const COUNT_ONLY = /needs? attention|reikia dėmesio|zu beachten/i;
+// 0.7.3 (owner, variant A1): the hero says a status and a count, never names; the words live in Needs attention.
+const DEGRADED = { en: "Degraded", lt: "Veikia su trikdžiais", de: "Eingeschränkt" };
+const heroWord = (hero, lang) => hero.replace(/^[^:]+: /, "");
 const backupSurfaces = (pg) =>
   pg.evaluate(() => {
     const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
@@ -358,20 +368,20 @@ for (const lang of ["en", "lt", "de"]) {
     const got = await backupSurfaces(pg);
     const upper = words.charAt(0).toLocaleUpperCase(lang) + words.slice(1);
     const line = `${got.name} — ${words}`;
-    check(`backup/${lang}/${code}: the hero says why ('${line}')`, !!got.name && got.hero.includes(line), got.hero);
-    check(`backup/${lang}/${code}: …the Home health tile the same words`, got.kpiSub === line, `${got.kpiValue} | ${got.kpiSub}`);
+    check(`backup/${lang}/${code}: the hero a status only ('${DEGRADED[lang]}'), never '${line}'`, !!got.name && heroWord(got.hero, lang) === DEGRADED[lang] && !got.hero.includes(words), got.hero);
+    check(`backup/${lang}/${code}: …the Home health tile counts, never names`, !got.kpiSub.includes(words) && !got.kpiSub.includes(got.name), `${got.kpiValue} | ${got.kpiSub}`);
     check(`backup/${lang}/${code}: …its Needs attention row`, got.row === upper, got.row);
     check(`backup/${lang}/${code}: …its incident's row`, got.why.length === 1 && got.why[0] === upper, JSON.stringify(got.why));
     check(`backup/${lang}/${code}: …its own tile`, got.tile === upper, got.tile);
-    check(`backup/${lang}/${code}: …never only a count ("1 needs attention")`, ![got.hero, got.kpiSub, got.row, ...got.why, got.tile].some((x) => COUNT_ONLY.test(x.replace(/^[^:]*: /, ""))), JSON.stringify(got));
+    check(`backup/${lang}/${code}: …never only a count ("1 needs attention") where it is named`, ![got.row, ...got.why, got.tile].some((x) => COUNT_ONLY.test(x.replace(/^[^:]*: /, ""))), JSON.stringify(got));
     await pg.close();
   }
 }
-// The Home health tile under "2 need attention" named only the first ("Backups — 1 needs attention", on two lines):
-// now both, by name ("Device health · Backups"), each name whole on its line, at 1440 px.
+// The Home health tile under "2 need attention": 0.7.3 (owner, variant A1) counts only ("9 watches"), never names, on one
+// line, nothing cut, the count kept with its words (lt "(2)" wrapped alone) at 1440 px.
 for (const [lang, two] of [
   ["en", "2 need attention"],
-  ["lt", "Reikia dėmesio (2)"],
+  ["lt", "2 reikia dėmesio"],
   ["de", "2 zu beachten"],
 ]) {
   const pg = await open(`view=v2&scenario=owner&backup=not_set_up&lang=${lang}`);
@@ -384,6 +394,10 @@ for (const [lang, two] of [
     const failing = roots.flatMap((r) => [...r.querySelectorAll(".wtile")]).filter((x) => /tone-(warning|error)/.test(x.className)).map((x) => txt(x.querySelector(".wn")));
     return {
       value: txt(kpi?.querySelector(".k-value")),
+      valueLines: (() => {
+        const v = kpi?.querySelector(".k-value");
+        return v ? Math.round(v.getBoundingClientRect().height / parseFloat(getComputedStyle(v).lineHeight)) : 0;
+      })(),
       sub: txt(sub),
       failing,
       // Each part on one line (never "Device / health"), the line inside the tile (never cut).
@@ -391,10 +405,8 @@ for (const [lang, two] of [
       fits: !!sub && sub.scrollWidth <= sub.clientWidth + 1 && kpi.scrollWidth <= kpi.clientWidth + 1,
     };
   });
-  const names = got.sub.split(" · ");
-  check(`tile-two/${lang}: '${two}' names both ('${got.sub}')`, got.value === two && names.length === 2 && names.every((n) => got.failing.includes(n)) && new Set(names).size === 2, JSON.stringify(got));
-  check(`tile-two/${lang}: …short: their names, no phrase or count`, !/ — /.test(got.sub) && !COUNT_ONLY.test(got.sub), got.sub);
-  check(`tile-two/${lang}: …each name whole on its line, nothing cut`, got.parts.length === 2 && got.parts.every((p) => p.lines === 1) && got.fits, JSON.stringify(got.parts));
+  check(`tile-two/${lang}: '${two}', its line a count, no names ('${got.sub}')`, got.value === two && /^\d+ \S+$/.test(got.sub) && got.failing.length === 2 && !got.failing.some((n) => got.sub.includes(n)), JSON.stringify(got));
+  check(`tile-two/${lang}: …the value on one line, its line on one line, nothing cut`, got.valueLines === 1 && got.parts.every((p) => p.lines === 1) && got.fits, JSON.stringify(got));
   await pg.close();
 }
 
@@ -460,19 +472,21 @@ for (const lang of ["en", "lt", "de"]) {
     const timed = code !== "repair";
     // Since when: a time, with its date when that was another day (just after midnight: "since Dec 19, 23:20").
     const long = new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${timed ? ` ${ZIGBEE_WORDS[lang].since} (?:\\S+ ){0,2}\\d{1,2}:\\d{2}` : "$"}`);
-    const after = got.hero.split(`${got.name} — `)[1]?.replace(/ \([^)]*\)$/, "") ?? "";
-    check(`zigbee/${lang}/${code}: the hero says why${timed ? ", with since when" : ""} ('${words}${timed ? ` ${ZIGBEE_WORDS[lang].since} …` : ""}')`, !!got.name && long.test(after), got.hero);
-    check(`zigbee/${lang}/${code}: …its incident's row and its own tile: the hero's words`, got.why.length === 1 && got.why[0] === after && got.tile === after, JSON.stringify(got));
+    // 0.7.3 (owner, variant A1): its own tile says why (the hero a status only).
+    const after = got.tile;
+    check(`zigbee/${lang}/${code}: its tile says why${timed ? ", with since when" : ""} ('${words}${timed ? ` ${ZIGBEE_WORDS[lang].since} …` : ""}')`, !!got.name && long.test(after), got.tile);
+    check(`zigbee/${lang}/${code}: …the hero a status only ('${DEGRADED[lang]}')`, heroWord(got.hero, lang) === DEGRADED[lang] && !got.hero.includes("Zigbee") && !got.hero.includes("ZHA"), got.hero);
+    check(`zigbee/${lang}/${code}: …its incident's row: the tile's words`, got.why.length === 1 && got.why[0] === after, JSON.stringify(got));
     // 0.7.2 QA final: its Needs attention row says them once, its time in the row's own "since" column (never "…
     // offline since 08:18   since 08:18").
     const at = timed ? after.slice(words.length + 1) : "";
     check(
-      `zigbee/${lang}/${code}: …its Needs attention row: the hero's words${timed ? `, its time in the row's column ('${at}')` : ""}`,
+      `zigbee/${lang}/${code}: …its Needs attention row: the tile's words${timed ? `, its time in the row's column ('${at}')` : ""}`,
       timed ? got.row === words && got.rowSince.toLowerCase() === at.toLowerCase() : got.row === after,
       JSON.stringify(got),
     );
-    check(`zigbee/${lang}/${code}: …the Home health tile the same words without the time`, got.kpiSub === `${got.name} — ${words}`, got.kpiSub);
-    check(`zigbee/${lang}/${code}: …never only a count`, ![after, got.kpiSub, got.row, got.tile].some((x) => COUNT_ONLY.test(x)), JSON.stringify(got));
+    check(`zigbee/${lang}/${code}: …the Home health tile counts, never names`, !got.kpiSub.includes(words) && !got.kpiSub.includes(got.name), got.kpiSub);
+    check(`zigbee/${lang}/${code}: …never only a count where it is named`, ![after, got.row, got.tile].some((x) => COUNT_ONLY.test(x)), JSON.stringify(got));
     await pg.close();
   }
 }
@@ -512,69 +526,40 @@ for (const [lang, want] of Object.entries(ADVICE)) {
     await pg.close();
   }
 }
-// QA 0.7.1 batch 10 (stage): the hero said "1 open incidents, not acknowledged" (and "3 open incidents" beside three
-// items that each said "(incident open)"). It counts only those it doesn't name: "1 other open incident".
-for (const [lang, other] of [
-  ["en", "1 other open incident, not acknowledged"],
-  ["lt", "dar 1 atviras incidentas, neperimtas"],
-  ["de", "1 weiterer offener Vorfall, nicht quittiert"],
-]) {
-  const subline = async (q) => {
-    const pg = await open(`view=v2&scenario=owner&variant=allok&${q}&lang=${lang}`);
-    const top = pg.locator("watchfor-panel-card").first();
-    const sub = ((await top.locator(".subline").count()) ? ((await top.locator(".subline").textContent()) ?? "") : "").replace(/\s+/g, " ").trim();
-    const head = ((await top.locator(".headline").textContent()) ?? "").replace(/\s+/g, " ").trim();
-    await pg.close();
-    return `${head} | ${sub}`;
-  };
-  // Two named with their incidents, one more (a warning) on a monitor the dashboard doesn't show.
-  const two = await subline("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=warning");
-  check(`incidents/${lang}: several named, one more not: '${other}'`, two.endsWith(` · ${other}`), two);
-  // One named with its incident, one more not.
-  const one = await subline("backup=never&backupinc=1&foreigninc=warning");
-  check(`incidents/${lang}: one named, one more not: '${other}'`, one.endsWith(other), one);
-  // Every incident named in the hero: no count after them (it said "2 open incidents").
-  const none = await subline("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1");
-  check(`incidents/${lang}: every one named: no count of open incidents`, !/\b\d+ (other )?open incidents?\b|atvir\S* incident|offene Vorfälle|offener Vorfall/.test(none.split(" | ")[1] ?? ""), none);
-}
-
-// QA 0.7.1 batch 10 (owner rule: the dot and the words never contradict). A critical incident nobody is on, on a monitor
-// this dashboard doesn't show, turned the dot red while the words named only warnings ("Problem: 2 need attention").
-// The hero leads with it as a critical item named ("1 problem: <title> — <why> (incident open)"); the warnings after it
-// ("Also needs attention"), never counted again as "1 other open incident".
-const LEAD = {
-  en: { head: "1 problem: Payments API: Down — HTTP 503 from 3 locations (incident open)", also: "Also needs attention: ", other: "1 other open incident, not acknowledged", said: "Problem" },
-  lt: { head: "1 problema: Payments API: Down — HTTP 503 from 3 locations (incidentas atviras)", also: "Taip pat reikia dėmesio: ", other: "dar 1 atviras incidentas, neperimtas", said: "Problema" },
-  de: { head: "1 Problem: Payments API: Down – HTTP 503 from 3 locations (Vorfall offen)", also: "Ebenfalls zu beachten: ", other: "1 weiterer offener Vorfall, nicht quittiert", said: "Problem" },
+// 0.7.3 (owner, variant A1): the hero counts problems (broken things and critical incidents, acknowledged or not, shown
+// or not), else "Degraded"; nothing under it. The dot and the words never contradict: red with a problem nobody is on.
+const PROBLEMS = {
+  en: { one: "1 problem", two: "2 problems", said: "Problem" },
+  lt: { one: "1 problema", two: "2 problemos", said: "Problema" },
+  de: { one: "1 Problem", two: "2 Probleme", said: "Problem" },
 };
-for (const [lang, want] of Object.entries(LEAD)) {
+for (const [lang, want] of Object.entries(PROBLEMS)) {
   const hero = async (q) => {
     const pg = await open(`view=v2&scenario=owner&${q.includes("variant=") ? "" : "variant=allok&"}${q}&lang=${lang}`);
     const top = pg.locator("watchfor-panel-card").first();
     const flat = (s) => (s ?? "").replace(/\s+/g, " ").trim();
     const said = flat(await top.locator(".headline .visually-hidden").textContent()).replace(/:$/, "");
     const head = flat(await top.locator(".headline").textContent()).slice(said.length + 1).trim();
-    const sub = (await top.locator(".subline").count()) ? flat(await top.locator(".subline").textContent()) : "";
+    const sub = await top.locator(".subline").count();
     const dot = (await top.locator(".pulse").first().getAttribute("class")) ?? "";
     const block = (await top.locator(".headline-block").getAttribute("class")) ?? "";
     await pg.close();
     return { said, head, sub, red: /\bs-problem\b/.test(dot) && /\btone-error\b/.test(block), dot: `${dot} | ${block}` };
   };
+  // Warnings with their incidents, and one more (a warning) on a monitor the dashboard doesn't show: Degraded.
+  for (const q of ["backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=warning", "backup=never&backupinc=1&foreigninc=warning", "backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1"]) {
+    const h = await hero(q);
+    check(`incidents/${lang}/${q}: warnings only: '${DEGRADED[lang]}', nothing under it`, h.head === DEGRADED[lang] && h.sub === 0 && !h.red, `${h.dot} | ${h.head}`);
+  }
   const one = await hero("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=1");
-  check(`lead/${lang}: warnings + a critical incident not shown: the dot red`, one.red, one.dot);
-  check(`lead/${lang}: …and the headline starts with '${want.head.split(":")[0]}' ('${want.head}')`, one.head === want.head && one.head.startsWith(want.head.split(":")[0]), `${one.said}: ${one.head}`);
-  check(`lead/${lang}: …the dot's word says it too ('${want.said}')`, one.said === want.said, one.said);
-  check(`lead/${lang}: …the warnings after it ('${want.also}…'), every one with its incident's state`, one.sub.startsWith(want.also) && one.sub.split(" · ").length >= 2, one.sub);
-  check(`lead/${lang}: …never counted again ('other open incident')`, !one.sub.includes(want.other) && !/\b\d+ (other )?open incidents?\b|atvir\S* incident|offene Vorfälle|offener Vorfall/.test(one.sub), one.sub);
-  // Two critical ones not shown: the newest leads, the older counted.
+  check(`lead/${lang}: warnings + a critical incident not shown: red, '${want.one}', the dot's word '${want.said}'`, one.red && one.head === want.one && one.said === want.said && one.sub === 0, `${one.dot} | ${one.said}: ${one.head}`);
   const two = await hero("backup=failed&backupinc=1&foreigninc=2");
-  check(`lead/${lang}: two critical not shown: the newest leads, the older counted ('${want.other}')`, two.red && two.head === want.head && two.sub.endsWith(` · ${want.other}`), `${two.dot} | ${two.head} | ${two.sub}`);
-  // Acknowledged: someone is on it, the dot isn't red because of it; the warnings lead, it is counted after them.
+  check(`lead/${lang}: two critical not shown: '${want.two}'`, two.red && two.head === want.two, `${two.dot} | ${two.head}`);
+  // Acknowledged: counted (it is still a problem), the dot not red because of it (someone is on it).
   const acked = await hero("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=acked");
-  check(`lead/${lang}: acknowledged: amber, the warnings lead, never '1 problem'`, !acked.red && /\bs-warning\b/.test(acked.dot) && !acked.head.startsWith(want.head.split(":")[0]), `${acked.dot} | ${acked.head} | ${acked.sub}`);
-  // A shown critical item leads as before, the incident not shown counted after it.
+  check(`lead/${lang}: acknowledged: '${want.one}', never red`, !acked.red && acked.head === want.one, `${acked.dot} | ${acked.head}`);
   const shown = await hero("variant=severity-one-leak&foreigninc=1");
-  check(`lead/${lang}: a shown critical item still leads ('Water')`, shown.red && shown.head.startsWith(want.head.split(":")[0]) && !shown.head.includes("Payments API"), `${shown.head} | ${shown.sub}`);
+  check(`lead/${lang}: a shown critical item and one not shown: '${want.two}', no names`, shown.red && shown.head === want.two && !/Water|Payments/.test(shown.head), `${shown.head}`);
 }
 
 // QA 0.7.1 (rc, P2-A): the watch's dialog printed the state code on its row ("too_old", "no_entity"), untranslated.

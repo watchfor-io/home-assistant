@@ -155,6 +155,17 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
   };
 }
 
+/**
+ * 0.7.3 (owner, variant A1): an open critical incident on it, acknowledged or not: a problem the hero counts (the
+ * dot says whether someone is on it).
+ */
+export function hasCriticalIncident(base: Pick<Base, "incidents">, i: Item): boolean {
+  const rows = base.incidents.filter((r) => r.source?.key === i.key);
+  if (rows.length) return rows.some((r) => isCritical(r.severity));
+  const inc = itemIncident(i);
+  return !!inc && isCritical(inc.severity);
+}
+
 export function collectIncidents(payload: StatusPayload, items: Item[], entryId?: string): IncidentRow[] {
   const byMonitor = new Map<string, Item>();
   // 0.7: a watch's incidents are on the home's monitor, found by rule name.

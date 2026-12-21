@@ -1054,7 +1054,8 @@ const lt: Strings = {
   paused: (n) => `pristabdyta: ${n}`,
   pending: (n) => `laukia pirmos patikros: ${n}`,
   problems: (n) => `${n} ${plural("lt", n, { one: "problema", few: "problemos", other: "problemų" })}`,
-  needAttention: (n) => `Reikia dėmesio (${n})`,
+  // 0.7.3 (owner: nothing orphaned): the number first, as in the other languages; "(1)" wrapped alone on a tile.
+  needAttention: (n) => `${n} reikia dėmesio`,
   incidentsOpen: (n, acked) => {
     const base = `${n} ${plural("lt", n, { one: "atviras incidentas", few: "atviri incidentai", other: "atvirų incidentų" })}`;
     if (!acked) return base;

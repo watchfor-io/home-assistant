@@ -75,6 +75,8 @@ export interface HeroWords {
   domainIn(days: number): string;
   /** 0.7.1: things coming up (an amber dot, nothing needs attention yet): "1 thing coming up". */
   comingUp(n: number): string;
+  /** 0.7.3 (owner, variant A1): the hero when only warnings need attention, no number ("Degraded"). */
+  degraded: string;
   /** QA 3, an incident's row: "opened 1 h ago · lasted 59 min" ("· open for 59 min" while open). */
   opened(when: string): string;
   lasted(duration: string): string;
@@ -88,6 +90,7 @@ const LANGS: Record<string, HeroWords> = {
     certIn: (n) => (n <= 0 ? "certificate expired" : `certificate expires in ${n} ${plural("en", n, { one: "day", other: "days" })}`),
     domainIn: (n) => (n <= 0 ? "domain expired" : `domain expires in ${n} ${plural("en", n, { one: "day", other: "days" })}`),
     comingUp: (n) => `${n} ${plural("en", n, { one: "thing", other: "things" })} coming up`,
+    degraded: "Degraded",
     opened: (when) => `opened ${when}`,
     lasted: (duration) => `lasted ${duration}`,
     openFor: (duration) => `open for ${duration}`,
@@ -98,6 +101,7 @@ const LANGS: Record<string, HeroWords> = {
     certIn: (n) => (n <= 0 ? "sertifikatas nebegalioja" : `sertifikatas baigiasi po ${n} ${plural("lt", n, { one: "dienos", few: "dienų", other: "dienų" })}`),
     domainIn: (n) => (n <= 0 ? "domenas nebegalioja" : `domenas baigiasi po ${n} ${plural("lt", n, { one: "dienos", few: "dienų", other: "dienų" })}`),
     comingUp: (n) => `${n} ${plural("lt", n, { one: "dalykas artėja", few: "dalykai artėja", other: "dalykų artėja" })}`,
+    degraded: "Veikia su trikdžiais",
     opened: (when) => `atidarytas ${when}`,
     lasted: (duration) => `truko ${duration}`,
     openFor: (duration) => `atidarytas jau ${duration}`,
@@ -108,6 +112,7 @@ const LANGS: Record<string, HeroWords> = {
     certIn: (n) => (n <= 0 ? "Zertifikat abgelaufen" : `Zertifikat läuft in ${n} ${plural("de", n, { one: "Tag", other: "Tagen" })} ab`),
     domainIn: (n) => (n <= 0 ? "Domain abgelaufen" : `Domain läuft in ${n} ${plural("de", n, { one: "Tag", other: "Tagen" })} ab`),
     comingUp: (n) => `${n} ${plural("de", n, { one: "Sache steht", other: "Sachen stehen" })} an`,
+    degraded: "Eingeschränkt",
     opened: (when) => `geöffnet ${when}`,
     lasted: (duration) => `dauerte ${duration}`,
     openFor: (duration) => `seit ${duration} offen`,
@@ -118,6 +123,7 @@ const LANGS: Record<string, HeroWords> = {
     certIn: (n) => (n <= 0 ? "certificaat verlopen" : `certificaat verloopt over ${n} ${plural("nl", n, { one: "dag", other: "dagen" })}`),
     domainIn: (n) => (n <= 0 ? "domein verlopen" : `domein verloopt over ${n} ${plural("nl", n, { one: "dag", other: "dagen" })}`),
     comingUp: (n) => `${n} ${plural("nl", n, { one: "ding komt", other: "dingen komen" })} eraan`,
+    degraded: "Werkt met storingen",
     opened: (when) => `geopend ${when}`,
     lasted: (duration) => `duurde ${duration}`,
     openFor: (duration) => `al ${duration} open`,
@@ -128,6 +134,7 @@ const LANGS: Record<string, HeroWords> = {
     certIn: (n) => (n <= 0 ? "certificat expiré" : `le certificat expire dans ${n} ${plural("fr", n, { one: "jour", other: "jours" })}`),
     domainIn: (n) => (n <= 0 ? "domaine expiré" : `le domaine expire dans ${n} ${plural("fr", n, { one: "jour", other: "jours" })}`),
     comingUp: (n) => `${n} ${plural("fr", n, { one: "échéance", other: "échéances" })} à venir`,
+    degraded: "Dégradé",
     opened: (when) => `ouvert ${when}`,
     lasted: (duration) => `a duré ${duration}`,
     openFor: (duration) => `ouvert depuis ${duration}`,
@@ -138,6 +145,7 @@ const LANGS: Record<string, HeroWords> = {
     certIn: (n) => (n <= 0 ? "certyfikat wygasł" : `certyfikat wygasa za ${n} ${plural("pl", n, { one: "dzień", few: "dni", other: "dni" })}`),
     domainIn: (n) => (n <= 0 ? "domena wygasła" : `domena wygasa za ${n} ${plural("pl", n, { one: "dzień", few: "dni", other: "dni" })}`),
     comingUp: (n) => `${n} ${plural("pl", n, { one: "rzecz", few: "rzeczy", many: "rzeczy", other: "rzeczy" })} wkrótce`,
+    degraded: "Działa z zakłóceniami",
     opened: (when) => `otwarty ${when}`,
     lasted: (duration) => `trwał ${duration}`,
     openFor: (duration) => `otwarty od ${duration}`,
@@ -148,6 +156,7 @@ const LANGS: Record<string, HeroWords> = {
     certIn: (n) => (n <= 0 ? "certificado caducado" : `el certificado caduca en ${n} ${plural("es", n, { one: "día", other: "días" })}`),
     domainIn: (n) => (n <= 0 ? "dominio caducado" : `el dominio caduca en ${n} ${plural("es", n, { one: "día", other: "días" })}`),
     comingUp: (n) => `${n} ${plural("es", n, { one: "cosa próxima", other: "cosas próximas" })}`,
+    degraded: "Degradado",
     opened: (when) => `abierto ${when}`,
     lasted: (duration) => `duró ${duration}`,
     openFor: (duration) => `abierto desde hace ${duration}`,
@@ -158,6 +167,7 @@ const LANGS: Record<string, HeroWords> = {
     certIn: (n) => (n <= 0 ? "certificado expirado" : `o certificado expira em ${n} ${plural("pt", n, { one: "dia", other: "dias" })}`),
     domainIn: (n) => (n <= 0 ? "domínio expirado" : `o domínio expira em ${n} ${plural("pt", n, { one: "dia", other: "dias" })}`),
     comingUp: (n) => `${n} ${plural("pt", n, { one: "coisa a chegar", other: "coisas a chegar" })}`,
+    degraded: "Degradado",
     opened: (when) => `aberto ${when}`,
     lasted: (duration) => `durou ${duration}`,
     openFor: (duration) => `aberto há ${duration}`,
@@ -168,6 +178,7 @@ const LANGS: Record<string, HeroWords> = {
     certIn: (n) => (n <= 0 ? "certificado expirado" : `o certificado expira em ${n} ${plural("pt-BR", n, { one: "dia", other: "dias" })}`),
     domainIn: (n) => (n <= 0 ? "domínio expirado" : `o domínio expira em ${n} ${plural("pt-BR", n, { one: "dia", other: "dias" })}`),
     comingUp: (n) => `${n} ${plural("pt-BR", n, { one: "coisa chegando", other: "coisas chegando" })}`,
+    degraded: "Degradado",
     opened: (when) => `aberto ${when}`,
     lasted: (duration) => `durou ${duration}`,
     openFor: (duration) => `aberto há ${duration}`,

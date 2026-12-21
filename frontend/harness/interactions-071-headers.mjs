@@ -145,11 +145,12 @@ if (run("lowbattery")) for (const [theme, lang] of [["light", "en"], ["dark", "l
       rowTitle: row?.querySelector(".inc-title")?.textContent?.trim() ?? "",
     };
   });
-  const words = lang === "lt" ? { problem: "Problema", warning: "Reikia dėmesio", inc: "Atviri incidentai", health: "Namų būklė" } : { problem: "Problem", warning: "Needs attention", inc: "Open incidents", health: "Home health" };
+  const words = lang === "lt" ? { problem: "Problema", warning: "Reikia dėmesio", inc: "Atviri incidentai", health: "Namų būklė", degraded: "Veikia su trikdžiais" } : { problem: "Problem", warning: "Needs attention", inc: "Open incidents", health: "Home health", degraded: "Degraded" };
   const tag = `low battery (${theme}, ${lang})`;
   check(`${tag}: the hero's dot is amber, not red`, /\bs-warning\b/.test(got.dot) && !/s-problem/.test(got.dot) && /tone-warning/.test(got.block), `${got.dot} | ${got.block}`);
   check(`${tag}: …its words agree ('${words.warning}', never '${words.problem}')`, got.label === words.warning && got.sr.startsWith(words.warning) && !got.sr.startsWith(words.problem), `${got.label} | ${got.sr}`);
-  check(`${tag}: …and name it ('Device health … low battery')`, /low battery|senk/i.test(got.headline), got.headline);
+  // 0.7.3 (owner, variant A1): a status, no names ("Degraded"); Needs attention names it.
+  check(`${tag}: …and say '${words.degraded}', no names`, got.headline.endsWith(words.degraded) && !/low battery|senk|Device health|Prietaisų/i.test(got.headline), got.headline);
   const incTile = got.tiles[words.inc] ?? "";
   check(`${tag}: Open incidents is amber, not red`, /tone-warning/.test(incTile) && !/tone-error/.test(incTile), incTile || JSON.stringify(got.tiles));
   const healthTile = got.tiles[words.health] ?? "";
@@ -178,7 +179,7 @@ if (run("twoamber")) {
     };
   });
   check("two open (low battery + system health): both rows amber, their pulses amber", got.rows.length === 2 && got.rows.every((r) => /tone-warning/.test(r.cls) && /\bs-warning\b/.test(r.pulse)), JSON.stringify(got.rows));
-  check("…the hero's dot amber for '2 need attention' (never 'Problem')", /\bs-warning\b/.test(got.dot) && got.label === "Needs attention" && /2 need attention/.test(got.headline), `${got.dot} | ${got.label} | ${got.headline}`);
+  check("…the hero's dot amber for 'Degraded' (never 'Problem')", /\bs-warning\b/.test(got.dot) && got.label === "Needs attention" && /Degraded$/.test(got.headline), `${got.dot} | ${got.label} | ${got.headline}`);
   check("…Open incidents amber", /tone-warning/.test(got.tile) && !/tone-error/.test(got.tile), got.tile);
   await pg.close();
 }
@@ -217,7 +218,8 @@ if (run("words")) {
       const rows = roots.flatMap((r) => [...r.querySelectorAll(".att-panel .att > li")]).map((li) => txt(li));
       const tile = [...roots[0].querySelectorAll(".kpi")].map((k) => txt(k)).find((x) => x.startsWith("Home health")) ?? "";
       const why = roots.flatMap((r) => [...r.querySelectorAll(".inc-row .inc-why")]).map((x) => txt(x));
-      return { text: txt(head).slice(vh.length).trim(), sub: txt(roots[0].querySelector(".subline")), rows, tile, why };
+      const sub = roots[0].querySelector(".subline");
+      return { text: txt(head).slice(vh.length).trim(), sub: sub ? txt(sub) : "", rows, tile, why };
     });
   for (const variant of ["door-open", "door-open-acked", "door-open-two"]) {
     const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
@@ -228,16 +230,13 @@ if (run("words")) {
     const reason = variant === "door-open-two" ? "Hall door Contact: open · Back door Contact: open" : "Hall door Contact: open";
     // A Safety watch: WatchFor's severity is critical, acknowledged or not (someone's on it).
     const acked = variant === "door-open-acked";
-    const want = `1 problem: Door or window left open — ${reason} (${acked ? "someone's on it" : "incident open"})`;
-    const line = "Also needs attention: edge-eu-1 — CPU 97%";
-    check(`${variant}: the hero names the watch and what its sensor says, once`, h.text === want && (h.text.match(/problem/g) ?? []).length <= 1, h.text);
-    check(`${variant}: the Home health tile says the same, never "1 problem" twice`, h.tile.includes(reason) && (h.tile.match(/1 problem/g) ?? []).length <= 1, h.tile);
-    check(`${variant}: the incident's row says it too`, h.why.includes(reason), JSON.stringify(h.why));
-    // The server listed for its CPU: "edge-eu-1 — CPU 97%" in the hero, "CPU 97%" on its own row; never "Online".
+    // 0.7.3 (owner, variant A1): the hero counts the problem (a Safety watch, critical, acknowledged or not), never
+    // names it; the Home health tile counts; the rows and the incident say what.
+    check(`${variant}: the hero '1 problem', nothing under it (acked: ${acked})`, h.text === "1 problem" && h.sub === "", `${h.text} | ${h.sub}`);
+    check(`${variant}: the Home health tile counts, never names`, !h.tile.includes(reason) && !h.tile.includes("Door or window") && (h.tile.match(/1 problem/g) ?? []).length <= 1, h.tile);
+    check(`${variant}: the incident's row says what`, h.why.includes(reason), JSON.stringify(h.why));
     const row = h.rows.find((r) => r.startsWith("edge-eu-1")) ?? "";
-    check(`${variant}: the hero's other entry names its reason as its row does ("edge-eu-1 — CPU 97%")`, h.sub === line && row.includes("CPU 97%") && !h.sub.includes("Online"), `${h.sub} | row: ${row}`);
-    // QA 0.7.1 batch 9: one phrase: the Home health tile reads "Door or window left open — <its reason>", the hero's words.
-    check(`${variant}: the Home health tile's line is the hero's phrase`, h.tile.includes(`Door or window left open — ${reason}`), h.tile);
+    check(`${variant}: the server's row says its reason ("CPU 97%"), never "Online"`, row.includes("CPU 97%") && !row.includes("Online"), `row: ${row}`);
     await pg.close();
   }
   // QA 0.7.1 batch 9 (real HA, owner rule): the door held, its sensor offline. One phrase: the Home health tile says the
@@ -275,18 +274,15 @@ if (run("words")) {
       const rest = at < 0 ? "" : text.slice(at + got.name.length);
       return /^ [—–] /.test(rest) ? rest.slice(3).replace(/ \([^)]*\)$/, "") : "";
     };
-    const heroWhat = after(h.text);
-    const tileWhat = got.sub.startsWith(got.name) ? after(got.sub) : "";
+    // 0.7.3 (owner, variant A1): the hero counts ("1 problem"), the Home health tile counts; the watch's own tile is
+    // the reference for its words.
+    const heroWhat = got.tile;
     const hp = heroWhat.split(" · ");
-    const tp = tileWhat.split(" · ");
-    // Each part of the hero's phrase starts with the tile's part at the same place (the tile drops the time only);
-    // what follows on the tile is the count of the rest ("1 needs attention").
-    const agree = !!heroWhat && !!tileWhat && hp.every((part, n) => !!tp[n] && part.startsWith(tp[n]));
-    check(`${lang}: door held: the Home health tile says the hero's words, trimmed (never "1 offline")`, agree && tp[1] === offline && !/\b1 (offline|be ryšio)\b/.test(got.sub), `${h.text} | ${got.sub}`);
-    check(`${lang}: …the hero keeps the time ('${offline} ${since} …')`, new RegExp(`^${offline} ${since} \\d{1,2}:\\d{2}`).test(hp[1] ?? ""), heroWhat);
+    check(`${lang}: door held: the hero and the Home health tile name nothing (never "1 offline")`, !h.text.includes(got.name) && !got.sub && !/\b1 (offline|be ryšio)\b/.test(h.tile), `${h.text} | ${h.tile}`);
+    check(`${lang}: …its tile keeps the time ('${offline} ${since} …')`, new RegExp(`^${offline} ${since} \\d{1,2}:\\d{2}`).test(hp[1] ?? ""), heroWhat);
     // A row or a tile starts its own line with a capital; the hero has the phrase mid-sentence: the same words.
     const same = (a) => !!a && !!heroWhat && `${a.charAt(0).toLocaleLowerCase()}${a.slice(1)}` === `${heroWhat.charAt(0).toLocaleLowerCase()}${heroWhat.slice(1)}`;
-    check(`${lang}: …its Needs attention row, its incident's row and its own tile: the hero's words`, same(got.row) && got.why.some(same) && same(got.tile), JSON.stringify({ heroWhat, ...got }));
+    check(`${lang}: …its Needs attention row and its incident's row: its tile's words`, same(got.row) && got.why.some(same), JSON.stringify({ heroWhat, ...got }));
     await pg.close();
   }
   // One severity per problem (QA 0.7.1, real HA): the hero, the Home health tile, the Freezer's tile, its Needs attention
@@ -340,11 +336,7 @@ if (run("words")) {
       await pg.waitForFunction(() => window.__wf?.ready === true);
       await pg.waitForTimeout(700);
       const h = await hero(pg);
-      check(
-        "severity-one + a hot server: '2 need attention', each named with its reason",
-        h.text === "2 need attention" && h.sub === "Freezer too warm — Freezer thermometer: -5 °C (incident open) · edge-eu-1 — CPU 97%",
-        `${h.text} | ${h.sub}`,
-      );
+      check("severity-one + a hot server: 'Degraded' (0.7.3), the reasons on their rows", h.text === "Degraded" && h.sub === "" && h.rows.some((r) => r.includes("Freezer thermometer: -5 °C")) && h.rows.some((r) => r.includes("CPU 97%")), `${h.text} | ${h.sub}`);
     }
     check(
       `${variant}: one severity per problem (the Freezer amber everywhere${variant.endsWith("leak") ? ", the Safety watch red" : ""})`,
@@ -360,7 +352,7 @@ if (run("words")) {
   await pg.waitForFunction(() => window.__wf?.ready === true);
   await pg.waitForTimeout(700);
   const lt = await hero(pg);
-  check("lt: a server alone in the hero: its name and its CPU, as its row", /^edge-eu-1 — CPU 97\s?%$/.test(lt.text) && lt.rows.some((r) => /CPU 97\s?%/.test(r)), `${lt.text} | ${lt.rows.join(" / ")}`);
+  check("lt: a server alone: the hero 'Veikia su trikdžiais' (0.7.3), its CPU on its row", lt.text === "Veikia su trikdžiais" && lt.rows.some((r) => /CPU 97\s?%/.test(r)), `${lt.text} | ${lt.rows.join(" / ")}`);
   await pg.close();
 }
 
