@@ -6,6 +6,12 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 
 ## 0.7.4 — unreleased
 
+### Changed
+
+- An open incident's row in Open incidents says how long it has been open
+  ("open for 52 min"), as the watch's dialog does, not when it opened
+  ("opened 17:18"); when it opened is on hover.
+
 ### Fixed
 
 - **Matter that can't reach its Matter Server says so.** Device health read

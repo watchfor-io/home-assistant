@@ -96,7 +96,8 @@ import { addGhost, appPage, ghostFor, ghostLine, ghostsOf, ignoreContext, isGhos
 import { entryTarget } from "./entry-row";
 import { HOST_ICON, hostMatches, hostNeedsAttention, hostProblemShort, hostStyles, hostViewOf, renderHostAttRow, renderHostTile, type HostView } from "./host";
 import { fitPlaceholder, shortPlaceholder } from "./fit-placeholder";
-import { heroWords, withoutRepeatedCertificates } from "./hero-words";
+import { withoutRepeatedCertificates } from "./hero-words";
+import { incidentWhen } from "./incident-when";
 import { homeWatch, homeWatchStrings, renderWaitingRow } from "./home-watch";
 import { otherHomesStyles, renderOtherHomes } from "./other-homes";
 import { ERRORS_ICON, isSystemKind, systemStrings } from "./system-i18n";
@@ -1476,10 +1477,9 @@ export class WatchforPanelCard extends LitElement {
             // what happened (its reason, in the profile's time format); WatchFor's title is the link's tooltip.
             const names = row.source?.kind === "watches" ? watchNames(row.source.w) : [];
             const r = { ...row, reason, title: row.lead === "reason" && reason ? glueText(reason, names) : row.title };
-            // 0.7.2 QA final: when it opened ("opened 11:18 PM", "opened Dec 19, 11:18 PM"), never a second "since" beside
-            // the reason's own ("… offline since Dec 19, 11:01 PM").
-            const openedAt = clockTime(r.startedAt ?? null, this._hass?.locale, this._now);
-            const since = openedAt ? heroWords(this._lang).opened(openedAt) : null;
+            // 0.7.4 (owner, item 4 B): how long it has been open ("open for 52 min"), as its watch's dialog says it; when
+            // it opened is on hover. Never a second "since" beside the reason's own ("… offline since Dec 19, 11:01 PM").
+            const since = r.startedAt ? incidentWhen(r.startedAt, null, this._now, this._lang, true).text : null;
             // 0.7.1 QA batch 9: its watch held after a restart: the incident keeps its own text, the hold is its own grey
             // line under it in the tile's words ("Checking after restart · 0 of 5 devices back").
             const held = r.source?.kind === "watches" ? startingIncidentLines(r.source.w, r.reason, goneStrings(this._lang), this._lang, this._hass?.locale, this._now) : null;
