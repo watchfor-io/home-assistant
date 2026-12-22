@@ -308,6 +308,14 @@ On the Free plan *Uptime (30 days)* is created disabled.
 Home Assistant decides what to watch; WatchFor decides who hears about it and
 how urgently.
 
+A home's page starts with its uptime, its incidents and the CPU, memory and
+disk of the machine Home Assistant runs on, over the last 24 hours.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-header-light.png">
+  <img alt="The top of a home's page in WatchFor (demo data): Uptime for the last 24 hours at 100 %, Incidents for the last 24 hours with one resolved warning, and the Home Assistant host card with CPU 8 %, memory 19 % (3 of 15.6 GB) and disk 62 % (87.9 GB free), each with its 24-hour line, within Home Assistant's limits" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-header-dark.png">
+</picture>
+
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-overview-light.png">
   <img alt="A home in WatchFor (demo data): Needs attention with a critical water leak and its open incident, then six health groups (Home Assistant, Safety, Devices offline, Low batteries, System, My watches), each with its state, its checks and an hourly bar for the last 24 hours" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-overview-dark.png">
