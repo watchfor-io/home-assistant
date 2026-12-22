@@ -11,6 +11,20 @@ describe("balancedColumns", () => {
     expect(balancedColumns(6, 4)).toBe(3); // 3 + 3, not 4 + 2
     expect(balancedColumns(6, 5)).toBe(3);
   });
+  it("0.7.5 (Home health across the whole width): never a row short by more than one", () => {
+    expect(balancedColumns(19, 7)).toBe(5); // 5 + 5 + 5 + 4, never 7 + 7 + 5
+    expect(balancedColumns(20, 7)).toBe(7); // 7 + 7 + 6
+    expect(balancedColumns(19, 3)).toBe(3); // 3 × 6, the last tile across (no count avoids one left over)
+    for (let n = 2; n <= 40; n++) {
+      for (let most = 1; most <= 12; most++) {
+        const c = balancedColumns(n, most);
+        const short = c * Math.ceil(n / c) - n;
+        expect(c).toBeLessThanOrEqual(Math.max(1, most));
+        expect(short <= 1 || n % c === 1).toBe(true);
+      }
+    }
+  });
+
   it("one row when all fit", () => {
     expect(balancedColumns(6, 6)).toBe(6);
     expect(balancedColumns(8, 12)).toBe(8);

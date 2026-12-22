@@ -278,7 +278,8 @@ export const FILTER_PANELS: Record<KpiFilter, readonly PanelId[]> = {
   health: ["attention", "watches"],
   monitors: ["attention", "monitors"],
   hosts: ["attention", "hosts"],
-  incidents: ["incidents"],
+  // 0.7.5: Needs attention lists the open incidents (only them under this tile).
+  incidents: ["incidents", "attention"],
   expiring: ["certificates"],
 };
 

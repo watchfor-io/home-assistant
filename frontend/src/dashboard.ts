@@ -50,15 +50,18 @@ export function buildDashboard(config: StrategyConfig | undefined, payload: Stat
     sections.push(section(4, panel("hero")));
   } else {
     if (on("hero")) sections.push(section(4, panel("hero")));
-    // Open incidents: shown only while there are any (the panel renders nothing otherwise).
-    if (on("incidents")) sections.push(section(4, panel("incidents")));
+    // 0.7.5 (owner): one Needs attention block, its open incidents in it, full width; Home health full width under it.
+    // "Open incidents" off: the block without them; only "Open incidents": a block of them alone (shown only while
+    // there are any).
+    if (on("attention")) sections.push(section(4, panel("attention", on("incidents") ? {} : { show_incidents: false })));
+    else if (on("incidents")) sections.push(section(4, panel("incidents")));
+    if (on("watches") && hasWatches) sections.push(section(4, panel("watches")));
     // Every section spans the full width (HA clamps 4 to the columns that fit) and pairs sit side by side
     // *inside* one card, so a 3-column screen never gets a hole next to a 2-column section.
     const row = (a: StrategySection | null, b: StrategySection | null, extraB: CardConfig = {}) => {
       if (a && b) sections.push(section(4, panel("row" as StrategySection, { parts: [a, b], ...extraB })));
       else if (a || b) sections.push(section(4, panel((a ?? b)!, a ? {} : extraB)));
     };
-    row(on("attention") ? "attention" : null, on("watches") && hasWatches ? "watches" : null);
     // Ignored & paused: a line in Home health's footer and its Review dialog (0.6.4), no card of its own.
     if (on("monitors")) sections.push(section(4, panel("monitors")));
     row(on("hosts") && hasHosts ? "hosts" : null, on("certificates") && hasCerts ? "certificates" : null, { limit: 6, view_all_path: "certificates" });

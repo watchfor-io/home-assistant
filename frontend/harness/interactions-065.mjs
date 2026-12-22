@@ -31,7 +31,7 @@ const open = async (q, viewport = { width: 1440, height: 1000 }) => {
   });
   return pg;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health, 3 monitors, 4 servers+certs
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 needs attention (0.7.5: incidents in it), 2 Home health, 3 monitors, 4 servers+certs
 const sent = (pg, type = "watchfor/settings/set") =>
   pg.evaluate((ty) => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === ty).map((m) => m.changes), type);
 const state = (pg) => pg.evaluate(() => [...window.__wf.hassCache.values()][0].state);
@@ -52,13 +52,11 @@ async function leaves(pg, name, path) {
 // ---------------------------------------------------------------- the failing integration row
 {
   const pg = await open("scenario=owner&variant=sysint");
-  const att = card(pg, 2).locator(".att-panel");
-  const sys = att.locator("li.att-row", { hasText: "System health" });
+  const att = card(pg, 1).locator(".att-panel");
+  const sys = att.locator("li.na-row", { hasText: "System health" });
   const row = sys.locator("watchfor-entry-row");
-  // Only the first problem opens by itself (Device health here); a click opens System health's.
-  await sys.locator("button.att-hit").click();
-  await pg.waitForTimeout(200);
-  check("System health's row opens and lists the integration", (await row.count()) === 1);
+  // 0.7.5: a row's lines are always under it (no click to open; the row's words open its details).
+  check("System health's row lists the integration under it", (await row.count()) === 1);
   const text = await shadowText(row);
   check("…its name: title · integration", text.includes("Hue Bridge · Philips Hue"), text);
   check("…what is wrong in plain words", text.includes("Failed to set up — it won't retry by itself."), text);
@@ -94,10 +92,8 @@ async function leaves(pg, name, path) {
   check("…Undo counts it again", JSON.stringify((await sent(pg)).at(-1)) === JSON.stringify({ unsnooze_config_entry: "ent-hue" }), JSON.stringify((await sent(pg)).at(-1)));
 
   // Device health: the plug it can't reach (Home Assistant retries): "the device seems off".
-  const dev = att.locator("li.att-row", { hasText: "Device health" });
+  const dev = att.locator("li.na-row", { hasText: "Device health" });
   const plug = dev.locator("watchfor-entry-row");
-  if (!(await plug.count())) await dev.locator("button.att-hit").click();
-  await pg.waitForTimeout(150);
   check("Device health lists the plug it can't reach", /Can't connect — the device seems off\. Home Assistant retries on its own\./.test(await shadowText(plug)), await shadowText(plug));
   await plug.getByRole("link", { name: /^Open device/ }).click();
   await pg.waitForTimeout(150);
@@ -107,7 +103,7 @@ async function leaves(pg, name, path) {
   const lo = att.locator(".xtip.lo");
   const loText = ((await lo.textContent()) ?? "").replace(/\s+/g, " ");
   check("Long offline: a calm line in Needs attention", /Philips TAM6805 \(Frontier Silicon\)/.test(loText) && /Still offline after 12 days: remove it or fix it\?/.test(loText), loText);
-  check("…not counted as needing attention", ((await att.locator(".ph .count").textContent()) ?? "").trim() === String(await att.locator("li.att-row").count()), (await att.locator(".ph .count").textContent()) ?? "");
+  check("…not counted as needing attention", ((await att.locator(".ph .count").textContent()) ?? "").trim() === String(await att.locator("ul.na > li").count()), (await att.locator(".ph .count").textContent()) ?? "");
   await lo.getByRole("link", { name: /^Open device/ }).click();
   await pg.waitForTimeout(150);
   await leaves(pg, "Open device (long offline)", "/config/devices/device/dev-tam");
@@ -134,10 +130,8 @@ async function leaves(pg, name, path) {
 // ---------------------------------------------------------------- not an administrator: read, don't act
 {
   const pg = await open("scenario=owner&variant=sysint&admin=0");
-  const att = card(pg, 2).locator(".att-panel");
-  const sys = att.locator("li.att-row", { hasText: "System health" });
-  await sys.locator("button.att-hit").click();
-  await pg.waitForTimeout(200);
+  const att = card(pg, 1).locator(".att-panel");
+  const sys = att.locator("li.na-row", { hasText: "System health" });
   const row = sys.locator("watchfor-entry-row");
   check("non-admins: the row says what's wrong", /Failed to set up/.test(await shadowText(row)));
   check("…without Home Assistant's admin pages or Ignore", (await row.getByRole("link").count()) === 0 && (await row.locator("watchfor-ignore").count()) === 0);
@@ -331,7 +325,7 @@ async function leaves(pg, name, path) {
 {
   // The automation tip: a blueprint already imported starts a new automation from it; else Home Assistant imports it.
   const pg = await open("scenario=owner&variant=allclear-tip&blueprints=1&noeditor=1");
-  const tip = card(pg, 2).locator(".xtip", { hasText: "Flash your lights" }).first();
+  const tip = card(pg, 1).locator(".xtip", { hasText: "Flash your lights" }).first();
   if (await tip.getByRole("button", { name: "Automate…" }).count()) {
     await tip.getByRole("button", { name: "Automate…" }).click();
     await pg.waitForTimeout(300);
@@ -340,7 +334,7 @@ async function leaves(pg, name, path) {
   } else check("the automation tip shows", false);
   await pg.close();
   const p2 = await open("scenario=owner&variant=allclear-tip&noeditor=1");
-  const tip2 = card(p2, 2).locator(".xtip", { hasText: "Flash your lights" }).first();
+  const tip2 = card(p2, 1).locator(".xtip", { hasText: "Flash your lights" }).first();
   await tip2.getByRole("button", { name: "Automate…" }).click();
   await p2.waitForTimeout(300);
   check("tip, not imported: Home Assistant's import page", (await p2.evaluate(() => location.pathname)) === "/_my_redirect/blueprint_import");

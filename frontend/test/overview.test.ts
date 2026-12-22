@@ -119,7 +119,9 @@ describe("overview model", () => {
     expect(panelInFilter("hosts", "monitors")).toBe(false);
     expect(panelInFilter("watches", "ha")).toBe(true);
     expect(panelInFilter("incidents", "incidents")).toBe(true);
-    expect(panelInFilter("attention", "incidents")).toBe(false);
+    // 0.7.5: Needs attention lists the open incidents (only them under this tile).
+    expect(panelInFilter("attention", "incidents")).toBe(true);
+    expect(panelInFilter("watches", "incidents")).toBe(false);
     expect(panelInFilter("certificates", "expiring")).toBe(true);
     // A tile never filters its own domain down to nothing when the domain has items.
     for (const f of ["monitors", "hosts", "health", "ha"] as const) expect(visibleFor(b, "", f).keys!.size).toBeGreaterThan(0);

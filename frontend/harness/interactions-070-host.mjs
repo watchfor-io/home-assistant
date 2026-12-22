@@ -5,6 +5,7 @@
 // without a source (no tile; how to get one), keyboard and the dialog rules (Escape, a click outside).
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
+import { heroVsBlock } from "./hero-075.mjs";
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -23,7 +24,7 @@ const open = async (q, viewport = { width: 1440, height: 1000 }) => {
   await pg.waitForTimeout(700);
   return pg;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 needs attention (0.7.5: incidents in it), 2 Home health
 const tile = (pg) => card(pg, 0).locator("button.host-tile");
 const dialog = (pg) => card(pg, 0).locator("watchfor-host-dialog dialog");
 const isOpen = (loc) => loc.evaluate((d) => d.open).catch(() => false);
@@ -45,7 +46,7 @@ const sent = (pg) =>
   check("…a screen reader hears the numbers", (await t.getAttribute("aria-label")) === "Home Assistant host: CPU 12%, RAM 41%, Disk 63%. Details");
   check("…no filter: it opens a dialog", (await t.getAttribute("aria-haspopup")) === "dialog" && (await t.getAttribute("aria-pressed")) === null);
   check("the headline stays All good", (await text(card(pg, 0).locator(".headline"))).endsWith("All good"));
-  check("no Needs attention line", (await card(pg, 2).locator("li.host-row").count()) === 0);
+  check("no Needs attention line", (await card(pg, 1).locator("li.host-row").count()) === 0);
 
   // A sensor's new value moves the bar (the numbers come from Home Assistant's states).
   await pg.evaluate(() => {
@@ -153,12 +154,14 @@ const sent = (pg) =>
   // QA 2: the limit it crossed, the free space with it.
   // QA: one thing: the thing itself (never "1 needs attention: …").
   // 0.7.3 (owner, variant A1): a status only; the disk's sentence is in Needs attention.
-  check("the headline: Degraded, no names", (await text(card(pg, 0).locator(".headline"))).endsWith("Degraded") && !/Disk/.test(await text(card(pg, 0).locator(".headline"))), await text(card(pg, 0).locator(".headline")));
+  // 0.7.5 (owner): "Needs attention" with the block's badge (amber), no names.
+  const hv = await heroVsBlock(pg);
+  check("the headline: 'Needs attention' with the block's amber badge, no names", hv.same && hv.tone === "warning" && !/Disk/.test(await text(card(pg, 0).locator(".headline"))), hv.text);
   check("…nothing under it", (await card(pg, 0).locator(".subline").count()) === 0);
   check("…the status dot is amber", (await card(pg, 0).locator(".pulse.s-warning").count()) === 1);
-  const row = card(pg, 2).locator("li.host-row");
+  const row = card(pg, 1).locator("li.host-row");
   check("a Needs attention line", (await row.count()) === 1 && (await text(row.locator(".att-sum"))) === "Disk 92% full — over your 90% limit (2.4 GB free)");
-  check("…counted", (await text(card(pg, 2).locator(".att-panel .count"))) === "1");
+  check("…counted", (await text(card(pg, 1).locator(".att-panel .count"))) === "1");
   // QA: the tile's short form (the hero and Needs attention say the whole sentence).
   // 0.7.1 (owner): the hero's word on the tile ("1 needs attention"), never a calm count beside the headline.
   // QA 0.7.1 batch 9 (one phrase): the tile's words are the hero's, without the free space.
@@ -166,18 +169,18 @@ const sent = (pg) =>
   check("Home health counts it as one of the home's checks: 1 needs attention · 9 watches", (await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-value"))) === "1 needs attention" && (await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-sub"))) === "9 watches", await text(card(pg, 0).locator(".kpi", { hasText: "Home health" }).locator(".k-sub")));
   await row.locator("button.att-hit").click();
   await pg.waitForTimeout(500);
-  const d = card(pg, 2).locator("watchfor-host-dialog dialog");
+  const d = card(pg, 1).locator("watchfor-host-dialog dialog");
   check("the line opens the dialog", await isOpen(d));
   check("…the disk says it is over its limit", (await text(d.locator(".metric.tone-warning .chip"))) === "Over its limit");
   await pg.keyboard.press("Escape");
   // Under a tile filter the line steps aside; a search for "disk" keeps it.
   await card(pg, 0).locator(".kpi", { hasText: "Monitors" }).click();
   await pg.waitForTimeout(200);
-  check("a tile filter hides the host line", (await card(pg, 2).locator("li.host-row").count()) === 0);
+  check("a tile filter hides the host line", (await card(pg, 1).locator("li.host-row").count()) === 0);
   await card(pg, 0).locator(".kpi", { hasText: "Monitors" }).click();
   await card(pg, 0).locator("input[type=search]").fill("disk");
   await pg.waitForTimeout(300);
-  check("a search for its words keeps it", (await card(pg, 2).locator("li.host-row").count()) === 1);
+  check("a search for its words keeps it", (await card(pg, 1).locator("li.host-row").count()) === 1);
   await pg.close();
 }
 
@@ -245,8 +248,8 @@ const sent = (pg) =>
 }
 {
   const pg = await open("host=disk&lang=de");
-  // 0.7.3 (variant A1): German "Eingeschränkt"; the sentence in Needs attention.
-  check("German: Eingeschränkt, Datenträger zu 92 % voll in Needs attention", (await text(card(pg, 0).locator(".headline"))).endsWith("Eingeschränkt") && (await text(card(pg, 2).locator("li.host-row .att-sum"))) === "Datenträger zu 92 % voll — über deiner Grenze von 90 % (2,4 GB frei)", await text(card(pg, 0).locator(".headline")));
+  // 0.7.5 (owner): German "Zu beachten" with the block's badge; the sentence in Needs attention.
+  check("German: 'Zu beachten 1', Datenträger zu 92 % voll in Needs attention", (await text(card(pg, 0).locator(".headline"))).endsWith("Zu beachten 1") && (await text(card(pg, 1).locator("li.host-row .att-sum"))) === "Datenträger zu 92 % voll — über deiner Grenze von 90 % (2,4 GB frei)", await text(card(pg, 0).locator(".headline")));
   await pg.close();
 }
 
@@ -255,20 +258,20 @@ const sent = (pg) =>
 // the Home health tile, Needs attention and the Home health panel's tiles all count it. Else it is local information.
 for (const [kind, want] of [
   // 0.7.3 (variant A1): the headline a status, the tile counts only.
-  ["disk", { head: "Degraded", value: "1 needs attention", sub: "9 watches", att: 1, tiles: 9, hostTile: "Disk 92% full — over your 90% limit" }],
+  ["disk", { head: "Needs attention 1", value: "1 needs attention", sub: "9 watches", att: 1, tiles: 9, hostTile: "Disk 92% full — over your 90% limit" }],
   ["ok", { head: "All good", value: "All OK", sub: "9 watches", att: 0, tiles: 9, hostTile: "OK" }],
   ["off", { head: "All good", value: "All OK", sub: "8 watches", att: 0, tiles: 8, hostTile: null }],
   ["none", { head: "All good", value: "All OK", sub: "8 watches", att: 0, tiles: 8, hostTile: null }],
   // 0.7.1 (owner): the hero names the disk, so Home health does too (amber), never "All OK" beside it.
-  ["disk-local", { head: "Degraded", value: "1 needs attention", sub: "8 watches", att: 1, tiles: 8, hostTile: null }],
+  ["disk-local", { head: "Needs attention 1", value: "1 needs attention", sub: "8 watches", att: 1, tiles: 8, hostTile: null }],
 ]) {
   const pg = await open(`host=${kind}`);
   const head = await text(card(pg, 0).locator(".headline"));
   const kpi = card(pg, 0).locator(".kpi", { hasText: "Home health" });
   const value = await text(kpi.locator(".k-value"));
   const sub = await text(kpi.locator(".k-sub"));
-  const attRows = await card(pg, 2).locator(".att-panel li.att-row").count();
-  const badge = attRows ? await text(card(pg, 2).locator(".att-panel .count")) : "0";
+  const attRows = await card(pg, 1).locator(".att-panel ul.na > li").count();
+  const badge = attRows ? await text(card(pg, 1).locator(".att-panel .count")) : "0";
   const wtiles = await card(pg, 2).locator("button.wtile").count();
   const hostW = card(pg, 2).locator("button.wtile.host-wtile");
   const hostWText = (await hostW.count()) ? await text(hostW.locator(".ws")) : null;

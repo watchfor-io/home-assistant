@@ -103,8 +103,15 @@ export function fitColumns(room: number, min: number, gap: number): number {
  */
 export function balancedColumns(count: number, most: number): number {
   if (count <= 1) return 1;
-  const cols = Math.max(1, Math.min(count, most));
-  return Math.ceil(count / Math.ceil(count / cols));
+  const cap = Math.max(1, Math.min(count, most));
+  // As few rows as the columns allow, then one more row at a time until no row is short by more than one (0.7.5,
+  // Home health across the whole width: 19 in at most 7 → 5 + 5 + 5 + 4, never 7 + 7 + 5), or one tile is left over
+  // (it takes the whole last row).
+  for (let rows = Math.ceil(count / cap); rows <= count; rows++) {
+    const cols = Math.ceil(count / rows);
+    if (cols * rows - count <= 1 || count % cols === 1) return cols;
+  }
+  return 1;
 }
 
 /** The grid's measured layout (the auto-fill columns are its CSS's own, in panel-styles). */

@@ -5,6 +5,7 @@
 import { chromium } from "@playwright/test";
 import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
+import { heroVsBlock } from "./hero-075.mjs";
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -22,19 +23,33 @@ const open = async (q, viewport = { width: 1440, height: 1000 }) => {
   await pg.waitForTimeout(700);
   return pg;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 needs attention (0.7.5: incidents in it), 2 Home health
 const text = async (loc) => ((await loc.first().textContent()) ?? "").replace(/\s+/g, " ").trim();
 const head = async (pg) => (await text(card(pg, 0).locator(".headline"))).replace(/^[^:]+: /, "");
+// 0.7.5 (owner): where the hero said "Degraded" or "1 problem", it now says "Needs attention" with the block's own
+// badge (amber / red); its calm words ("All good", "Waiting for a home slot") stay.
+const heroIs = async (pg, old) => {
+  const hv = await heroVsBlock(pg);
+  if (/^(Degraded|Veikia su trikdžiais|Eingeschränkt)$/.test(old)) return hv.same && hv.tone === "warning";
+  if (/^\d+ problems?$/.test(old)) return hv.same && hv.tone === "error";
+  return (await head(pg)) === old;
+};
 // 0.7.3 (owner, variant A1): the hero has no line under it any more ("" when none).
 const sub = async (pg) => ((await card(pg, 0).locator(".subline").count()) ? text(card(pg, 0).locator(".subline")) : "");
 const kpi = (pg, name) => card(pg, 0).locator(".kpi", { hasText: name });
 const pulse = async (pg) => (await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "";
 const attPanel = (pg) => pg.locator("watchfor-panel-card").locator(".att-panel");
+/** 0.7.5: Needs attention's rows by name: an incident's or a problem's thing, or a can't-check/host line's name. */
+const rowNames = (pg) => attPanel(pg).locator("ul.na > li").evaluateAll((els) => els.map((e) => (e.querySelector(".na-thing, .att-name")?.textContent ?? "").replace(/\s+/g, " ").trim()));
+const rowTitles = (pg) => attPanel(pg).locator("ul.na > li").evaluateAll((els) => els.map((e) => (e.querySelector(".na-title, .att-name")?.textContent ?? "").replace(/\s+/g, " ").trim()));
 
 // ---------------------------------------------------------------- P1: waiting for a home slot
 {
   const pg = await open("variant=allok&slot=1");
-  check("waiting for a slot: never 'All good' — 'Waiting for a home slot'", (await head(pg)) === "Waiting for a home slot", await head(pg));
+  // 0.7.5 (owner): Needs attention counts the waiting home (its row says what to do), so the hero says "Needs attention"
+  // with the block's badge (amber), never "All good".
+  const wv = await heroVsBlock(pg);
+  check("waiting for a slot: never 'All good' — 'Needs attention' with the block's amber badge", wv.same && wv.tone === "warning" && wv.count === "1", wv.text);
   check("…nothing under it: what to do is in Needs attention (0.7.3)", (await sub(pg)) === "", await sub(pg));
   check("…amber, calm (no ping)", (await pulse(pg)).includes("s-warning") && !(await pulse(pg)).includes("ping"), await pulse(pg));
   const ha = kpi(pg, "Home Assistant");
@@ -46,7 +61,8 @@ const attPanel = (pg) => pg.locator("watchfor-panel-card").locator(".att-panel")
   check("…links built by the integration: the Homes page and the plans", (await free.getAttribute("href")) === "https://watchfor.io/dashboard/organization/homes" && (await plans.getAttribute("href")) === "https://watchfor.io/pricing" && (await free.getAttribute("target")) === "_blank");
   await pg.close();
   const lt = await open("variant=allok&slot=1&lang=lt");
-  check("lt: 'Laukiama vietos namams'", (await head(lt)) === "Laukiama vietos namams", await head(lt));
+  const lv = await heroVsBlock(lt);
+  check("lt: 'Reikia dėmesio' with the block's badge", lv.same && lv.words === "Reikia dėmesio" && lv.count === "1", lv.text);
   await lt.close();
 }
 
@@ -71,9 +87,11 @@ for (const [q, why] of [
 {
   const pg = await open("variant=cantcheck-warn");
   // 0.7.3 (variant A1): Degraded, no names; the order is Needs attention's (below).
-  check("a Safety watch that can't check and a warning: 'Degraded', no names", (await head(pg)) === "Degraded" && (await sub(pg)) === "", await head(pg));
-  const rows = (await attPanel(pg).locator("li.att-row .att-name").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
-  check("Needs attention in the same order (the can't-check line first)", /can't check$/.test(rows[0] ?? "") && rows[1] === "Device health", rows.join(" | "));
+  check("a Safety watch that can't check and a warning: 'Degraded', no names", (await heroIs(pg, "Degraded")) && (await sub(pg)) === "", await head(pg));
+  // 0.7.5: Device health is a row per check; its first (devices offline) right after the can't-check line.
+  const rows = await rowTitles(pg);
+  const second = attPanel(pg).locator("ul.na > li").nth(1);
+  check("Needs attention in the same order (the can't-check line first)", /can't check$/.test(rows[0] ?? "") && /devices offline$/.test(rows[1] ?? "") && /^Device health/.test(await text(second.locator(".na-src"))), rows.join(" | "));
   const hh = kpi(pg, "Home health");
   check("Home health keeps '· 3 can't check' beside the warning", /· 3 can't check$/.test(await text(hh.locator(".k-sub"))), await text(hh.locator(".k-sub")));
   await pg.close();
@@ -81,7 +99,7 @@ for (const [q, why] of [
 {
   const pg = await open("variant=cantcheck-problem");
   // QA 0.7.1 (real shapes): Device health is always a warning; the critical problem is a watch of your own.
-  check("a critical problem leads: '1 problem', no names (0.7.3)", (await head(pg)) === "1 problem" && (await sub(pg)) === "", `${await head(pg)} | ${await sub(pg)}`);
+  check("a critical problem leads: '1 problem', no names (0.7.3)", (await heroIs(pg, "1 problem")) && (await sub(pg)) === "", `${await head(pg)} | ${await sub(pg)}`);
   check("…and Home health keeps it: '· 3 can't check'", /· 3 can't check$/.test(await text(kpi(pg, "Home health").locator(".k-sub"))), await text(kpi(pg, "Home health").locator(".k-sub")));
   await pg.close();
 }
@@ -89,7 +107,7 @@ for (const [q, why] of [
 // ---------------------------------------------------------------- P2: Ignore names the sensor; a 24-hour mute on its own
 {
   const pg = await open("variant=cantcheck");
-  const row = card(pg, 2).locator("li.cant-row");
+  const row = card(pg, 1).locator("li.cant-row");
   const freezer = row.getByRole("button", { name: "Ignore: Garage freezer temperature" });
   check("Ignore names the sensor ('Ignore: Garage freezer temperature')", (await freezer.count()) === 1);
   await freezer.click();
@@ -146,13 +164,13 @@ for (const [q, why] of [
   const tile = card(pg, 2).locator(`button.wtile[data-watch="${statusId("water")}"]`);
   const tileText = await text(tile);
   check("held alarm: the Water leak tile is the alarm (red): 'Wet when last seen · offline since …' — never '1 offline' or 'Can't check'", ((await tile.getAttribute("class")) ?? "").includes("tone-error") && /Wet when last seen · offline since \d{1,2}:\d{2}/.test(tileText) && !/1 offline|can't check/i.test(tileText), `${await tile.getAttribute("class")} | ${tileText}`);
-  const row = card(pg, 2).locator(".att-row", { hasText: "Water leak" }).first();
+  const row = card(pg, 1).locator("li.na-row", { hasText: "Water leak" }).first();
   const rowText = await text(row);
-  check("…Needs attention: the alarm in the same words, with its incident", ((await row.getAttribute("class")) ?? "").includes("tone-error") && HELD.test(rowText) && /Incident open/.test(rowText) && !/1 device offline/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
+  check("…Needs attention: the alarm in the same words, with its incident", ((await row.getAttribute("class")) ?? "").includes("tone-error") && HELD.test(rowText) && /Incident · Critical/i.test(await text(row.locator(".pill"))) && !/1 device offline/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
   const h = `${await head(pg)} | ${await sub(pg)}`;
   // 0.7.3 (owner, variant A1): the alarm counted, never named (its words are on its row, above).
-  check("…the hero: '1 problem', no names", h === "1 problem | ", h);
-  const cantRows = await card(pg, 2).locator("li.cant-row").allTextContents();
+  check("…the hero: 'Needs attention' with the block's red badge, no names", (await heroIs(pg, "1 problem")) && (await sub(pg)) === "", h);
+  const cantRows = await card(pg, 1).locator("li.cant-row").allTextContents();
   check("…and it is not on the can't-check line", cantRows.every((r) => !/Water leak|Bathroom leak/.test(r)), cantRows.join(" | "));
   await tile.click();
   await pg.waitForTimeout(400);
@@ -187,11 +205,13 @@ for (const [q, why] of [
   // where is in Needs attention, each row with its incident's state.
   for (const q of ["variant=homeinc", "variant=", "variant=&certonly=1", "variant=homeinc-open"]) {
     const pg = await open(q);
-    check(`${q}: 'Degraded', nothing under it`, (await head(pg)) === "Degraded" && (await sub(pg)) === "", `${await head(pg)} | ${await sub(pg)}`);
+    check(`${q}: 'Degraded', nothing under it`, (await heroIs(pg, "Degraded")) && (await sub(pg)) === "", `${await head(pg)} | ${await sub(pg)}`);
     await pg.close();
   }
   const open2 = await open("variant=homeinc-open");
-  check("not acknowledged: 'Incident open · Not acknowledged' on its row", /Incident open\s·\sNot acknowledged/.test(await text(attPanel(open2).locator("li.att-row", { hasText: "Device health" }))), await text(attPanel(open2).locator("li.att-row", { hasText: "Device health" })));
+  // 0.7.5 (owner): never the words "Not acknowledged": the filled pill and Acknowledge on the row say it.
+  const ackRow = attPanel(open2).locator("li.na-row.inc", { hasText: "Device health" }).first();
+  check("not acknowledged: a filled 'Incident · Warning' pill and Acknowledge on its row, never 'Not acknowledged'", (await ackRow.locator(".pill.fill").count()) === 1 && (await ackRow.getByRole("button", { name: /^Acknowledge/ }).count()) === 1 && !/Not acknowledged/i.test(await attPanel(open2).evaluate((e) => e.getRootNode().textContent ?? "")), await text(ackRow.locator(".na-ctx")));
   await open2.close();
 }
 
@@ -206,7 +226,7 @@ for (const [q, why] of [
   const hh = await text(card(pg, 0).locator("button.host-tile"));
   // 0.7.3 (owner, variant A1): the hero says "Degraded"; Needs attention says which limit.
   const hostRow = await text(attPanel(pg));
-  check("…and Needs attention says which limit it crossed (the hero 'Degraded')", /Database 1\.2 GB — over your 1 GB limit/.test(hostRow) && (await head(pg)) === "Degraded", `${await head(pg)} | ${hh} | ${hostRow}`);
+  check("…and Needs attention says which limit it crossed (the hero 'Degraded')", /Database 1\.2 GB — over your 1 GB limit/.test(hostRow) && (await heroIs(pg, "Degraded")), `${await head(pg)} | ${hh} | ${hostRow}`);
   await pg.close();
 }
 
@@ -225,18 +245,22 @@ for (const [q, why] of [
 {
   const pg = await open("variant=cantcheck-gone");
   // 0.7.3 (variant A1): its "sensors gone" incident is a warning here: "Degraded", never named (a critical one counts).
-  check("its 'sensors gone' incident (a warning): 'Degraded', never named", (await head(pg)) === "Degraded", await head(pg));
-  const rows = (await attPanel(pg).locator("li.att-row .att-name").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
-  check("…one line in Needs attention (no row of its own as if it were the alarm)", rows.length === 1 && /can't check$/.test(rows[0] ?? ""), rows.join(" | "));
+  check("its 'sensors gone' incident (a warning): 'Degraded', never named", (await heroIs(pg, "Degraded")), await head(pg));
+  // 0.7.5: the watch with an incident is that incident's row ("Water leak — can't check", amber, never the alarm);
+  // the can't-check line names the others.
+  const rows = await rowTitles(pg);
+  const wl = card(pg, 1).locator("li.na-row.inc", { hasText: "Water leak" }).first();
+  check("…one row for it in Needs attention: its incident, 'can't check' (no alarm)", rows.filter((r) => /Water leak/.test(r)).length === 1 && (await text(wl.locator(".na-title"))) === "Water leak — can't check" && ((await wl.getAttribute("class")) ?? "").includes("tone-warning"), rows.join(" | "));
+  check("…not again on the can't-check line", (await card(pg, 1).locator("li.cant-row", { hasText: "Water leak" }).count()) === 0 && (await card(pg, 1).locator("li.cant-row").count()) === 1);
   check("…its tile: 'Can't check', amber (Safety)", /Can't check/.test(await text(card(pg, 2).locator("button.wtile", { hasText: "Water leak" }))) && ((await card(pg, 2).locator("button.wtile", { hasText: "Water leak" }).first().getAttribute("class")) ?? "").includes("tone-warning"));
-  check("…the incident in Open incidents: 'Maple Street · Water leak'", (await text(card(pg, 1).locator(".inc-row .inc-src"))) === "Maple Street · Water leak", await text(card(pg, 1).locator(".inc-row .inc-src")));
+  check("…the incident's row says where it comes from (Home health, no home name) and how long", /^Home health · open for /.test(await text(wl.locator(".na-src"))) && /Incident · Warning/i.test(await text(wl.locator(".pill"))), await text(wl.locator(".na-src")));
   await pg.close();
 }
 
 // ---------------------------------------------------------------- QA final: wording
 {
   const pg = await open("variant=allok&host=disk");
-  check("one thing over a limit: 'Degraded' (0.7.3), the disk in Needs attention", (await head(pg)) === "Degraded", await head(pg));
+  check("one thing over a limit: 'Degraded' (0.7.3), the disk in Needs attention", (await heroIs(pg, "Degraded")), await head(pg));
   await pg.close();
   const un = await open("variant=unavail&more=1");
   const unSub = await text(kpi(un, "Home health").locator(".k-sub"));
@@ -273,18 +297,18 @@ for (const [q, why] of [
     const pg = await open(q);
     const kv = await text(kpi(pg, "Home health").locator(".k-value"));
     const ks = await text(kpi(pg, "Home health").locator(".k-sub"));
-    check(`${q}: the hero '${hero}', Home health '${value}'`, (await head(pg)) === hero && kv === value && sub.test(ks), `${await head(pg)} | ${kv} | ${ks}`);
+    check(`${q}: the hero '${hero}', Home health '${value}'`, (await heroIs(pg, hero)) && kv === value && sub.test(ks), `${await head(pg)} | ${kv} | ${ks}`);
     await pg.close();
   }
   // Ignored for good: one fewer on the tile; the hero still Degraded.
   const pg = await open("variant=cantcheck");
-  const row = card(pg, 2).locator("li.cant-row");
+  const row = card(pg, 1).locator("li.cant-row");
   await row.getByRole("button", { name: "Ignore: Garage freezer temperature" }).click();
   await pg.waitForTimeout(250);
   await row.locator("watchfor-ignore").last().getByRole("menuitem", { name: /For good/ }).click();
   await pg.waitForTimeout(1100);
   const ks = await text(kpi(pg, "Home health").locator(".k-sub"));
-  check("ignored for good: the tile counts one fewer (2 can't check), the hero still Degraded", /\b2 can't check\b/.test(ks) && (await head(pg)) === "Degraded", `${await head(pg)} | ${ks}`);
+  check("ignored for good: the tile counts one fewer (2 can't check), the hero still Degraded", /\b2 can't check\b/.test(ks) && (await heroIs(pg, "Degraded")), `${await head(pg)} | ${ks}`);
   await pg.close();
 }
 
@@ -297,7 +321,7 @@ for (const [q, why] of [
   // never "All good" while the badge counts something.
   const things = async (pg) => {
     const hero = await head(pg);
-    const badge = Number((await text(card(pg, 2).locator(".att-panel .ph .count, .att-panel .count").first()).catch(() => "0")) || 0);
+    const badge = Number((await text(card(pg, 1).locator(".att-panel .ph .count, .att-panel .count").first()).catch(() => "0")) || 0);
     const hv = await text(kpi(pg, "Home health").locator(".k-value"));
     const hsub = await text(kpi(pg, "Home health").locator(".k-sub"));
     const monitors = kpi(pg, "Monitors");
@@ -310,7 +334,22 @@ for (const [q, why] of [
       Number(/(\d+) can't check/.exec(hsub)?.[1] ?? 0) +
       Number(/^(\d+) down$/.exec(mv)?.[1] ?? 0) +
       Number(/(\d+) needs? attention/.exec(`${mv} · ${ms}`)?.[1] ?? 0); // the value when nothing is down, else the line
-    return { hero, badge, tiles, hv, hsub, mv, ms };
+    // 0.7.5 (RULES.md §1): the badge counts the block's rows that still need someone (Device health a row per check),
+    // the host over a limit, each watch that can't check and a home waiting for a slot.
+    const rows = await card(pg, 1)
+      .locator(".att-panel")
+      .evaluate((p) => {
+        let n = 0;
+        for (const li of p.querySelector("ul.na")?.children ?? []) {
+          if (li.matches(".na-row")) n += li.classList.contains("healed") ? 0 : 1;
+          else if (li.matches(".cant-row")) {
+            const m = /^(.*?)(?: \+(\d+))? can't check$/.exec((li.querySelector(".att-name")?.textContent ?? "").replace(/\s+/g, " ").trim());
+            n += m ? m[1].split(",").length + Number(m[2] ?? 0) : 1;
+          } else if (li.matches(".host-row, .slot-row")) n += 1;
+        }
+        return n;
+      });
+    return { hero, badge, rows, tiles, hv, hsub, mv, ms };
   };
   const scenarios = [
     ["variant=homeinc", 2, "Degraded"], // Device health, Shop (its certificate once)
@@ -325,12 +364,12 @@ for (const [q, why] of [
   for (const [q, n, hero] of scenarios) {
     const pg = await open(q);
     const c = await things(pg);
-    check(`${q}: badge and tiles count ${n}, the hero says '${hero}'`, c.hero === hero && c.badge === n && c.tiles === n, JSON.stringify(c));
+    check(`${q}: the tiles count ${n} things, the badge the block's rows, the hero says '${hero}'`, (await heroIs(pg, hero)) && c.tiles === n && c.badge === c.rows && c.badge >= n, JSON.stringify(c));
     await pg.close();
   }
   // Folded, never lost: the certificate monitor is one row with its site, and still has its dialog under Monitors.
   const pg = await open("variant=homeinc");
-  const rows = await card(pg, 2).locator(".att-panel li.att-row .att-name").allTextContents();
+  const rows = await rowNames(pg);
   check("hero-several: Needs attention lists Shop once, the certificate folded into it", rows.filter((r) => /Shop|shop\.maplestreet\.studio/.test(r)).length === 1 && rows.some((r) => r.trim() === "Shop"), rows.join(" | "));
   const certTile = pg.locator("watchfor-panel-card").locator("button.mtile", { hasText: "shop.maplestreet.studio certificate" }).first();
   check("…the certificate monitor is still in Monitors", (await certTile.count()) === 1);
@@ -353,9 +392,9 @@ for (const [q, why] of [
   await pg.waitForTimeout(500);
   const tileSub = `${await text(tileM.locator(".k-value"))} · ${await text(tileM.locator(".k-sub"))}`;
   const line = await text(card(pg, 0).locator(".active-filter .mc"));
-  const badge = await text(card(pg, 2).locator(".att-panel .count"));
+  const badge = await text(card(pg, 1).locator(".att-panel .count"));
   check("Monitors filter: the tile, its line and the badge all say 1 (the certificate counted with its site)", /1 needs attention/.test(tileSub) && /1 needs attention/.test(line) && badge === "1", `${tileSub} | ${line} | ${badge}`);
-  const fold = card(pg, 2).locator(".att-row", { hasText: "Shop" }).first().locator(".att-fold");
+  const fold = card(pg, 1).locator("li.na-row", { hasText: "Shop" }).first().locator(".att-fold");
   check("…the Shop row: 'Its certificate monitor: shop.maplestreet.studio certificate — SSL 9 d'", /^Its certificate monitor: shop\.maplestreet\.studio certificate — SSL 9 d$/.test(await text(fold)), await text(fold));
   await fold.getByRole("button", { name: /shop\.maplestreet\.studio certificate/ }).click();
   await pg.waitForTimeout(500);
@@ -364,7 +403,7 @@ for (const [q, why] of [
   await pg.close();
   // Its own incident: its own row, counted (nothing folded).
   const lt = await open("variant=homeinc&lang=lt");
-  check("…lt: 'Jo sertifikato monitorius: …'", /^Jo sertifikato monitorius: shop\.maplestreet\.studio certificate/.test(await text(card(lt, 2).locator(".att-fold").first())), await text(card(lt, 2).locator(".att-fold").first()));
+  check("…lt: 'Jo sertifikato monitorius: …'", /^Jo sertifikato monitorius: shop\.maplestreet\.studio certificate/.test(await text(card(lt, 1).locator(".att-fold").first())), await text(card(lt, 1).locator(".att-fold").first()));
   await lt.close();
 }
 

@@ -13,7 +13,7 @@ const check = (name, ok, extra = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? ` — ${extra}` : ""}`);
   if (!ok) failed++;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health, 3 monitors
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 Needs attention (0.7.5: with the incidents), 2 Home health, 3 monitors
 
 // Every incident row of the open dialog: its words whole, its title not squeezed, nothing out of the row, and where
 // its times are (under the title, or beside it).
@@ -141,12 +141,13 @@ for (const variant of ["sysint", "sysint-long"]) {
 // Device health with two open incidents, "Low batteries" and "Devices offline" (the real payload's shape: mock.js
 // dh-checks). Both rows said the watch's combined "1 device offline · 1 low battery". Each says its own check's problems
 // now, in the user's language; a check OK again while its incident is still open says so (dh-checks-ok).
+// 0.7.5 (owner, final mockup): one row per incident in Needs attention; one device: the device and what is wrong lead
+// ("Coffee plug offline", "Hallway motion battery low · 15 %"); a check OK again: its label, then "OK again — closing
+// the incident".
 const OWN = {
-  // 0.7.3: each row's title is its check's label in the card's language (incident-lead.ts), WatchFor's English title only
-  // in the Open in WatchFor tooltip.
-  en: { off: "Coffee plug: offline", low: "Hallway motion: 15 %", closing: "OK again — closing the incident", dh: "Device health", offT: "Devices offline", lowT: "Low batteries" },
-  lt: { off: "Coffee plug: be ryšio", low: "Hallway motion: 15 %", closing: "Vėl gerai — incidentas uždaromas", dh: "Prietaisų būklė", offT: "Prietaisai be ryšio", lowT: "Senkančios baterijos" },
-  de: { off: "Coffee plug: offline", low: "Hallway motion: 15 %", closing: "Wieder OK — der Vorfall wird geschlossen", dh: "Gerätezustand", offT: "Geräte offline", lowT: "Schwache Batterien" },
+  en: { off: "Coffee plug offline", low: "Hallway motion battery low · 15 %", closing: "Low batteries — OK again — closing the incident" },
+  lt: { off: "Coffee plug be ryšio", low: "Hallway motion baterija senka · 15 %", closing: "Senkančios baterijos — vėl gerai — incidentas uždaromas" },
+  de: { off: "Coffee plug offline", low: "Hallway motion Batterie schwach · 15 %", closing: "Schwache Batterien — wieder OK — der Vorfall wird geschlossen" },
 };
 const plain = (text) => (text ?? "").replace(/\s+/g, " ").trim();
 for (const [lang, want] of Object.entries(OWN)) {
@@ -157,22 +158,18 @@ for (const [lang, want] of Object.entries(OWN)) {
       await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=${variant}&lang=${lang}&theme=light`);
       await pg.waitForFunction(() => window.__wf?.ready === true);
       await pg.waitForTimeout(600);
-      const why = async (rule) => {
-        const row = card(pg, 1).locator(".inc-row").filter({ has: pg.locator(".inc-title", { hasText: new RegExp(`^\\s*${rule}\\s*$`) }) });
-        return (await row.count()) === 1 ? plain(await row.locator(".inc-why").first().textContent()) : "(no row)";
-      };
-      const off = await why(want.offT);
-      const low = await why(want.lowT);
-      const att = card(pg, 2).locator(".att-row").filter({ has: pg.locator(".att-name", { hasText: want.dh }) });
-      const combined = (await att.count()) ? plain(await att.locator(".att-sum").first().textContent()) : "";
-      const label = `Open incidents ${variant} ${lang} ${width}`;
-      check(`${label}: Devices offline names its own device`, off === want.off, off);
+      const titles = (await card(pg, 1).locator("li.na-row.inc .na-title").allTextContents()).map(plain);
+      // The watch's combined words, as its Home health tile says them.
+      const combined = plain(await card(pg, 2).locator('button.wtile[data-watch="device_health"] .ws').first().textContent());
+      const label = `Needs attention ${variant} ${lang} ${width}`;
+      check(`${label}: two incident rows`, titles.length === 2, titles.join(" | "));
+      check(`${label}: Devices offline names its own device`, titles.includes(want.off), titles.join(" | "));
       check(
         `${label}: Low batteries ${variant === "dh-checks" ? "names its own battery" : "says it is OK again (its incident still open)"}`,
-        low === (variant === "dh-checks" ? want.low : want.closing),
-        low,
+        titles.includes(variant === "dh-checks" ? want.low : want.closing),
+        titles.join(" | "),
       );
-      check(`${label}: neither row says the watch's combined line`, !!combined && off !== combined && low !== combined, combined);
+      check(`${label}: neither row says the watch's combined line`, !!combined && titles.every((x) => !x.includes(combined)), combined);
       await pg.close();
     }
   }

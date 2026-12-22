@@ -13,6 +13,7 @@ import {
   mdiHelpCircle,
   mdiHelpCircleOutline,
   mdiMagnify,
+  mdiMenuDown,
   mdiOpenInNew,
   mdiPauseCircle,
   mdiPulse,
@@ -45,6 +46,8 @@ export const ICONS = {
   more: mdiDotsHorizontal,
   /** 0.7.4: How it works. */
   help: mdiHelpCircleOutline,
+  /** 0.7.5: "Ignore ▾" on Needs attention's rows. */
+  menuDown: mdiMenuDown,
   web: "mdi:web",
   server: "mdi:server",
   home: "mdi:home-heart",

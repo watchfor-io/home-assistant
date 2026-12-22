@@ -847,6 +847,97 @@ export function ownerEntries(variant = "") {
         : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
     );
   }
+  if (variant.startsWith("v075")) {
+    // 0.7.5 (owner's final mockup, its real situation): one device offline with WatchFor's "Devices offline" incident
+    // on the home's check (warning, open 8 h 32 min), nothing else wrong. ?dev=2: a second device; ?batt=1: two low
+    // batteries (?batt=one: one) (WatchFor's digest-level "info" incident: shown with no incident's buttons); ?ack=1: someone is on it; ?mon=1: a monitor's incident too (critical);
+    // ?dev=7: seven devices ("Show all"). v075-clear: all clear. Shaped as the integration sends them
+    // (fixtures/real/status.json: its battery items and battery list, its check keys; a device offline as card_items).
+    const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
+    const clear = variant === "v075-clear";
+    const devs = clear ? 0 : Number(q.get("dev") ?? 1);
+    const batt = !clear && (q.get("batt") === "1" || q.get("batt") === "one");
+    const ack = q.get("ack") === "1";
+    const real = realStatus.result.entries[0].watches.find((w) => w.id === "device_health");
+    const PLUGS = [
+      ["Aquarium plug", 8.53],
+      ["Garage smart plug", 2.1],
+      ["Hallway lamp", 1.4],
+      ["Office heater plug", 1.2],
+      ["Porch light", 0.9],
+      ["Garden pump", 0.7],
+      ["Attic fan", 0.5],
+    ];
+    const offline = PLUGS.slice(0, devs).map(([name, h], n) => ({
+      kind: "offline",
+      ok: false,
+      name,
+      since: iso(t - h * 3_600_000),
+      entity_id: `switch.${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`,
+      device_id: `feed00000000000000000000000000${30 + n}`,
+      icon: "mdi:power-socket-eu",
+      integration: "mqtt",
+    }));
+    const lows = batt
+      ? [
+          ["Kitchen door sensor", 12, "sensor.kitchen_door_sensor_battery"],
+          ["Hallway motion sensor", 15, "sensor.hallway_motion_battery"],
+        ]
+          .slice(0, q.get("batt") === "one" ? 1 : 2)
+          .map(([name, value, entity_id], n) => ({ ...structuredClone(real.items[0]), name, value, entity_id, device_id: `feed00000000000000000000000000${50 + n}` }))
+      : [];
+    const items = [...offline, ...lows];
+    const home = "Linden Cottage";
+    const inc = (id, key, rule, sev, reason, min, acked) => ({
+      id,
+      title: `${home}: ${rule}`,
+      monitor_id: "home",
+      monitor_name: home,
+      rule_name: rule,
+      check_key: key,
+      severity: sev,
+      acknowledged: acked,
+      started_at: iso(t - min * MIN),
+      reason,
+      url: `https://watchfor.io/dashboard/organization/incidents/${id}`,
+    });
+    incidents = devs ? [inc(7501, "devices_offline", "Devices offline", "warning", offline.map((x) => `${x.name}: offline`).join(" · "), 8 * 60 + 32, ack)] : [];
+    // Low batteries: WatchFor's digest-level incident (severity "info", as recorded from a real home): no Acknowledge.
+    if (batt) incidents.push(inc(7503, "batteries_low", "Low batteries", "info", lows.map((x) => `${x.name}: ${x.value} %`).join(" · "), 2 * 24 * 60 + 40, false));
+    const monInc = q.get("mon") === "1" && !clear;
+    if (monInc) {
+      incidents.push({ id: 7502, title: "Minecraft server: Availability Check", monitor_id: "game", monitor_name: "Minecraft server", rule_name: "Availability Check", check_key: null, severity: "critical", acknowledged: false, started_at: iso(t - 14 * MIN), reason: "Server did not answer the status query", url: "https://watchfor.io/dashboard/organization/incidents/7502" });
+    }
+    mlist = mlist.map((m) => ({
+      ...m,
+      status: m.status === "paused" ? "paused" : monInc && m.id === "game" ? "down" : "up",
+      open_incident: monInc && m.id === "game" ? { id: 7502, title: "Minecraft server: Availability Check", started_at: iso(t - 14 * MIN), acknowledged: false, severity: "critical" } : m.id === "home" && devs ? { id: 7501, title: `${home}: Devices offline`, started_at: iso(t - (8 * 60 + 32) * MIN), acknowledged: ack, severity: "warning" } : null,
+      ssl_days_left: typeof m.ssl_days_left === "number" ? Math.max(m.ssl_days_left, 41) : m.ssl_days_left,
+      domain_days_left: typeof m.domain_days_left === "number" ? Math.max(m.domain_days_left, 120) : m.domain_days_left,
+    }));
+    exp = [];
+    const batteries = structuredClone(real.batteries).filter((b) => b.entity_id !== "sensor.hallway_motion_battery").map((b) => ({ ...b, status: "ok", level: Math.max(b.level ?? 60, 40) }));
+    for (const x of lows) batteries.push({ entity_id: x.entity_id, device_id: x.device_id, name: x.name, area: "Hallway", level: x.value, binary: false, low: null, status: "low", last_changed: iso(t - 2 * 86_400_000), safety: false });
+    watchList = watches
+      .filter((w) => !["water", "smoke", "door"].includes(w.id))
+      .map((w) =>
+        w.id === "device_health"
+          ? {
+              ...w,
+              state: items.length ? "failing" : "ok",
+              severity: "warning",
+              reason: items.length ? items.map((x) => (x.kind === "battery" ? `${x.name}: ${x.value} %` : `${x.name}: offline`)).join(" · ") : null,
+              problems: items.length,
+              items,
+              check_names: real.check_names,
+              check_keys: real.check_keys,
+              batteries,
+            }
+          : { ...w, state: "ok", reason: w.id === "backups" ? w.reason : null, problems: 0, items: [] },
+      );
+    watchList.splice(4, 0, { id: "zigbee", name: "Zigbee coordinator", kind: "preset", state: "ok", reason: null, check_names: ["Zigbee coordinator"], check_keys: ["zigbee"], entity_id: "binary_sensor.watchfor_zigbee", device_id: "dev-org", last_ping_at: iso(t - 4 * MIN), ping_every_s: 600, alert_after_s: null });
+    sysFields = { ...sysFields, home: { state: "active", url: "https://watchfor.io/dashboard/organization/homes/home-1", monitor_id: "home", last_report_at: iso(t - 40_000), over_limit: [], check_limit: 64 } };
+  }
   if (variant.startsWith("homeinc-lowbattery")) {
     // QA r8 (seen on a real home): everything else fine, Device health failing with one low battery only. WatchFor
     // opens its incident with severity "info" (a low battery is digest-level): amber everywhere, never red.

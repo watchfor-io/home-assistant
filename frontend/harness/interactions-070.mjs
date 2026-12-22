@@ -5,6 +5,7 @@
 // keyboard (Tab, its names as its accessible name, the tooltip on focus and on hover).
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
+import { heroVsBlock } from "./hero-075.mjs";
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -22,7 +23,7 @@ const open = async (q, viewport = { width: 1440, height: 1000 }) => {
   await pg.waitForTimeout(600);
   return pg;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 needs attention (0.7.5: incidents in it), 2 Home health
 const text = async (loc) => ((await loc.textContent()) ?? "").replace(/\s+/g, " ").trim();
 const deepActive = (pg) =>
   pg.evaluate(() => {
@@ -171,16 +172,21 @@ for (const [lang, word] of [
   await pg.waitForTimeout(150);
   const generic = /integrations? failing|\b\d+ problems?\b(?! ·)/;
   const head = await text(card(pg, 0).locator(".headline"));
-  // 0.7.3 (owner, variant A1): the hero a status and a count only; their own words are in Needs attention (below).
-  check("the headline: a status, no names (Degraded)", head.endsWith("Degraded") && !/Recorder|integration failing/.test(head), head);
+  // 0.7.5 (owner): "Needs attention" with the block's badge (amber), no names; their own words are in Needs attention
+  // (below).
+  const hv = await heroVsBlock(pg);
+  check("the headline: 'Needs attention' with the block's amber badge, no names", hv.same && hv.tone === "warning" && !/Recorder|integration failing/.test(head), hv.text);
   const tile = card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" });
   const sub = await text(tile.locator(".k-sub"));
   // 0.7.3 (variant A1): the tile counts only.
   check("the Home health tile counts, never names", /^\d+ watches$/.test(sub), sub);
   const wtile = await text(hh.locator('button.wtile[data-watch="system_health"] .ws'));
   check("…and System health's own tile", wtile === "Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", wtile);
-  const row = await text(card(pg, 2).locator(".att-row", { hasText: "System health" }).first());
-  check("Needs attention says it the same way", row.includes("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours") && !generic.test(row.replace("Recorder stopped saving history · 2 unexpected restarts in the last 24 hours", "")), row);
+  // 0.7.5: "<watch> — <what's wrong>", the phrase mid-line in lower case.
+  const sysRow = card(pg, 1).locator("li.na-row", { hasText: "System health" }).first();
+  const row = await text(sysRow);
+  const said = await text(sysRow.locator(".na-status"));
+  check("Needs attention says it the same way", said === "recorder stopped saving history · 2 unexpected restarts in the last 24 hours" && !generic.test(row.replace(said, "")), row);
   await pg.close();
   // In German and Lithuanian: the backend's names (Home Assistant's language) and the card's own words.
   for (const [lang, sys, words] of [

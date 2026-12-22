@@ -1,10 +1,12 @@
 // 0.7.1 in a real browser (mock hass): every section's header icon shows the section's state, one rule everywhere —
 // red anything critical or down, amber a look needed, green all OK, grey nothing to judge (and 0.7's calm "can't check"
 // of a watch that isn't Safety). Read as painted (the computed colour, light and dark), in the hero tiles' colours and
-// contrast: a header with a tile above it (Home health, Monitors, Servers, Open incidents) is exactly that tile's icon.
+// contrast: a header with a tile above it (Home health, Monitors, Servers) is exactly that tile's icon. 0.7.5: the open
+// incidents are rows of Needs attention (no Open incidents section of their own; its hero tile stays).
 // HEADERS_ONLY=cases,lowbattery,twoamber,cues,words,alertsoff,certs runs only those blocks (QA batch 10).
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
+import { heroVsBlock } from "./hero-075.mjs";
 import { statusId } from "./real-shapes.js";
 
 const server = await serve(0);
@@ -57,17 +59,18 @@ const read = (pg) =>
 const CASES = [
   ["all OK", "variant=allok", { "Needs attention": "success", "Home health": "success", Monitors: "success", Servers: "success", "Certificates & domains": "success", "Open incidents": "-" }],
   ["all clear, a certificate in 21 days", "variant=allclear", { "Needs attention": "success", "Home health": "success", Monitors: "success", "Certificates & domains": "warning" }],
-  ["a warning (a slow API)", "variant=warn", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "success", Monitors: "warning", Servers: "success" }],
+  ["a warning (a slow API)", "variant=warn", { "Open incidents": "-", "Needs attention": "warning", "Home health": "success", Monitors: "warning", Servers: "success" }],
   // QA 0.7.1: one severity per problem: Device health's incident nobody acknowledged is a warning, so Home health and
   // Needs attention are amber like Open incidents (red before: the mock's watch carries no severity, as before 0.3.1).
-  ["Device health, its warning incident nobody acknowledged", "variant=unack", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning", Monitors: "warning", "Certificates & domains": "warning" }],
+  ["Device health, its warning incident nobody acknowledged", "variant=unack", { "Open incidents": "-", "Needs attention": "warning", "Home health": "warning", Monitors: "warning", "Certificates & domains": "warning" }],
   // QA batch 10: the owner scene's problem is Device health (devices offline, low batteries), a warning in WatchFor (its
   // incident is "warning"; the integration sends the watch's severity from WatchFor: devices offline warning, low
   // batteries info, the worst of them). Acknowledged, it stays amber: someone's on it (blue) is the incidents' colour,
   // never a calmer Home health. (It read red while the mock's watch carried no severity, before the real shapes.)
-  ["acknowledged: someone's on it", "", { "Open incidents": "work", "Home health": "warning" }],
+  // 0.7.5: Needs attention (its rows the incidents) amber: an acknowledged incident is a warning there.
+  ["acknowledged: someone's on it", "", { "Open incidents": "-", "Needs attention": "warning", "Home health": "warning" }],
   // …and a critical one acknowledged stays red: the leak (Safety, critical in WatchFor) with someone on it.
-  ["acknowledged, a critical leak: still red", "variant=severity-one-leak&acked=1", { "Open incidents": "work", "Home health": "error" }],
+  ["acknowledged, a critical leak: still red", "variant=severity-one-leak&acked=1", { "Open incidents": "-", "Needs attention": "warning", "Home health": "error" }],
   // QA 0.7.1 (real shapes): red needs a critical problem; a watch of your own WatchFor alerts on as critical.
   ["critical (a watch of your own WatchFor alerts on as critical)", "variant=cantcheck-problem", { "Needs attention": "error", "Home health": "error" }],
   ["a server over a limit", "variant=allok&servers=hot", { "Needs attention": "warning", Servers: "warning", Monitors: "success" }],
@@ -82,10 +85,10 @@ const CASES = [
   ["Safety watches that can't check", "variant=cantcheck", { "Home health": "warning", "Needs attention": "warning" }],
   ["watches over the home's limit", "variant=allok&overlimit=5", { "Home health": "warning" }],
   // QA r8 (real HA): a low battery's incident has severity "info": amber, never red.
-  ["a low battery ('info' incident, nobody acknowledged)", "variant=homeinc-lowbattery", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning", Monitors: "success" }],
+  ["a low battery ('info' incident, nobody acknowledged)", "variant=homeinc-lowbattery", { "Open incidents": "-", "Needs attention": "warning", "Home health": "warning", Monitors: "success" }],
   // QA 0.7.1 (real HA): one severity per problem, WatchFor's: the Freezer's stored "Critical" never turns it red.
-  ["the Freezer stored as Critical, WatchFor's incident a warning", "variant=severity-one", { "Open incidents": "warning", "Needs attention": "warning", "Home health": "warning" }],
-  ["…and a Safety watch failing (critical)", "variant=severity-one-leak", { "Open incidents": "error", "Needs attention": "error", "Home health": "error" }],
+  ["the Freezer stored as Critical, WatchFor's incident a warning", "variant=severity-one", { "Open incidents": "-", "Needs attention": "warning", "Home health": "warning" }],
+  ["…and a Safety watch failing (critical)", "variant=severity-one-leak", { "Open incidents": "-", "Needs attention": "error", "Home health": "error" }],
   // QA batch 10 (stage): an SSL monitor with no expiry yet, down with an open incident: Certificates & domains is red.
   ["an SSL monitor down, no expiry yet", "qa10=1", { "Certificates & domains": "error", Monitors: "error" }],
 ];
@@ -121,7 +124,8 @@ if (run("cases")) for (const theme of ["light", "dark"]) {
 
 // QA r8 (real HA): the only open incident is a low battery, severity "info". The hero's dot and its words never
 // disagree: an amber dot ("Needs attention", never "Problem"), Open incidents and Home health in the same amber, the
-// incident's row and its pulse amber. Light and dark, English and Lithuanian.
+// incident's row and its pulse amber. Light and dark, English and Lithuanian. 0.7.5 (owner): a low battery goes in the
+// digest: its row is a problem's (no incident's buttons), amber, its pill amber.
 if (run("lowbattery")) for (const [theme, lang] of [["light", "en"], ["dark", "lt"]]) {
   const pg = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   pg.on("pageerror", (e) => check(`no page errors (low battery, ${lang})`, false, e.message));
@@ -132,7 +136,7 @@ if (run("lowbattery")) for (const [theme, lang] of [["light", "en"], ["dark", "l
     const [hero, inc] = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
     const dot = hero.querySelector(".headline-block .pulse");
     const tiles = Object.fromEntries([...hero.querySelectorAll(".kpi")].map((k) => [k.querySelector(".k-icon")?.closest(".kpi")?.querySelector(".k-title")?.textContent?.trim(), k.className]));
-    const row = inc?.querySelector(".inc-row");
+    const row = inc?.querySelector(".na-panel li.na-row");
     return {
       dot: dot?.className ?? "",
       label: dot?.getAttribute("aria-label") ?? "",
@@ -141,21 +145,26 @@ if (run("lowbattery")) for (const [theme, lang] of [["light", "en"], ["dark", "l
       headline: hero.querySelector(".headline")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
       tiles,
       row: row?.className ?? "",
-      rowPulse: row?.querySelector(".pulse")?.className ?? "",
-      rowTitle: row?.querySelector(".inc-title")?.textContent?.trim() ?? "",
+      rowPill: row?.querySelector(".na-ctx .pill")?.className ?? "",
+      rowButtons: row ? [...row.querySelectorAll(".na-acts button")].map((b) => b.textContent.trim()).filter(Boolean) : [],
+      rowTitle: row?.querySelector(".na-title")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
     };
   });
   const words = lang === "lt" ? { problem: "Problema", warning: "Reikia dėmesio", inc: "Atviri incidentai", health: "Namų būklė", degraded: "Veikia su trikdžiais" } : { problem: "Problem", warning: "Needs attention", inc: "Open incidents", health: "Home health", degraded: "Degraded" };
   const tag = `low battery (${theme}, ${lang})`;
   check(`${tag}: the hero's dot is amber, not red`, /\bs-warning\b/.test(got.dot) && !/s-problem/.test(got.dot) && /tone-warning/.test(got.block), `${got.dot} | ${got.block}`);
   check(`${tag}: …its words agree ('${words.warning}', never '${words.problem}')`, got.label === words.warning && got.sr.startsWith(words.warning) && !got.sr.startsWith(words.problem), `${got.label} | ${got.sr}`);
-  // 0.7.3 (owner, variant A1): a status, no names ("Degraded"); Needs attention names it.
-  check(`${tag}: …and say '${words.degraded}', no names`, got.headline.endsWith(words.degraded) && !/low battery|senk|Device health|Prietaisų/i.test(got.headline), got.headline);
+  // 0.7.5 (owner): "Needs attention" with the block's badge (amber), no names; Needs attention names it.
+  const hv = await heroVsBlock(pg);
+  check(`${tag}: …and say '${words.warning}' with the block's amber badge, no names`, hv.same && hv.tone === "warning" && !/low battery|senk|Device health|Prietaisų/i.test(got.headline), hv.text);
   const incTile = got.tiles[words.inc] ?? "";
-  check(`${tag}: Open incidents is amber, not red`, /tone-warning/.test(incTile) && !/tone-error/.test(incTile), incTile || JSON.stringify(got.tiles));
+  // 0.7.5 (owner): a low battery's "info" incident goes in the digest, no alert: the Open incidents tile counts none.
+  check(`${tag}: Open incidents counts no alert (the digest's), never red`, /tone-success/.test(incTile) && !/tone-error/.test(incTile), incTile || JSON.stringify(got.tiles));
   const healthTile = got.tiles[words.health] ?? "";
   check(`${tag}: Home health is amber`, /tone-warning/.test(healthTile), healthTile || JSON.stringify(got.tiles));
-  check(`${tag}: the incident's row and its pulse are amber`, got.rowTitle === "Batteries low" && /tone-warning/.test(got.row) && /\bs-warning\b/.test(got.rowPulse), `${got.rowTitle} | ${got.row} | ${got.rowPulse}`);
+  const lowTitle = lang === "lt" ? "Kitchen motion sensor baterija senka · 4 %" : "Kitchen motion sensor battery low · 4 %";
+  check(`${tag}: its row and its pill are amber, never red`, got.rowTitle === lowTitle && /tone-warning/.test(got.row) && !/tone-error/.test(got.row) && /tone-warning/.test(got.rowPill) && !/tone-error/.test(got.rowPill), `${got.rowTitle} | ${got.row} | ${got.rowPill}`);
+  check(`${tag}: …a problem's row (the digest): no Acknowledge or Resolve`, /\bprob\b/.test(got.row) && got.rowButtons.length === 0, `${got.row} | ${got.rowButtons.join(", ")}`);
   await pg.close();
 }
 
@@ -174,12 +183,13 @@ if (run("twoamber")) {
       dot: dot?.className ?? "",
       label: dot?.getAttribute("aria-label") ?? "",
       headline: hero.querySelector(".headline")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
-      rows: [...(inc?.querySelectorAll(".inc-row") ?? [])].map((r) => ({ title: r.querySelector(".inc-title")?.textContent?.trim(), cls: r.className, pulse: r.querySelector(".pulse")?.className ?? "" })),
+      rows: [...(inc?.querySelectorAll(".na-panel li.na-row") ?? [])].map((r) => ({ title: r.querySelector(".na-title")?.textContent?.replace(/\s+/g, " ").trim(), cls: r.className, pill: r.querySelector(".na-ctx .pill")?.className ?? "" })),
       tile: [...hero.querySelectorAll(".kpi")].find((k) => k.querySelector(".k-title")?.textContent?.trim() === "Open incidents")?.className ?? "",
     };
   });
-  check("two open (low battery + system health): both rows amber, their pulses amber", got.rows.length === 2 && got.rows.every((r) => /tone-warning/.test(r.cls) && /\bs-warning\b/.test(r.pulse)), JSON.stringify(got.rows));
-  check("…the hero's dot amber for 'Degraded' (never 'Problem')", /\bs-warning\b/.test(got.dot) && got.label === "Needs attention" && /Degraded$/.test(got.headline), `${got.dot} | ${got.label} | ${got.headline}`);
+  check("two open (low battery + system health): both rows amber, their pills amber", got.rows.length === 2 && got.rows.every((r) => /tone-warning/.test(r.cls) && /tone-warning/.test(r.pill) && !/tone-error/.test(r.cls + r.pill)), JSON.stringify(got.rows));
+  const hv = await heroVsBlock(pg);
+  check("…the hero's dot amber for 'Needs attention' and the block's amber badge (never 'Problem')", /\bs-warning\b/.test(got.dot) && got.label === "Needs attention" && hv.same && hv.tone === "warning", `${got.dot} | ${got.label} | ${hv.text}`);
   check("…Open incidents amber", /tone-warning/.test(got.tile) && !/tone-error/.test(got.tile), got.tile);
   await pg.close();
 }
@@ -191,9 +201,9 @@ if (run("cues")) {
   await pg.goto(`${base}?view=v2&push=0&scenario=owner&variant=warn`);
   await pg.waitForFunction(() => window.__wf?.ready === true);
   await pg.waitForTimeout(600);
-  const att = pg.locator("watchfor-panel-card").nth(2).locator(".att-panel");
+  const att = pg.locator("watchfor-panel-card").nth(1).locator(".na-panel");
   const badge = att.locator(".ph .count");
-  check("amber Needs attention: its badge in the same amber, the row says why", ((await badge.getAttribute("class")) ?? "").includes("tone-warning") && (await att.locator("li.att-row").count()) > 0);
+  check("amber Needs attention: its badge in the same amber, the row says why", ((await badge.getAttribute("class")) ?? "").includes("tone-warning") && (await att.locator("li.na-row").count()) > 0);
   await pg.close();
   const ps = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await ps.goto(`${base}?view=v2&push=0&scenario=owner&variant=gone050`);
@@ -215,10 +225,10 @@ if (run("words")) {
       const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
       const head = roots[0].querySelector(".headline");
       const vh = txt(head?.querySelector(".visually-hidden"));
-      const rows = roots.flatMap((r) => [...r.querySelectorAll(".att-panel .att > li")]).map((li) => txt(li));
+      const rows = roots.flatMap((r) => [...r.querySelectorAll(".na-panel .na > li")]).map((li) => txt(li));
       const tile = [...roots[0].querySelectorAll(".kpi")].map((k) => txt(k)).find((x) => x.startsWith("Home health")) ?? "";
-      // 0.7.3: the second line, or the title when what happened leads the row (incident-lead.ts).
-      const why = roots.flatMap((r) => [...r.querySelectorAll(".inc-row")]).map((x) => txt(x.querySelector(".inc-why")) || txt(x.querySelector(".inc-title")));
+      // 0.7.5: what happened, after the thing on an incident's row ("<watch> — <what happened>").
+      const why = roots.flatMap((r) => [...r.querySelectorAll("li.na-row.inc")]).map((x) => txt(x.querySelector(".na-status")) || txt(x.querySelector(".na-title")));
       const sub = roots[0].querySelector(".subline");
       return { text: txt(head).slice(vh.length).trim(), sub: sub ? txt(sub) : "", rows, tile, why };
     });
@@ -231,9 +241,10 @@ if (run("words")) {
     const reason = variant === "door-open-two" ? "Hall door Contact: open · Back door Contact: open" : "Hall door Contact: open";
     // A Safety watch: WatchFor's severity is critical, acknowledged or not (someone's on it).
     const acked = variant === "door-open-acked";
-    // 0.7.3 (owner, variant A1): the hero counts the problem (a Safety watch, critical, acknowledged or not), never
-    // names it; the Home health tile counts; the rows and the incident say what.
-    check(`${variant}: the hero '1 problem', nothing under it (acked: ${acked})`, h.text === "1 problem" && h.sub === "", `${h.text} | ${h.sub}`);
+    // 0.7.5 (owner): the hero says "Needs attention" with the block's badge (red while nobody is on the Safety watch,
+    // amber once acknowledged), never names it; the Home health tile counts; the rows and the incident say what.
+    const hv = await heroVsBlock(pg);
+    check(`${variant}: the hero 'Needs attention' with the block's badge, nothing under it (acked: ${acked})`, hv.same && hv.tone === (acked ? "warning" : "error") && h.sub === "", `${hv.text} | ${h.sub}`);
     check(`${variant}: the Home health tile counts, never names`, !h.tile.includes(reason) && !h.tile.includes("Door or window") && (h.tile.match(/1 problem/g) ?? []).length <= 1, h.tile);
     check(`${variant}: the incident's row says what`, h.why.includes(reason), JSON.stringify(h.why));
     const row = h.rows.find((r) => r.startsWith("edge-eu-1")) ?? "";
@@ -260,12 +271,13 @@ if (run("words")) {
       const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
       // A watch of your own: the status knows it as "watch_<id>" (the integration's key).
       const name = txt(all(`.wtile[data-watch="${window.__wf.statusId("door")}"] .wn`)[0]);
-      const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
+      // 0.7.5: its incident's row is its Needs attention row (one row: the watch, then what is wrong).
+      const li = all(".na > li").find((x) => txt(x.querySelector(".na-thing")) === name);
       return {
         name,
         sub: all(".kpi .k-sub").map((x) => txt(x)).find((x) => !!name && x.startsWith(name)) ?? "",
-        row: txt(li?.querySelector(".att-sum")),
-        why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why"))),
+        row: txt(li?.querySelector(".na-status")),
+        why: all("li.na-row.inc").filter((r) => txt(r.querySelector(".na-thing")) === name).map((r) => txt(r.querySelector(".na-status"))),
         tile: txt(all(`.wtile[data-watch="${window.__wf.statusId("door")}"] .ws`)[0]),
       };
     });
@@ -275,7 +287,7 @@ if (run("words")) {
       const rest = at < 0 ? "" : text.slice(at + got.name.length);
       return /^ [—–] /.test(rest) ? rest.slice(3).replace(/ \([^)]*\)$/, "") : "";
     };
-    // 0.7.3 (owner, variant A1): the hero counts ("1 problem"), the Home health tile counts; the watch's own tile is
+    // 0.7.5 (owner): the hero says "Needs attention" and a count, the Home health tile counts; the watch's own tile is
     // the reference for its words.
     const heroWhat = got.tile;
     const hp = heroWhat.split(" · ");
@@ -309,8 +321,8 @@ if (run("words")) {
         incidents: kpi("Open incidents"),
         freezer: by(".wtile", "Freezer too warm"),
         leak: by(".wtile", "Water leak"),
-        freezerRow: by(".att > li", "Freezer too warm"),
-        freezerInc: by(".inc-row", "Freezer too warm"),
+        freezerRow: by(".na > li", "Freezer too warm"),
+        freezerInc: by("li.na-row.inc", "Freezer too warm"),
       };
     });
     // QA 0.7.1 (owner): its own words, never another severity's: the Freezer (a warning) never "1 problem" on its Needs
@@ -320,7 +332,7 @@ if (run("words")) {
       const txt = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
       const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
       const tile = (id) => txt(all(`.wtile[data-watch="${id}"] .ws`)[0]);
-      const row = (name) => txt(all(".att > li").find((x) => txt(x).startsWith(name)));
+      const row = (name) => txt(all(".na > li").find((x) => txt(x).startsWith(name)));
       return { freezerTile: tile(window.__wf.statusId("freezer")), freezerRow: row("Freezer too warm"), leakTile: tile(window.__wf.statusId("water")), leakRow: row("Water leak") };
     });
     // QA 0.7.1 batch 9 (one phrase): a watch of your own says what its sensor says on its row and tile, as the hero
@@ -337,7 +349,8 @@ if (run("words")) {
       await pg.waitForFunction(() => window.__wf?.ready === true);
       await pg.waitForTimeout(700);
       const h = await hero(pg);
-      check("severity-one + a hot server: 'Degraded' (0.7.3), the reasons on their rows", h.text === "Degraded" && h.sub === "" && h.rows.some((r) => r.includes("Freezer thermometer: -5 °C")) && h.rows.some((r) => r.includes("CPU 97%")), `${h.text} | ${h.sub}`);
+      const hv = await heroVsBlock(pg);
+      check("severity-one + a hot server: 'Needs attention' with the block's amber badge (0.7.5), the reasons on their rows", hv.same && hv.tone === "warning" && h.sub === "" && h.rows.some((r) => r.includes("Freezer thermometer: -5 °C")) && h.rows.some((r) => r.includes("CPU 97%")), `${h.text} | ${h.sub}`);
     }
     check(
       `${variant}: one severity per problem (the Freezer amber everywhere${variant.endsWith("leak") ? ", the Safety watch red" : ""})`,
@@ -353,7 +366,8 @@ if (run("words")) {
   await pg.waitForFunction(() => window.__wf?.ready === true);
   await pg.waitForTimeout(700);
   const lt = await hero(pg);
-  check("lt: a server alone: the hero 'Veikia su trikdžiais' (0.7.3), its CPU on its row", lt.text === "Veikia su trikdžiais" && lt.rows.some((r) => /CPU 97\s?%/.test(r)), `${lt.text} | ${lt.rows.join(" / ")}`);
+  const ltv = await heroVsBlock(pg);
+  check("lt: a server alone: the hero 'Reikia dėmesio' with the block's amber badge (0.7.5), its CPU on its row", ltv.same && ltv.words === "Reikia dėmesio" && ltv.tone === "warning" && lt.rows.some((r) => /CPU 97\s?%/.test(r)), `${ltv.text} | ${lt.rows.join(" / ")}`);
   await pg.close();
 }
 
@@ -382,7 +396,7 @@ if (run("alertsoff")) for (const [lang, admin] of [
     // A watch of your own: "watch_<id>" in the status (the integration's key).
     const tile = all(`.wtile[data-watch="${window.__wf.statusId("water")}"]`)[0];
     const okTile = all(".wtile.tone-success .ws")[0];
-    const row = all(".att > li").find((li) => li.querySelector(".alerts-off"));
+    const row = all(".na > li").find((li) => li.querySelector(".alerts-off"));
     const note = row?.querySelector(".alerts-off");
     return {
       tileTone: tone(tile),

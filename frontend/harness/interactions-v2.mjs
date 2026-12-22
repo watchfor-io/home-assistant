@@ -21,18 +21,23 @@ await page.evaluate(() => {
   window.__events = [];
   for (const t of ["hass-more-info", "hass-notification"]) document.addEventListener(t, (e) => window.__events.push({ t, d: e.detail }));
 });
-const card = (n) => page.locator("watchfor-panel-card").nth(n); // 0 hero, 1 open incidents, 2 attention+watches, 3 monitors, 4 servers+certs
+const card = (n) => page.locator("watchfor-panel-card").nth(n); // 0 hero, 1 needs attention (0.7.5: the incidents in it), 2 Home health, 3 monitors, 4 servers+certs
 const tiles = () => card(3).locator("button.mtile").count();
 
 const headline = (await card(0).locator(".headline").textContent()) ?? "";
 // 0.7 QA: the incident's state sits on its item ("someone's on it").
 // QA 0.7.1 (real shapes): Device health is always a warning (heartbeats._severity), never "1 problem".
 const heroText = ((await card(0).locator(".headline").evaluate((e) => e.parentElement?.parentElement?.innerText)) ?? "").replace(/\s+/g, " ");
-// 0.7.3 (owner, variant A1): a status only, no names; the incident's state is on its row in Needs attention.
-check("hero says a status, no names: Degraded (only warnings)", /Degraded$/.test(headline.trim()) && !/Device health|Shop/.test(heroText), heroText);
+// 0.7.5 (owner): "Needs attention" and the block's badge (amber: only warnings), no names; the incident's state is on
+// its row in Needs attention.
+const heroBadge = (await card(0).locator(".headline .count").getAttribute("class")) ?? "";
+check("hero says 'Needs attention' with the block's badge (amber, only warnings), no names", /Needs attention \d+$/.test(headline.trim()) && /tone-warning/.test(heroBadge) && !/Device health|Shop/.test(heroText), `${heroText} | ${heroBadge}`);
 // 0.7: the home's incident is the failing watch's (its rule carries the check's name), acknowledged: calm amber.
 check("status pulse is calm amber with a text label", (await card(0).locator(".pulse.s-warning").getAttribute("aria-label")) === "Needs attention");
-check("open incidents list shows the incident, its source (the home · the watch) and state", /Maple Street · Device health/.test((await card(1).locator(".inc-row").textContent()) ?? "") && !/Monitors ›/.test((await card(1).locator(".inc-row").textContent()) ?? "") && /Acknowledged/.test((await card(1).locator(".inc-row").textContent()) ?? ""));
+// 0.7.5: the incident is a row of Needs attention: its pill, where it comes from (the watch, no home name) and its state.
+const incRow = card(1).locator("li.na-row.inc").first();
+const incText = ((await incRow.textContent()) ?? "").replace(/\s+/g, " ");
+check("Needs attention lists the incident: its pill, its source (the watch) and state", /Incident · Warning/i.test(incText) && /Device health · open for/.test(incText) && !/Maple Street|Monitors ›/.test(incText) && (await incRow.locator(".na-acts .done", { hasText: "Acknowledged" }).count()) === 1, incText.slice(0, 200));
 const all = await tiles();
 check("all 37 monitors as tiles (the home's own monitor is Home health, never a tile)", all === 37, String(all));
 
@@ -44,12 +49,12 @@ check("KPI pressed", (await kpi.getAttribute("aria-pressed")) === "true");
 check("KPI 'Monitors' shows all 37 monitors", (await tiles()) === all, String(await tiles()));
 // 0.7.1: the Shop's certificate monitor is folded into the Shop's row: counted once, as the tile says.
 check("…with a plain count", /37 monitors · 1 needs attention · 34 up · 1 paused/.test((await card(0).locator(".active-filter").textContent()) ?? ""), (await card(0).locator(".active-filter").textContent()) ?? "");
-check("…and hides home health, servers and incidents (no 'Nothing matches')", (await card(2).locator("button.wtile").count()) === 0 && (await card(4).locator(".hrow").count()) === 0 && (await card(1).locator(".inc-row").count()) === 0);
+check("…and hides home health, servers and incidents (no 'Nothing matches')", (await card(2).locator("button.wtile").count()) === 0 && (await card(4).locator(".hrow").count()) === 0 && (await card(1).locator("li.na-row.inc").count()) === 0);
 check("no 'Nothing matches' anywhere", !/Nothing matches/.test(await page.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot?.textContent ?? "").join(" "))));
 await kpi.click();
 await page.waitForTimeout(100);
 check("second click clears the filter", (await tiles()) === all && (await kpi.getAttribute("aria-pressed")) === "false");
-for (const [name, sel, n] of [[/^Servers/, ".hrow", 2], [/^Home health/, "button.wtile", 8], [/^Home Assistant/, "button.wtile", 1], [/^Open incidents/, ".inc-row", 1]]) {
+for (const [name, sel, n] of [[/^Servers/, ".hrow", 2], [/^Home health/, "button.wtile", 8], [/^Home Assistant/, "button.wtile", 1], [/^Open incidents/, "li.na-row.inc", 1]]) {
   await card(0).getByRole("button", { name }).click();
   await page.waitForTimeout(120);
   const count = await page.evaluate((s) => [...document.querySelectorAll("watchfor-panel-card")].reduce((a, c) => a + (c.shadowRoot?.querySelectorAll(s).length ?? 0), 0), sel);
@@ -120,7 +125,7 @@ await page.waitForTimeout(150);
 const options = card(0).getByRole("option");
 check("search suggests the offline HA device", (await options.count()) >= 1 && /Porch light/.test((await options.first().textContent()) ?? ""));
 check("matches are highlighted", (await card(0).locator("li mark").count()) >= 1);
-check("…and filters the attention panel to the watch behind it", (await card(2).locator(".att-row").count()) === 1);
+check("…and filters the attention panel to the watch behind it", (await card(1).locator("ul.na > li").count()) === 1, String(await card(1).locator("ul.na > li").count()));
 await page.keyboard.press("ArrowDown");
 const act1 = await card(0).locator('[role="option"][aria-selected="true"]').textContent();
 await page.keyboard.press("ArrowUp");
@@ -156,13 +161,19 @@ check("pinned monitor shows as a large tile", (await card(3).locator(".pins watc
 const saved = await page.evaluate(() => [...window.__wf.hassCache.values()][0].state.userData?.watchfor_pinned);
 check("pin stored in HA user data", JSON.stringify(saved) === '["site"]', JSON.stringify(saved));
 
-// Attention: first device list open by default, can be collapsed
-const hit = card(2).locator("button.att-hit").first();
-check("Device health starts expanded", (await hit.getAttribute("aria-expanded")) === "true");
-check("…listing all 26 problems from the integration", (await card(2).locator(".dev-list li").count()) === 26);
-check("…with its incident badge (the home's incident is this watch's)", /Incident open\s·\sAcknowledged/.test((await card(2).locator(".att-row").first().textContent()) ?? "") && (await card(2).locator(".att-row", { hasText: "Maple Street" }).count()) === 0);
-await hit.click();
-check("…and collapses", (await hit.getAttribute("aria-expanded")) === "false");
+// 0.7.5: Device health is a row per check (offline, critical batteries, low battery), its devices always under it:
+// five, then "Show all N" (no expand/collapse of the row any more; the row's words open its details).
+const offRow = card(1).locator("li.na-row", { hasText: "23 devices offline" });
+const dhLines = () => card(1).locator("li.na-row").evaluateAll((rows) => rows.filter((r) => /Device health|batter/i.test(r.textContent ?? "")).length);
+check("Device health's problems are three rows: offline (the incident), critical batteries, a low battery", (await dhLines()) === 3 && (await offRow.count()) === 1 && (await card(1).locator("li.na-row", { hasText: "2 batteries critical" }).count()) === 1 && (await card(1).locator("li.na-row", { hasText: "Kitchen motion sensor battery low" }).count()) === 1, String(await dhLines()));
+check("…the 23 offline devices: five lines, then Show all 23", (await offRow.locator("li.na-line").count()) === 5 && /Show all 23/.test((await offRow.locator("li.more-note").textContent()) ?? ""), String(await offRow.locator("li.na-line").count()));
+await offRow.locator("li.more-note button").click();
+await page.waitForTimeout(150);
+check("…Show all lists all 23 (with the 2 + 1 battery rows: the integration's 26 problems)", (await offRow.locator("li.na-line").count()) === 23 && (await card(1).locator("li.na-row", { hasText: "2 batteries critical" }).locator("li.na-line").count()) === 2);
+check("…the incident is this row's (the home's incident is this watch's), no home name", /Incident · Warning/i.test((await offRow.locator(".na-ctx").textContent()) ?? "") && (await card(1).locator("li.na-row", { hasText: "Maple Street" }).count()) === 0);
+await offRow.locator("li.more-note button").click();
+await page.waitForTimeout(150);
+check("…and Show less goes back to five", (await offRow.locator("li.na-line").count()) === 5);
 
 // Certificates link to the view
 const href = await card(4).getByRole("link", { name: /All certificates/ }).getAttribute("href").catch(() => null);
@@ -202,7 +213,7 @@ await p3.goto(`${base}?view=v2&scenario=owner&variant=foreign&push=0`);
 await p3.waitForFunction(() => window.__wf?.ready === true);
 await p3.waitForTimeout(500);
 const h3 = (await p3.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "";
-check("lone incident outside the dashboard: counted, never named (0.7.3)", /1 problem$/.test(h3.trim()) && !/Payments/.test(h3), h3);
+check("lone incident outside the dashboard: counted, never named (0.7.5: 'Needs attention 1')", /Needs attention 1$/.test(h3.trim()) && !/Payments/.test(h3), h3);
 check("…and the pulse is red", (await p3.locator("watchfor-panel-card").first().locator(".pulse.s-problem").count()) === 1);
 await p3.close();
 
@@ -216,29 +227,35 @@ await p3.close();
   const svc = () => p4.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.map((s) => `${s.service}:${s.data.incident_id}`));
   const head = (await p4.locator("watchfor-panel-card").first().locator(".headline").textContent()) ?? "";
   check("headline never says acknowledged while another incident of it isn't", !/Shop API[^·]*(· incident open, acknowledged|\(someone's on it\))/.test(head), head);
-  const ackB = inc.getByRole("button", { name: "Acknowledge: Shop API: Response time" });
-  check("the unacknowledged row has Acknowledge; the acknowledged one doesn't", (await ackB.count()) === 1 && (await inc.getByRole("button", { name: "Acknowledge: Shop API: Status code" }).count()) === 0);
+  // 0.7.5: two incidents on one monitor: each row says its rule ("Shop API — Response time"), never the same name twice.
+  const rowOf = (rule) => inc.locator("li.na-row.inc", { hasText: rule });
+  const twins = (await inc.locator("li.na-row.inc .na-title").allTextContents()).filter((x) => x.includes("Shop API"));
+  check("two incidents on one monitor: each row names its rule, never one name twice", twins.length === 2 && new Set(twins.map((x) => x.trim())).size === 2 && twins.some((x) => x.includes("Shop API — Response time")), twins.join(" | "));
+  const ackB = rowOf("Response time").getByRole("button", { name: /^Acknowledge/ });
+  check("the unacknowledged row has Acknowledge; the acknowledged one doesn't", (await ackB.count()) === 1 && (await rowOf("Status code").getByRole("button", { name: /^Acknowledge/ }).count()) === 0 && (await rowOf("Status code").locator(".na-acts .done").count()) === 1);
   await ackB.click();
   await p4.waitForTimeout(80);
   check("busy state on the clicked row only", /Acknowledging/.test((await ackB.textContent()) ?? "") && (await inc.locator("button", { hasText: "Acknowledging" }).count()) === 1);
   await p4.waitForTimeout(700);
   check("Acknowledge sends that row's incident id (not the monitor's current one)", (await svc()).includes("acknowledge_incident:5302"), (await svc()).join(","));
   // Resolve asks first, and says the check is still failing.
-  await inc.getByRole("button", { name: "Resolve: Shop API: Status code" }).click();
+  await rowOf("Status code").getByRole("button", { name: /^Resolve/ }).click();
   await p4.waitForTimeout(300);
   const dlg = inc.locator("watchfor-confirm dialog");
   check("Resolve asks for confirmation", await dlg.evaluate((d) => d.open));
   const body = (await dlg.textContent()) ?? "";
-  check("…naming the incident and that a still-failing check opens a new one", /"Shop API: Status code" will be closed/.test(body) && /still failing/.test(body), body.replace(/\s+/g, " ").slice(0, 200));
+  // 0.7.5: the incident as its row names it: two on one monitor each say their rule ("Shop API — Status code"; 0.7.4
+  // said "Shop API: Status code").
+  check("…naming the incident and that a still-failing check opens a new one", /"Shop API — Status code" will be closed/.test(body) && /still failing/.test(body), body.replace(/\s+/g, " ").slice(0, 200));
   await dlg.getByRole("button", { name: "Cancel" }).click();
   await p4.waitForTimeout(300);
   check("Cancel resolves nothing", !(await svc()).some((s) => s.startsWith("resolve_incident")));
-  await inc.getByRole("button", { name: "Resolve: Shop API: Status code" }).click();
+  await rowOf("Status code").getByRole("button", { name: /^Resolve/ }).click();
   await p4.waitForTimeout(300);
   await dlg.getByRole("button", { name: "Resolve", exact: true }).click();
   await p4.waitForTimeout(900);
   check("Resolve sends that row's incident id", (await svc()).includes("resolve_incident:5301"), (await svc()).join(","));
-  check("…and the row goes away", (await inc.locator(".inc-row", { hasText: "Status code" }).count()) === 0);
+  check("…and the row goes away", (await rowOf("Status code").count()) === 0);
   // The detail dialog lists the item's open incidents with the same actions.
   await p4.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Shop API" }).first().click();
   await p4.waitForTimeout(500);
@@ -262,12 +279,12 @@ await p3.close();
   await p8.goto(`${base}?view=v2&scenario=owner&variant=twoinc&push=0`);
   await p8.waitForFunction(() => window.__wf?.ready === true);
   await p8.waitForTimeout(600);
-  // 0.7.3 (owner): Resolve lives only in Open incidents.
-  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => c._config.part === "incidents" || (c._config.parts ?? []).includes("incidents")));
+  // 0.7.5: Resolve is on the incident's row in Needs attention.
+  const idx = await p8.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].findIndex((c) => c._config.part === "attention" || (c._config.parts ?? []).includes("attention")));
   const row = p8.locator("watchfor-panel-card").nth(idx);
-  await row.locator(".inc-side button", { hasText: /^Resolve$/ }).first().click();
+  await row.locator("li.na-row.inc .na-acts button", { hasText: /^Resolve$/ }).first().click();
   await p8.waitForTimeout(300);
-  check("(setup) confirm open in Open incidents", await row.locator("watchfor-confirm dialog").evaluate((d) => d.open));
+  check("(setup) confirm open in Needs attention", await row.locator("watchfor-confirm dialog").evaluate((d) => d.open));
   // Data/filter change empties the card while asking.
   await p8.evaluate((i) => { const c = [...document.querySelectorAll("watchfor-panel-card")][i]; c._vs = { query: "", filter: "expiring" }; }, idx);
   await p8.waitForTimeout(300);
@@ -286,7 +303,7 @@ await p3.close();
   await p9.waitForFunction(() => window.__wf?.ready === true);
   await p9.waitForTimeout(600);
   const inc9 = p9.locator("watchfor-panel-card").nth(1);
-  await inc9.getByRole("button", { name: "Resolve: Shop API: Status code" }).click();
+  await inc9.locator("li.na-row.inc", { hasText: "Status code" }).getByRole("button", { name: /^Resolve/ }).click();
   await p9.waitForTimeout(300);
   await p9.evaluate(() => [...window.__wf.hassCache.values()][0].hass.callService("watchfor", "resolve_incident", { incident_id: 5301 }));
   await p9.waitForTimeout(900);
@@ -381,11 +398,11 @@ await p3.close();
   await p7.goto(`${base}?view=v2&scenario=owner&variant=unack&push=0`);
   await p7.waitForFunction(() => window.__wf?.ready === true);
   await p7.waitForTimeout(600);
-  const rowPulse = () => p7.locator("watchfor-panel-card").nth(1).locator(".inc-row .pulse").first().getAttribute("class");
-  check("incident-row pulse runs while visible", !/still/.test((await rowPulse()) ?? ""), String(await rowPulse()));
-  await p7.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await p7.waitForTimeout(400);
-  check("…and rests when scrolled away", /still/.test((await rowPulse()) ?? ""), String(await rowPulse()));
+  // 0.7.5 (owner's mockup): an incident's row carries a still status icon and a filled pill, no pulse of its own
+  // (the hero's pulse is the one that moves, and it rests: above).
+  const att7 = p7.locator("watchfor-panel-card").nth(1);
+  check("incident rows have no pulse of their own", (await att7.locator("li.na-row .pulse").count()) === 0 && (await att7.locator("li.na-row.inc .status-icon").count()) >= 1);
+  check("…the unacknowledged one says it with a filled pill", (await att7.locator("li.na-row.inc:not(.acked) .pill.fill").count()) === 1);
   await p7.close();
 }
 
@@ -526,11 +543,14 @@ await p3.close();
   await pa.waitForFunction(() => window.__wf?.ready === true);
   await pa.waitForTimeout(600);
   const row = pa.locator("watchfor-panel-card").nth(2);
+  const att = pa.locator("watchfor-panel-card").nth(1);
   const sg = row.locator(".suggest");
   check("suggestion is worded as a question, not a claim", /If you no longer use Zigbee Home Automation: its 23 devices have been offline/.test((await sg.textContent()) ?? ""), ((await sg.textContent()) ?? "").replace(/\s+/g, " ").slice(0, 120));
   check("…says Home Assistant's Delete/Disable also clears it", /WatchFor never removes or disables another integration/.test((await sg.textContent()) ?? ""));
-  const grp = row.locator(".dev-list .grp").first();
-  check("the 23 devices are one row", (await row.locator(".dev-list > li").count()) === 1 && /23 devices offline/.test((await grp.locator("summary").textContent()) ?? ""));
+  // 0.7.5: the group is a line under Device health's row in Needs attention.
+  const offRow = att.locator("li.na-row", { hasText: "23 devices offline" }).first();
+  const grp = offRow.locator(".na-lines .grp").first();
+  check("the 23 devices are one row", (await offRow.locator(".na-lines > li").count()) === 1 && /23 devices offline/.test((await grp.locator("summary").textContent()) ?? ""));
   await grp.locator("summary").click();
   await pa.waitForTimeout(150);
   check("…that expands to the device list", (await grp.locator("details ul li").count()) === 23);
@@ -652,7 +672,8 @@ await p2.close();
   };
   const pw = await open("warning");
   check("a warning-level problem is amber, not red", (await pw.locator(".headline-block.tone-warning").count()) === 1 && (await pw.locator(".kpi.tone-error").count()) === 0, String(await pw.locator(".kpi.tone-error").count()));
-  check("…its incident row and chips too", (await pw.locator(".inc-row.tone-warning").count()) === 1 && (await pw.locator(".chip.inc.tone-error").count()) === 0);
+  // 0.7.5: no incident chips on the tiles any more; the row is amber, its pill too.
+  check("…its incident row too", (await pw.locator("li.na-row.inc.tone-warning").count()) === 1 && (await pw.locator("li.na-row.tone-error, .pill.tone-error").count()) === 0);
   await pw.close();
 
   const pn = await open("resolvedstill");
@@ -661,8 +682,8 @@ await p2.close();
   const ps = await open("resolvedstill", "entry_demo:m:booking");
   const note = ps.locator(".still");
   check("after Resolve, the note says why it is still a problem", /Incident resolved · the check still fails — WatchFor opens a new incident if it continues/.test((await note.textContent()) ?? ""));
-  // 0.7.3 (variant A1): the hero counts it; the note is on its row only.
-  check("…the headline counts it, the note stays on its row", /1 problem/.test((await ps.locator(".headline").textContent()) ?? "") && !/Incident resolved/.test((await ps.locator(".headline-block").textContent()) ?? ""));
+  // 0.7.5 (owner): the hero counts it ("Needs attention 1"); the note is on its row only.
+  check("…the headline counts it, the note stays on its row", /Needs attention \d/.test((await ps.locator(".headline").textContent()) ?? "") && !/Incident resolved/.test((await ps.locator(".headline-block").textContent()) ?? ""));
   await ps.close();
 
   const pd = await open("allgood");
@@ -684,20 +705,29 @@ await p2.close();
   await pg.goto(`${base}?view=v2&scenario=ignore&push=0`);
   await pg.waitForFunction(() => window.__wf?.ready === true);
   await pg.waitForTimeout(600);
-  const att = pg.locator(".att-row", { hasText: "Device health" }).first();
-  const line = (name) => att.locator(".dev-list li", { hasText: name });
+  // 0.7.5: Device health's incident row lists its devices; a device alone on its row (Mi 10's low battery) is the row.
+  const att1 = pg.locator("watchfor-panel-card").nth(1);
+  const att = att1.locator('li.na-row[data-row^="inc:"]').first();
+  const line = (name) => att.locator(".na-lines li", { hasText: name });
+  const lineIgn = (name) => line(name).locator("watchfor-ignore[look=line]");
+  /** A device's Ignore: on its line, or on its row when it is the row's one device. */
+  const ignoreOf = async (name) => {
+    if (await lineIgn(name).count()) return { host: line(name), ign: lineIgn(name) };
+    const r = att1.locator("li.na-row", { has: pg.locator(".na-title", { hasText: name }) }).first();
+    return { host: r, ign: r.locator("watchfor-ignore[look=row]") };
+  };
   check("a TV that's off says so", /TV — probably switched off/.test((await line("Samsung").textContent()) ?? ""));
-  check("Ignore waits for hover on a desktop", Number(await line("Kitchen").locator("watchfor-ignore").evaluate((e) => getComputedStyle(e).opacity)) === 0);
+  check("Ignore waits for hover on a desktop", Number(await lineIgn("Kitchen").evaluate((e) => getComputedStyle(e).opacity)) === 0);
   await line("Kitchen").hover();
   await pg.waitForTimeout(200);
-  check("…and shows on hover", Number(await line("Kitchen").locator("watchfor-ignore").evaluate((e) => getComputedStyle(e).opacity)) === 1);
+  check("…and shows on hover", Number(await lineIgn("Kitchen").evaluate((e) => getComputedStyle(e).opacity)) === 1);
   // Keyboard: the button opens the menu, arrows move, Esc closes and returns focus.
-  await line("Kitchen").locator("watchfor-ignore button.ign").focus();
+  await lineIgn("Kitchen").locator("button.ign").focus();
   await pg.keyboard.press("Enter");
   await pg.waitForTimeout(200);
-  const menuOpen = () => line("Kitchen").locator("watchfor-ignore").evaluate((e) => e.shadowRoot.querySelector(".menu").matches(":popover-open"));
+  const menuOpen = () => lineIgn("Kitchen").evaluate((e) => e.shadowRoot.querySelector(".menu").matches(":popover-open"));
   check("Enter opens the menu", await menuOpen());
-  const focused = () => line("Kitchen").locator("watchfor-ignore").evaluate((e) => e.shadowRoot.activeElement?.textContent?.trim() ?? "");
+  const focused = () => lineIgn("Kitchen").evaluate((e) => e.shadowRoot.activeElement?.textContent?.trim() ?? "");
   check("…on its first choice", (await focused()) === "Don't watch this device", await focused());
   await pg.keyboard.press("ArrowDown");
   check("…arrows move", (await focused()) === "Ignore until it's back online", await focused());
@@ -706,37 +736,39 @@ await p2.close();
   check("Esc closes it and focus goes back to the button", !(await menuOpen()) && /Ignore/.test(await focused()));
   // TV: TVs and speakers, applied at once.
   await line("Samsung").hover();
-  await line("Samsung").locator("watchfor-ignore button.ign").click();
+  await lineIgn("Samsung").locator("button.ign").click();
   await pg.waitForTimeout(200);
-  const tvChoices = (await line("Samsung").locator("watchfor-ignore .mi").allTextContents()).map((x) => x.trim());
+  const tvChoices = (await lineIgn("Samsung").locator(".mi").allTextContents()).map((x) => x.trim());
   check("the TV menu leads with TVs and speakers", JSON.stringify(tvChoices) === JSON.stringify(["Stop checking TVs, speakers and consoles", "Only this TV", "Ignore until it's back online"]), JSON.stringify(tvChoices));
-  await line("Samsung").locator("watchfor-ignore .mi[data-choice=media]").click();
+  await lineIgn("Samsung").locator(".mi[data-choice=media]").click();
   await pg.waitForTimeout(300);
   check("…no confirmation: the change is sent", JSON.stringify((await sets(pg)).at(-1)) === JSON.stringify({ ignore_media_devices: true }));
-  const ghost = att.locator(".dev-list li.ghost");
+  const ghost = att.locator(".na-lines li.ghost");
   check("…and the line says so, with Undo", (await ghost.count()) === 1 && /TVs, speakers and consoles — not checked any more/.test((await ghost.textContent()) ?? "") && (await ghost.getByRole("button", { name: "Undo" }).count()) === 1);
   await pg.waitForTimeout(800);
-  check("…in place after the reload", /TVs, speakers and consoles/.test((await att.locator(".dev-list li").first().textContent()) ?? ""));
+  check("…in place after the reload", /TVs, speakers and consoles/.test((await att.locator(".na-lines li").first().textContent()) ?? ""));
   await ghost.getByRole("button", { name: "Undo" }).click();
   await pg.waitForTimeout(900);
-  check("Undo puts it back", (await att.locator(".dev-list li.ghost").count()) === 0 && (await line("Samsung").count()) === 1 &&
+  check("Undo puts it back", (await att.locator(".na-lines li.ghost").count()) === 0 && (await line("Samsung").count()) === 1 &&
     // The real Undo (settings.py): the inverse change, sent back as it came.
     JSON.stringify((await sets(pg)).at(-1)) === JSON.stringify({ restore_if: { ignore_media_devices: { expect: true, value: false } } }));
   // All three ignored: the last one gone, the card goes green.
+  // 0.7.5: with the TV gone the plug is the row's one device (its Ignore on the row); Mi 10's battery is its own row.
   for (const [name, choice] of [["Samsung", "only"], ["Kitchen", "snooze"], ["Mi 10", "replaced"]]) {
-    await line(name).hover();
-    await line(name).locator("watchfor-ignore button.ign").click();
+    const { host, ign } = await ignoreOf(name);
+    await host.hover();
+    await ign.locator("button.ign").click();
     await pg.waitForTimeout(150);
-    await line(name).locator(`watchfor-ignore .mi[data-choice=${choice}]`).click();
+    await ign.locator(`.mi[data-choice=${choice}]`).click();
     await pg.waitForTimeout(800);
   }
   check("snooze and battery choices send their changes", JSON.stringify((await sets(pg)).slice(-3)) === JSON.stringify([{ exclude_device: "dev-tv" }, { snooze_device: "dev-plug" }, { snooze_battery: "sensor.mi_10_battery" }]), JSON.stringify((await sets(pg)).slice(-3)));
   // 0.7: the home's incident (on its own monitor) stays open until WatchFor closes it after the OK report.
-  check("the last problem gone: only the home's incident is left until WatchFor closes it", (await pg.locator(".headline-block.tone-warning").count()) === 1 && (await pg.locator(".att-row", { hasText: "Device health" }).locator(".dev-list li:not(.ghost)").count()) === 0);
+  check("the last problem gone: only the home's incident is left until WatchFor closes it", (await pg.locator(".headline-block.tone-warning").count()) === 1 && (await att.count()) === 1 && (await att1.locator("li.na-row .na-lines li:not(.ghost)").count()) === 0);
   await pg.waitForTimeout(3300);
-  check("…then all good", /s-ok/.test((await pg.locator(".pulse").first().getAttribute("class")) ?? "") && (await pg.locator(".att .count").count()) === 0);
+  check("…then all good", /s-ok/.test((await pg.locator(".pulse").first().getAttribute("class")) ?? "") && (await att1.locator(".na-panel .ph .count").count()) === 0);
   await pg.waitForTimeout(8000);
-  check("the Undo lines slide away", (await pg.locator(".att-row").count()) === 0);
+  check("the Undo lines slide away: one calm line, All clear", (await att1.locator("li.na-row, li.att-row").count()) === 0 && (await att1.locator(".na-clear").count()) === 1);
   await pg.close();
 
   // 0.3.3: by default a switched-off TV is listed in the details, not counted.
@@ -744,7 +776,7 @@ await p2.close();
   await pq.goto(`${base}?view=v2&scenario=mediaquiet&push=0`);
   await pq.waitForFunction(() => window.__wf?.ready === true);
   await pq.waitForTimeout(600);
-  check("a switched-off TV needs no attention", (await pq.locator(".att-row").count()) === 0 && /s-ok/.test((await pq.locator(".pulse").first().getAttribute("class")) ?? ""));
+  check("a switched-off TV needs no attention", (await pq.locator("li.na-row, li.att-row").count()) === 0 && /s-ok/.test((await pq.locator(".pulse").first().getAttribute("class")) ?? ""));
   await pq.locator("button.wtile", { hasText: "Device health" }).first().click();
   await pq.waitForTimeout(600);
   const quietLine = pq.locator("watchfor-detail li.quiet");
@@ -757,16 +789,18 @@ await p2.close();
   await touch.goto(`${base}?view=v2&scenario=ignore&push=0`);
   await touch.waitForFunction(() => window.__wf?.ready === true);
   await touch.waitForTimeout(600);
-  const tl = touch.locator(".att-row .dev-list li", { hasText: "Kitchen" });
-  check("on touch Ignore is always visible", Number(await tl.locator("watchfor-ignore").evaluate((e) => getComputedStyle(e).opacity)) === 1);
-  const box = await tl.locator("watchfor-ignore button.ign").evaluate((b) => { const r = b.getBoundingClientRect(); const s = getComputedStyle(b, "::before"); return { h: r.height + parseFloat(s.top === "auto" ? "0" : String(-parseFloat(s.top) * 2)) }; });
+  const tl = touch.locator("li.na-row .na-lines li", { hasText: "Kitchen" });
+  check("on touch Ignore is always visible", Number(await tl.locator("watchfor-ignore[look=line]").evaluate((e) => getComputedStyle(e).opacity)) === 1);
+  const box = await tl.locator("watchfor-ignore[look=line] button.ign").evaluate((b) => { const r = b.getBoundingClientRect(); const s = getComputedStyle(b, "::before"); return { h: r.height + parseFloat(s.top === "auto" ? "0" : String(-parseFloat(s.top) * 2)) }; });
   check("…with a 44 px target", box.h >= 44, JSON.stringify(box));
   await touch.close();
   const viewer = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await viewer.goto(`${base}?view=v2&scenario=ignore&push=0&admin=0`);
   await viewer.waitForFunction(() => window.__wf?.ready === true);
   await viewer.waitForTimeout(600);
-  check("not an admin: no Ignore", (await viewer.locator("watchfor-ignore button.ign").count()) === 0);
+  // 0.7.5: a phone's ⋯ (hidden on a computer) still holds Open in WatchFor for everyone; never an Ignore choice.
+  const viewerIgnores = await viewer.locator("watchfor-ignore").evaluateAll((els) => els.reduce((n, e) => n + e.shadowRoot.querySelectorAll("button.ign:not(.more), .mi[data-choice]").length, 0));
+  check("not an admin: no Ignore", viewerIgnores === 0 && (await viewer.locator("watchfor-ignore[look]").evaluateAll((els) => els.filter((e) => e.getAttribute("look") && e.shadowRoot.querySelector("button")).length)) === 0, String(viewerIgnores));
   await viewer.close();
 }
 
@@ -815,9 +849,9 @@ await p2.close();
   pg = await open("access=home_only&variant=unack");
   const incs = pg.locator("watchfor-panel-card").nth(1);
   check("only this home: no Acknowledge or Resolve anywhere", (await allButtons(pg, /^(Acknowledge|Resolve)/)) === 0);
-  check("…the incidents panel says why, once", (await incs.locator(".access-note").count()) === 1 && (await text(incs.locator(".access-note"))) === "The WatchFor connection can change only this home.", await text(incs.locator(".access-note")));
-  // 0.7.3 (owner): Acknowledge and Resolve live only in Open incidents, so Needs attention has nothing to explain.
-  check("…Needs attention says nothing of it (no actions there)", (await pg.locator("watchfor-panel-card").nth(2).locator(".access-note").count()) === 0);
+  check("…Needs attention (the incidents' block) says why, once", (await incs.locator(".access-note").count()) === 1 && (await text(incs.locator(".access-note"))) === "The WatchFor connection can change only this home.", await text(incs.locator(".access-note")));
+  // 0.7.5: Acknowledge and Resolve live on Needs attention's incident rows, so Home health has nothing to explain.
+  check("…Home health says nothing of it (no actions there)", (await pg.locator("watchfor-panel-card").nth(2).locator(".access-note").count()) === 0);
   check("…Home Assistant's own actions stay (Add a watch, Edit watches)", (await pg.locator("watchfor-panel-card").nth(2).getByRole("button", { name: /Add a watch/ }).count()) === 1);
   await pg.locator("watchfor-panel-card").nth(3).locator("button.mtile", { hasText: "Website" }).first().click();
   await pg.waitForTimeout(500);

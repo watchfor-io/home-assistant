@@ -8,7 +8,8 @@ import { serve } from "./serve.mjs";
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
 const browser = await chromium.launch();
-const TILES = [".wtile", ".mtile", ".kpi", ".att-row", ".inc-row", ".hrow", ".crow", ".hh-note"];
+// 0.7.5: Needs attention's rows (incidents and problems in one list) are li.na-row.
+const TILES = [".wtile", ".mtile", ".kpi", ".na-row", ".hrow", ".crow", ".hh-note"];
 // QA P3-7: EXTRA_Q="&sidebar=0" adds to every dashboard's address in the first two parts (Home Assistant's sidebar
 // hidden); WIDTHS / CUT_WIDTHS (e.g. 1440,1460,1600) replace their widths.
 const EXTRA_Q = process.env.EXTRA_Q || "";
@@ -75,7 +76,8 @@ if (run("tiles")) for (const variant of ["", "unack", "twoinc", "abandoned", "&o
 // Batch 3: every KPI tile's line (Home Assistant, Home health, Host, Monitors, Open incidents, Expiring) with long names
 // and System health's own words, and cut by a parent too (a tile that clips what grows out of it).
 // 0.7 QA: monitor tiles' and server / certificate rows' names and lines too.
-const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".kpi .hl", ".kpi .hv", ".att-sum", ".hh-note .hh-title", ".hh-note .hh-sub", ".mtile .mt-name", ".mtile .mt-meta", ".hrow .h-name", ".hrow .h-sub", ".crow .c-name", ".crow .c-sub", ".chip.inc .ct", ".chip.inc"];
+// 0.7.5: a Needs attention row's words, pill and source line instead of .att-sum and the incident chip (no chips now).
+const CUT = [".wtile .ws", ".wtile .wn", ".kpi .k-value", ".kpi .k-sub", ".kpi .hl", ".kpi .hv", ".na-thing", ".na-status", ".na-ctx .pill", ".na-src", ".na-held", ".hh-note .hh-title", ".hh-note .hh-sub", ".mtile .mt-name", ".mtile .mt-meta", ".hrow .h-name", ".hrow .h-sub", ".crow .c-name", ".crow .c-sub"];
 let cut = 0;
 if (run("cut")) for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&bignums=1&homeblocked=1", "&bignums=1&homeremoved=1", "&bignums=1&overlimit=5", "&bignums=1&longnames=1&host=disk&variant=unack", "&variant=allok&sysrows=1&longnames=1&host=disk", "&bignums=1&sysrows=1&host=denied", "&qa8=1", "&backup=not_set_up", "&variant=allok&backup=too_old&backupinc=1", "&variant=allok&zigbee=unavailable&zigbeeinc=1&foreigninc=1", "&variant=allok&backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=2", "&variant=allok&zigbee=no_entity&zigbeeinc=1", "&qa10=1", "&variant=allok&sys072=long&host=disk"].filter((v) => !process.env.VARIANTS || process.env.VARIANTS.split(",").includes(v))) {
   for (const lang of (process.env.CUT_LANGS || "en,lt,de").split(",")) {
@@ -135,7 +137,11 @@ if (run("cut")) for (const variant of ["&bignums=1", "&bignums=1&homesoff=1", "&
 }
 failed += cut;
 
-// QA: a Needs attention row keeps its "since" and, without an incident's buttons, its › on the row (1280/768/390).
+// QA: a Needs attention row keeps its "since" and its › on the row (1280/768/390). 0.7.5 (the owner's final mockup):
+// every row's buttons, › last, beside its words on a wide panel; on a narrower one (an incident's at 900 px, a
+// problem's at 720 px) on one line under the words, from the row's icon, › last; on a phone (390) no ›: the row's
+// words are the button that opens its details, its buttons (Acknowledge, Resolve, ⋯) under them; a lone ⋯ in the
+// row's corner.
 let rowsBad = 0;
 if (run("rows")) for (const width of [1280, 768, 390]) {
   for (const lang of ["en", "de"]) {
@@ -143,28 +149,59 @@ if (run("rows")) for (const width of [1280, 768, 390]) {
     await page.goto(`${base}?view=v2&scenario=owner&variant=unack&lang=${lang}&theme=light&push=0`);
     await page.waitForFunction(() => window.__wf?.ready === true);
     await page.waitForTimeout(400);
-    const found = await page.evaluate(() => {
+    const found = await page.evaluate((phone) => {
       const out = [];
       let rows = 0;
+      let sinces = 0;
       for (const card of document.querySelectorAll("watchfor-panel-card")) {
-        for (const row of card.shadowRoot?.querySelectorAll(".att-panel li.att-row") ?? []) {
+        for (const row of card.shadowRoot?.querySelectorAll(".na-panel li.na-row") ?? []) {
           rows++;
-          const hit = row.querySelector(".att-hit")?.getBoundingClientRect();
-          const since = row.querySelector(".att-hit .since");
-          if (since && !since.getBoundingClientRect().width) out.push(`${row.querySelector(".att-name")?.textContent}: no since`);
-          if (!row.classList.contains("heavy") && hit) {
-            const chev = row.querySelector(".att-actions .icon-btn")?.getBoundingClientRect();
-            if (chev && (chev.top > hit.bottom - 2 || chev.bottom < hit.top + 2)) out.push(`${row.querySelector(".att-name")?.textContent}: › on its own line`);
+          const name = row.querySelector(".na-title")?.textContent?.trim();
+          const hitEl = row.querySelector(".na-hit");
+          const hit = hitEl?.getBoundingClientRect();
+          const since = row.querySelector(".na-src .since");
+          if (since) {
+            if (!since.getBoundingClientRect().width) out.push(`${name}: no since`);
+            else sinces++;
+          }
+          const chevEl = row.querySelector(".na-acts .na-more");
+          const chev = chevEl?.getClientRects().length ? chevEl.getBoundingClientRect() : null;
+          if (phone) {
+            if (chev) out.push(`${name}: a › on a phone`);
+            if (hitEl?.tagName !== "BUTTON") out.push(`${name}: its words are no button`);
+            // Acknowledge, Resolve (and ⋯ with them) under the words; a row whose only button is ⋯ (one device's
+            // Ignore) keeps it in its top right corner, clear of its words.
+            const shownActs = [...row.querySelectorAll(".na-acts > *")].filter((b) => b.getClientRects().length && b.getBoundingClientRect().width);
+            const words = row.querySelector(".na-text")?.getBoundingClientRect();
+            const lone = shownActs.length === 1 && shownActs[0].matches("watchfor-ignore.narrow[more]");
+            for (const b of shownActs) {
+              const r = b.getBoundingClientRect();
+              if (!hit || r.top >= hit.bottom - 2) continue;
+              if (lone && words && r.left >= words.right) continue;
+              out.push(`${name}: ${b.className || b.tagName} beside its words on a phone`);
+            }
+          } else if (hit) {
+            // Beside its words, or (a narrower panel: the buttons under the words, from the row's icon) last on the
+            // buttons' one line, never alone on a line of its own.
+            const acts = [...row.querySelectorAll(".na-acts > *")].filter((b) => b.getClientRects().length && b.getBoundingClientRect().width).map((b) => b.getBoundingClientRect());
+            const mid = (r) => r.top + r.height / 2;
+            const lead = row.querySelector(".status-icon")?.getBoundingClientRect();
+            if (!chev) out.push(`${name}: no ›`);
+            else if (chev.top > hit.bottom - 2 || chev.bottom < hit.top + 2) {
+              if (!acts.every((r) => Math.abs(mid(r) - mid(chev)) < 8)) out.push(`${name}: › on its own line`);
+              else if (lead && Math.abs(Math.min(...acts.map((r) => r.left)) - lead.left) > 1) out.push(`${name}: its buttons under its words start at ${Math.round(Math.min(...acts.map((r) => r.left)))}, its icon at ${Math.round(lead.left)}`);
+              else if (Math.max(...acts.map((r) => r.right)) > chev.right + 0.5) out.push(`${name}: › not last on its buttons' line`);
+            }
           }
         }
       }
-      return { out, rows };
-    });
+      return { out, rows, sinces };
+    }, width < 600);
     const label = `rows/${lang}/${width}`;
-    if (found.out.length || !found.rows) {
+    if (found.out.length || !found.rows || !found.sinces) {
       rowsBad++;
-      console.log(`FAIL  ${label}: ${found.out.join("; ")}`);
-    } else console.log(`PASS  ${label} (${found.rows} rows: since and › on the row)`);
+      console.log(`FAIL  ${label}: ${found.out.join("; ") || `${found.rows} rows, ${found.sinces} with a since`}`);
+    } else console.log(`PASS  ${label} (${found.rows} rows, ${found.sinces} with their since: ${width < 600 ? "no ›, the words a button, the buttons under them" : "› on the row, last"})`);
     await page.close();
   }
 }
@@ -398,7 +435,7 @@ failed += editorBad;
 // tile (.k-sub) and the watch's tile (.ws). Here (&qa10=1, EN/LT/DE, light/dark, 390 px; QA_WIDTHS to add more):
 // the space is a no-break one when it is drawn, and "-5 °C" sits on one line box in .k-sub, .ws and the incident row.
 let unitsBad = 0;
-const READ_AT = [".kpi .k-sub", ".wtile .ws", ".inc-row .inc-why"];
+const READ_AT = [".kpi .k-sub", ".wtile .ws", ".na-row .na-text"];
 if (run("units"))
   for (const lang of (process.env.UNITS_LANGS || "en,lt,de").split(",")) {
     for (const theme of ["light", "dark"]) {
