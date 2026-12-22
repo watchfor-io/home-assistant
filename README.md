@@ -319,7 +319,7 @@ disk of the machine Home Assistant runs on, over the last 24 hours.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-overview-light.png">
-  <img alt="A home in WatchFor (demo data): Needs attention with a critical water leak and its open incident, then six health groups (Home Assistant, Safety, Devices offline, Low batteries, System, My watches), each with its state, its checks and an hourly bar for the last 24 hours" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-overview-dark.png">
+  <img alt="A home in WatchFor (demo data): Needs attention with a critical water leak (Acknowledge, Resolve, Open incident), an acknowledged incident for three devices offline and a low battery, then six health groups (Home Assistant, Safety, Devices offline, Low batteries, System, My watches), each with its state, its checks and an hourly bar for the last 24 hours" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-overview-dark.png">
 </picture>
 
 <picture>
