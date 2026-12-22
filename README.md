@@ -179,6 +179,7 @@ what happens on removal).
 | **Device health** | a device is offline for 15 min (all its entities unavailable, e.g. an unplugged Zigbee device), or a battery is at or below 20 % | evaluated inside Home Assistant every minute; after a restart it judges as soon as every device that was online before is back (at least a minute after the start, at most the restart grace for sleepy devices). The dashboard also lists every battery device (*N batteries · see all*). *Configure › Device health and Zigbee* picks the integrations to watch for offline devices and, separately, for low batteries (with a device count each; a *Quick choice* sets only MQTT, none or all); phones (Mobile App) are left out of the battery check on new installs; TVs, speakers and consoles that are switched off don't count as offline (on by default; listed in the details as "not counted"; turn it off under *Device health and Zigbee* or in the dashboard's settings); devices of integrations that are disabled, not loaded or removed are leftovers and ignored. Matter and Z-Wave JS that can't reach their server say so in one line (*check the Matter Server app or server*; with the app running again, that Home Assistant retries within 10 minutes), a node's outlets counting as one device; many Matter devices offline together say where to look (*your Thread border router or Home Assistant's IPv6 network*, or Home Assistant's network when every Matter device is offline) |
 | **Zigbee coordinator** | the Zigbee2MQTT bridge reports offline (or MQTT isn't running) for 2 min, or ZHA stops / reports a repair | one clear alert instead of "N devices offline": while the coordinator is down, device health skips its devices. Suggested at setup when a Zigbee2MQTT bridge or a running ZHA is found |
 | **System health** | updates wait for 2 weeks, repairs are open, an integration fails to load, the recorder stops saving history (10 min), Home Assistant restarts unexpectedly twice in 24 hours, an integration logs far more errors than usual (at least 20 in an hour and 5 times its usual, two hours in a row), an app that should start at boot is stopped (20 min; HA OS and Supervised; meanwhile the dashboard says it's checking that app and when it tells, never OK) | update entities, repairs, config entries, the recorder, a clean-stop flag, error counts per integration (never the log text; learned over a week, nothing said for the first 3 days), the Supervisor's apps. No false alarm after an update: "restart required" notices don't count (the Supervisor's "reboot required" is listed without counting), other repairs count once open for 10 minutes, and start-up problems only after the 15-minute restart grace. Apps a backup or an update stops don't count. The Supervisor's own repairs (time sync, disk lifetime, an app that fails to start, a network storage mount) are already counted here |
+| **Home Assistant host resources** | CPU or memory at or above 90 % for 15 min, the disk at or above 90 % full or with less than 2 GB free, or the database above a size you set (no database limit by default) | read every minute inside Home Assistant. On Home Assistant OS and Supervised the disk comes from the Supervisor (the numbers *Settings › System › Storage* shows) and CPU and memory from psutil; on Container and Core all of it comes from psutil (a Core install without psutil: add the System Monitor integration, which installs it, and WatchFor finds it within half an hour). The database is the recorder's file when it is SQLite. One check in the *System* group in WatchFor, a warning; the latest numbers go with each home report, so the home's page there shows them over 24 hours. Change the limits or switch it off under the dashboard's *Settings › Host limits* (admins). Sensors for CPU, memory, disk, free disk space and the database size are there for automations |
 | **Smart suggestions** | water leak, smoke/gas/CO, freezer or fridge too warm, door/window/garage left open, appliance problem | found automatically in your home at setup, one click |
 | **Your own watches** | anything: a number above/below, a state is/is not, unavailable for N min, stopped reporting, an attribute, or *"must happen by 07:00 every day"* | pick entities, devices, areas, floors, labels or a whole integration (e.g. `mqtt` for Zigbee2MQTT) |
 
@@ -307,6 +308,14 @@ On the Free plan *Uptime (30 days)* is created disabled.
 
 Home Assistant decides what to watch; WatchFor decides who hears about it and
 how urgently.
+
+A home's page starts with its uptime, its incidents and the CPU, memory and
+disk of the machine Home Assistant runs on, over the last 24 hours.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-header-light.png">
+  <img alt="The top of a home's page in WatchFor (demo data): Uptime for the last 24 hours at 100 %, Incidents for the last 24 hours with one resolved warning, and the Home Assistant host card with CPU 8 %, memory 19 % (3 of 15.6 GB) and disk 62 % (87.9 GB free), each with its 24-hour line, within Home Assistant's limits" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-header-dark.png">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/watchfor-home-overview-light.png">
@@ -731,6 +740,9 @@ is wrong:
   optional (*Configure › Advanced settings › Include healthy sensors in
   reports*); attributes are never sent;
 - the names of the watches and of the from-outside checks it creates;
+- the CPU, memory, disk and database numbers of the machine Home Assistant
+  runs on, with each report while the host check is on (numbers only, no
+  names; [details](PRIVACY.md#the-machine-home-assistant-runs-on-07));
 - your home's public address, **only if you tick** the reachability check.
 
 Never sent: your Home Assistant password or tokens, where people or phones are,
