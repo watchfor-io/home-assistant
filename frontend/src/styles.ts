@@ -3,6 +3,9 @@ import { css } from "lit";
 /** Tokens + primitives shared by every WatchFor card. Everything derives from HA theme variables. */
 export const baseStyles = css`
   :host {
+    /* 0.7.4: one width for every wide dialog (Batteries, the settings: Device health, Watches, Add a watch); a phone's
+       own rules make them full width. */
+    --wf-dialog-wide: min(920px, calc(100vw - 32px));
     --wf-ok: var(--success-color, #43a047);
     --wf-error: var(--error-color, #db4437);
     --wf-warn: var(--warning-color, #ffa600);

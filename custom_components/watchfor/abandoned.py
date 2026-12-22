@@ -30,6 +30,7 @@ from .const import (
     DOMAIN,
     entry_page_url,
 )
+from .matter import MATTER_DOMAIN, SERVER_APPS
 from .watches import AbandonedIntegration, StuckIntegration
 
 ISSUE_PREFIX = "abandoned_integration"
@@ -135,7 +136,7 @@ def async_sync_stuck_issues(
             is_fixable=True,
             is_persistent=False,
             severity=ir.IssueSeverity.WARNING,
-            translation_key="entry_down" if info.label else "integration_down",
+            translation_key=_issue_key(info),
             translation_placeholders={
                 "name": name,
                 "integration": info.name,
@@ -149,6 +150,20 @@ def async_sync_stuck_issues(
             },
             data=data,
         )
+
+
+def _issue_key(info: StuckIntegration) -> str:
+    """Which issue: an entry, an integration, or (0.7.4) a server that's away.
+
+    Matter and Z-Wave JS can't reach their server: an outage to fix ("check
+    that the Matter Server app or server is running"), never "if you moved
+    them to another integration".
+    """
+    if info.label:
+        return "entry_down"
+    if info.domain in SERVER_APPS:
+        return "matter_down" if info.domain == MATTER_DOMAIN else "zwave_down"
+    return "integration_down"
 
 
 @callback

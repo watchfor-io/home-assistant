@@ -9,7 +9,9 @@ import {
   mdiChevronUp,
   mdiClockOutline,
   mdiClose,
+  mdiDotsHorizontal,
   mdiHelpCircle,
+  mdiHelpCircleOutline,
   mdiMagnify,
   mdiOpenInNew,
   mdiPauseCircle,
@@ -39,6 +41,10 @@ export const ICONS = {
   check: mdiCheck,
   search: mdiMagnify,
   close: mdiClose,
+  /** 0.7.4: a row's own menu ("⋯": Don't watch). */
+  more: mdiDotsHorizontal,
+  /** 0.7.4: How it works. */
+  help: mdiHelpCircleOutline,
   web: "mdi:web",
   server: "mdi:server",
   home: "mdi:home-heart",

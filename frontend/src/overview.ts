@@ -140,9 +140,11 @@ export interface ItemIncidents {
   critical: boolean;
   /**
    * 0.7.3 (owner): the one its "Incident open" chip shows in Open incidents (the newest nobody acknowledged, else the
-   * first), or null when it isn't listed there (an incident only on the item: its chip opens its details).
+   * first), or null when it isn't listed there (an incident only on the item: its chip opens its details). 0.7.4: by
+   * its row's key (its entry and its number, as `data-inc` says it): two entries on different WatchFor servers can
+   * have the same incident number.
    */
-  show: string | number | null;
+  show: string | null;
 }
 
 /** Red or amber from an incident's severity: missing or "critical" is red, anything else amber (see model.ts). */
@@ -168,7 +170,7 @@ export function itemIncidents(base: Pick<Base, "incidents">, i: Item): ItemIncid
     ackTarget: open?.id ?? null,
     target: rows.length === 1 ? rows[0]!.id : null,
     critical: rows.some((r) => !r.acknowledged && isCritical(r.severity)),
-    show: (open ?? rows[0]!).id,
+    show: (open ?? rows[0]!).key,
   };
 }
 

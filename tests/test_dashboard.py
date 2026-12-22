@@ -15,10 +15,15 @@ from unittest.mock import AsyncMock
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.typing import WebSocketGenerator
 
 from custom_components.watchfor.const import DATA_FRESH_SETUP, DOMAIN
-from custom_components.watchfor.dashboard import DASHBOARDS_PATH, NOTICE_DASHBOARD
+from custom_components.watchfor.dashboard import (
+    DASHBOARDS_PATH,
+    NOTICE_DASHBOARD,
+    STORE_KEY,
+)
 
 from .conftest import (
     ORG_ID,
@@ -234,3 +239,93 @@ async def test_setup_adds_no_dashboard(
     hass.data[DATA_FRESH_SETUP] = {ORG_ID}
     await setup_entry(hass, make_config_entry())
     assert await _call(hass, hass_ws_client, {"type": "lovelace/dashboards/list"}) == []
+
+
+# ------------------------------------------- 0.7.4: a dashboard already there
+
+
+def other_organization(**data: Any) -> MockConfigEntry:
+    """A second organization's entry (its own unique id)."""
+    entry = make_config_entry(data=entry_data(organization_id="org_other", **data))
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title="Other",
+        unique_id="org_other",
+        data=dict(entry.data),
+        options=dict(entry.options),
+        version=1,
+        minor_version=2,
+    )
+
+
+async def test_no_note_once_a_dashboard_was_opened(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_storage: dict[str, Any],
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """A WatchFor dashboard opened here: another organization's setup says nothing.
+
+    0.7.3 known: the note came after every setup, also with a WatchFor
+    dashboard there; a tab opened before it never hid it.
+    """
+    await setup_entry(hass, make_config_entry())
+    await _call(hass, hass_ws_client, {"type": "watchfor/dashboard_opened"})
+    opened = hass_storage[STORE_KEY]["data"]["opened"]
+    # Again (another page): remembered once, from the first time.
+    await _call(hass, hass_ws_client, {"type": "watchfor/dashboard_opened"})
+    assert hass_storage[STORE_KEY]["data"] == {"opened": opened}
+    hass.data[DATA_FRESH_SETUP] = {"org_other"}
+    await setup_entry(hass, other_organization())
+    assert NOTICE_DASHBOARD not in await _notes(hass, hass_ws_client)
+
+
+async def test_no_note_after_a_restart_either(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_storage: dict[str, Any],
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """What was remembered is read from storage."""
+    hass_storage[STORE_KEY] = {
+        "version": 1,
+        "key": STORE_KEY,
+        "data": {"opened": "2026-12-20T10:00:00+00:00"},
+    }
+    hass.data[DATA_FRESH_SETUP] = {ORG_ID}
+    await setup_entry(hass, make_config_entry())
+    assert NOTICE_DASHBOARD not in await _notes(hass, hass_ws_client)
+
+
+async def test_no_note_beside_an_earlier_versions_dashboard(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """0.7.2 added one in the sidebar (its id kept in the entry): it is there."""
+    await setup_entry(hass, make_config_entry(data=entry_data(dashboard_id="abc")))
+    hass.data[DATA_FRESH_SETUP] = {"org_other"}
+    await setup_entry(hass, other_organization())
+    assert NOTICE_DASHBOARD not in await _notes(hass, hass_ws_client)
+
+
+async def test_forgotten_with_the_last_organization(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    hass_storage: dict[str, Any],
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+) -> None:
+    """Removed and added again: the note comes back (the card hides it if one is still there)."""
+    entry = await setup_entry(hass, make_config_entry())
+    await _call(hass, hass_ws_client, {"type": "watchfor/dashboard_opened"})
+    assert STORE_KEY in hass_storage
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert STORE_KEY not in hass_storage
+    hass.data[DATA_FRESH_SETUP] = {ORG_ID}
+    await setup_entry(hass, make_config_entry())
+    assert NOTICE_DASHBOARD in await _notes(hass, hass_ws_client)

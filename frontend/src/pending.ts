@@ -45,7 +45,7 @@ export const PENDING_CODES = [
 
 type PendingWatch = Pick<
   WfWatch,
-  "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors" | "grace_until" | "grace_name" | "grace_what" | "zigbee_held" | "zigbee_total"
+  "pending" | "pending_until" | "waiting" | "back" | "total" | "back_unit" | "pending_sensors" | "grace_until" | "grace_name" | "grace_what" | "grace_kind" | "grace_count" | "zigbee_held" | "zigbee_total"
 >;
 
 /** Not judged and not about to be: these never end on their own, so they never read "checking". */
@@ -188,6 +188,11 @@ export function pendingSentence(w: PendingWatch & Pick<WfWatch, "reason">, name:
       return time ? g.pendStarting(name, time) : g.pendStartingNoTime(name);
     }
     case "grace":
+      // 0.7.4: apps that should start at boot, stopped (not alerting yet): in their own words.
+      if (w.grace_name && (w.grace_kind === "app_not_started" || w.grace_kind === "app_stopped")) {
+        const time = clockTime(w.grace_until ?? w.pending_until ?? null, locale, now) || null;
+        return restartStrings(lang).pendApp(w.grace_name, w.grace_count ?? 1, w.grace_kind === "app_stopped", graceMinutes(w, now), time);
+      }
       return w.grace_name
         ? restartStrings(lang).pendGrace(w.grace_name, w.grace_what || null, graceMinutes(w, now), clockTime(w.grace_until ?? w.pending_until ?? null, locale, now) || null)
         : w.reason || null;

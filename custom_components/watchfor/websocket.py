@@ -39,7 +39,7 @@ from .const import (
     SIGNAL_STATUS_UPDATED,
 )
 from .coordinator import WatchForConfigEntry, monitor_expiry, scrub_target
-from .dashboard import async_dismiss_dashboard_tip
+from .dashboard import async_dashboard_opened
 from .device_automation import resolve_device
 from .device_trigger import available_triggers
 from .extras import TIP_IDS, upcoming_maintenance
@@ -544,14 +544,17 @@ def _monitor_entries(
 @websocket_api.websocket_command(
     {probatio.Required("type"): "watchfor/dashboard_opened"}
 )
-@callback
-def ws_dashboard_opened(
+@websocket_api.async_response
+async def ws_dashboard_opened(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """The WatchFor dashboard is on screen: the note on adding it goes (0.7.3)."""
-    async_dismiss_dashboard_tip(hass)
+    """A WatchFor dashboard is on screen (or the card found one): the note goes (0.7.3).
+
+    0.7.4: and stays away after a later setup.
+    """
+    await async_dashboard_opened(hass)
     connection.send_result(msg["id"], {"dismissed": "add_dashboard"})
 
 

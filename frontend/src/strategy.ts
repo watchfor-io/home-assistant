@@ -4,6 +4,7 @@
  */
 
 import { dashboardStale, generatedLayout } from "./dashboard";
+import { dashboardOnScreen } from "./dashboard-note";
 import { statusSource } from "./data";
 import { ensureHaForm, languageOf } from "./ha";
 import { anyDialogOpen } from "./open-dialogs";
@@ -11,10 +12,14 @@ import type { HomeAssistant, StatusPayload, StrategyConfig } from "./types";
 
 let toldOpened = false;
 
-/** Once per page: the WatchFor dashboard is on screen, so the note on adding it goes (0.7.3). */
+/**
+ * Once per page: the WatchFor dashboard is on screen, so the note on adding it goes (0.7.3). 0.7.4: and a note that
+ * comes later while this page is open goes too (dashboard-note.ts).
+ */
 function tellOpened(hass: HomeAssistant): void {
   if (toldOpened) return;
   toldOpened = true;
+  dashboardOnScreen(hass);
   hass.callWS({ type: "watchfor/dashboard_opened" }).catch(() => undefined);
 }
 

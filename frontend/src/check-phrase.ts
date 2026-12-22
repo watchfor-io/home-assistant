@@ -8,7 +8,7 @@
 
 import { type BatteryStatus, batteryStrings } from "./batteries";
 import { goneStrings } from "./gone-i18n";
-import type { DetailItem, WatchDetails } from "./groups";
+import { type DetailItem, rowDevices, type WatchDetails } from "./groups";
 import type { Strings } from "./i18n";
 import { type ItemPhrase, lowerFirst, phraseOn } from "./item-phrase";
 import { type DeviceCheck, deviceCheckOf } from "./incident-lead";
@@ -42,7 +42,7 @@ export function deviceCheckItems(check: DeviceCheck, d: WatchDetails, batteries?
 function problemWords(x: DetailItem, t: Strings, lang: string, batteries: readonly WfBattery[] | null | undefined): string {
   const bs = batteryStrings(lang);
   if (x.kind === "battery") return `${x.name}: ${x.value ?? lowerFirst(bs.status[batteryStatus(x, batteries)], lang)}`;
-  if (x.members?.length) return `${x.name}: ${t.groupOffline(x.members.length)}`;
+  if (x.members?.length) return `${x.name}: ${t.groupOffline(rowDevices(x))}`;
   if (x.kind === "offline") return `${x.name}: ${lowerFirst(bs.status.offline, lang)}`;
   return x.value ? `${x.name}: ${x.value}` : x.name;
 }

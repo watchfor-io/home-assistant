@@ -979,6 +979,40 @@
         }
       }
     },
+    "matter_down": {
+      "title": "{name} offline (bez połączenia: {devices})",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} offline",
+            "description": "Integracja {name} nie łączy się z Matter Server {since}, więc {counted}. Sprawdź, czy działa aplikacja Matter Server (Ustawienia › Aplikacje) lub Twój własny serwer Matter. Gdy zadziała, Home Assistant sam połączy się w ciągu 10 minut; aby połączyć od razu, przeładuj {name} w **Ustawienia › Urządzenia oraz usługi** ([otwórz]({entry_url})).\n\nMożesz też tutaj przestać obserwować jej urządzenia (cofniesz to w sekcji Konfiguruj).",
+            "menu_options": {
+              "stop_watching": "Przestań obserwować urządzenia integracji {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Nie udało się tego zmienić: {error}"
+        }
+      }
+    },
+    "zwave_down": {
+      "title": "{name} offline (bez połączenia: {devices})",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} offline",
+            "description": "Integracja {name} nie łączy się z Z-Wave JS {since}, więc {counted}. Sprawdź, czy działa aplikacja Z-Wave JS (Ustawienia › Aplikacje) lub Twój własny serwer Z-Wave JS i czy stick Z-Wave jest podłączony. Gdy zadziała, Home Assistant sam połączy się w ciągu 10 minut; aby połączyć od razu, przeładuj {name} w **Ustawienia › Urządzenia oraz usługi** ([otwórz]({entry_url})).\n\nMożesz też tutaj przestać obserwować jej urządzenia (cofniesz to w sekcji Konfiguruj).",
+            "menu_options": {
+              "stop_watching": "Przestań obserwować urządzenia integracji {name}"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Nie udało się tego zmienić: {error}"
+        }
+      }
+    },
     "integration_down": {
       "title": "{name} nie działa (bez połączenia: {devices})",
       "fix_flow": {

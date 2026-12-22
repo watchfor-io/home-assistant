@@ -47,8 +47,9 @@ import probatio
 from . import describe
 from .const import LOGGER
 from .home_report import KIND_ADDON_STOPPED
+from .matter import SERVER_APPS
 from .report import ReportItem
-from .watches import HealthNews
+from .watches import Grace, HealthNews
 
 # An app counts once it has been stopped this long: longer than Home
 # Assistant takes to read its "start at boot" again (every 15 minutes).
@@ -85,10 +86,10 @@ BOOT_FAIL_ISSUE: Final = "issue_addon_boot_fail"
 # ADDON_SLUG), their "start at boot" left on: never "app stopped" while every
 # entry of that integration is disabled (the user's choice). Merely failing,
 # or not set up at all: they count as any app.
-PAIRED_INTEGRATIONS: Final = {
-    "core_matter_server": "matter",
-    "core_zwave_js": "zwave_js",
-}
+PAIRED_INTEGRATIONS: Final = {slug: domain for domain, slug in SERVER_APPS.items()}
+# 0.7.4: how long the Supervisor's answer about a server's app stands (Device
+# health asks each minute while Matter or Z-Wave JS can't reach its server).
+APP_STATE_FOR: Final = timedelta(minutes=1)
 # Public catalogues: the official repository, and those every Supervisor
 # lists by default (the community's, ESPHome's, Music Assistant's).
 PUBLIC_REPOSITORY: Final = "core"
@@ -183,6 +184,18 @@ class AddonWatch:
         self._unsub: CALLBACK_TYPE | None = None
         # Snoozes that ended (it runs again, or it was removed).
         self.on_released: Callable[[list[str]], None] = lambda _: None
+        # 0.7.4: whether Device health already reports an integration's outage
+        # (its devices can't report because its server is away): its app
+        # isn't reported here too (one outage, one alert). The manager's.
+        self.outage_reported: Callable[[str], bool] = lambda _: False
+        # 0.7.4: apps seen running, and whether the first look was while Home
+        # Assistant started (an app not seen running since "hasn't started").
+        self._seen_started: set[str] = set()
+        self._booting: bool | None = None
+        # 0.7.4: the Supervisor's answers about the server apps (slug →
+        # running, when it answered), and those being asked.
+        self._app_states: dict[str, tuple[bool, datetime]] = {}
+        self._asking: set[str] = set()
 
     @property
     def supervised(self) -> bool:
@@ -305,6 +318,9 @@ class AddonWatch:
         except Exception:  # noqa: BLE001 - the Supervisor not ready
             return HealthNews()
         hold = starting or self.busy(now)
+        if self._booting is None:
+            # 0.7.4: first looked while Home Assistant starts (not a reload).
+            self._booting = starting
         reported = self._boot_fail_repairs()
         released = sorted(s for s in self.snoozed if s not in addons)
         candidates: dict[str, Mapping[str, Any]] = {}
@@ -312,6 +328,8 @@ class AddonWatch:
             if not isinstance(info, Mapping):
                 continue
             state = str(info.get("state") or "")
+            if state == "started":
+                self._seen_started.add(slug)
             if slug in self.snoozed and state == "started":
                 released.append(slug)
             if (
@@ -320,6 +338,7 @@ class AddonWatch:
                 and str(info.get("startup") or "") != "once"
                 and slug not in self.ignored | self.snoozed | reported
                 and not self._integration_disabled(slug)
+                and not self._outage_reported(slug)
             ):
                 candidates[slug] = info
         before = self.stopped_since
@@ -375,6 +394,37 @@ class AddonWatch:
             items=tuple(items),
             lines=tuple(lines),
             held=starting and len(shown) < len(candidates),
+            grace=None if hold else self._grace(now, candidates, lang),
+        )
+
+    def _grace(
+        self, now: datetime, candidates: Mapping[str, Mapping[str, Any]], lang: str
+    ) -> Grace | None:
+        """The apps stopped, not reported yet: when each is (0.7.4).
+
+        Its own name (the card's only, as its row); "hasn't started yet"
+        when not seen running since Home Assistant started (a reboot's apps
+        start after it), else "stopped". Due but waiting for the
+        Supervisor's own word: in a moment.
+        """
+        # Not one the Supervisor just said runs, or no longer starts at boot
+        # (its clock was dropped; it counts again from the next look).
+        waiting = sorted(
+            (since + STOPPED_AFTER, str(info.get("name") or slug), slug)
+            for slug, info in candidates.items()
+            if slug not in self.reported
+            and (since := self.stopped_since.get(slug)) is not None
+        )
+        if not waiting:
+            return None
+        not_started = all(slug not in self._seen_started for _, _, slug in waiting)
+        kind = "app_not_started" if self._booting and not_started else "app_stopped"
+        return Grace(
+            describe.join_items(lang, [name for _, name, _ in waiting]),
+            describe.text(lang, f"grace_{kind}"),
+            max(waiting[0][0], now),
+            kind,
+            len(waiting),
         )
 
     def _integration_disabled(self, slug: str) -> bool:
@@ -384,6 +434,49 @@ class AddonWatch:
             return False
         entries = self.hass.config_entries.async_entries(domain, include_ignore=False)
         return bool(entries) and all(e.disabled_by is not None for e in entries)
+
+    def _outage_reported(self, slug: str) -> bool:
+        """Device health reports its paired integration's outage (0.7.4)."""
+        domain = PAIRED_INTEGRATIONS.get(slug)
+        return domain is not None and self.outage_reported(domain)
+
+    def server_running(self, slug: str, now: datetime) -> bool | None:
+        """Whether a server's app runs, as the Supervisor said within a minute (0.7.4).
+
+        Device health asks while Matter or Z-Wave JS can't reach its server:
+        with the app running again, Home Assistant only waits for its next
+        try (up to 10 minutes after a long outage). The Supervisor's own
+        answer (Home Assistant's copy of an app's state can be old), asked in
+        the background at most once a minute. None without a Supervisor,
+        before it answered, when it didn't, or when its answer is old.
+        """
+        if not self.supervised:
+            return None
+        known = self._app_states.get(slug)
+        if (known is None or now - known[1] >= APP_STATE_FOR) and (
+            slug not in self._asking
+        ):
+            self._asking.add(slug)
+            self.background(self._async_app_state(slug), "watchfor app state")
+        if known is None or now - known[1] >= 2 * APP_STATE_FOR:
+            return None
+        return known[0]
+
+    async def _async_app_state(self, slug: str) -> None:
+        from homeassistant.components.hassio import (  # noqa: PLC0415
+            get_supervisor_client,
+        )
+
+        try:
+            async with asyncio.timeout(CHECK_TIMEOUT):
+                info = await get_supervisor_client(self.hass).addons.addon_info(slug)
+        except Exception as err:  # noqa: BLE001 - no answer: not known
+            LOGGER.debug("Could not ask the Supervisor about an app: %r", err)
+            self._app_states.pop(slug, None)
+        else:
+            self._app_states[slug] = (_word(info.state) == "started", dt_util.utcnow())
+        finally:
+            self._asking.discard(slug)
 
     @callback
     def _check(self, slug: str) -> None:

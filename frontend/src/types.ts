@@ -212,6 +212,9 @@ export interface WfWatch {
   grace_until?: string | null;
   grace_name?: string | null;
   grace_what?: string | null;
+  /** 0.7.4: "app_not_started" | "app_stopped" (apps that should start at boot, stopped, not alerting yet), and how many. */
+  grace_kind?: string | null;
+  grace_count?: number | null;
   /** 0.6.5+, a home's watch: the names WatchFor's rules carry for this watch's checks (its recent incidents). */
   check_names?: string[] | null;
   /** 0.7+ (QA): its checks' keys (an incident's rule names its check by key, in any language). */

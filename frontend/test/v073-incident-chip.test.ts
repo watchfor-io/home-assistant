@@ -31,10 +31,11 @@ describe("0.7.3: the incident a row's chip shows", () => {
   it("the one nobody acknowledged, even when older; else the first", () => {
     const e = entry([inc({ id: 6, acknowledged: true, started_at: "2026-12-18T20:00:00Z" }), inc({ acknowledged: false })]);
     const b = baseFor(payload(e), { tags: [] }, t, "en", "en")!;
-    expect(itemIncidents(b, watch(b.items, "water"))!.show).toBe(7);
+    // 0.7.4: by its row's key (its entry and its number; v074-known.test.ts).
+    expect(itemIncidents(b, watch(b.items, "water"))!.show).toBe("e|7");
     const all = entry([inc({ id: 6 }), inc({ id: 8, started_at: "2026-12-18T21:00:00Z" })]);
     const b2 = baseFor(payload(all), { tags: [] }, t, "en", "en")!;
-    expect(itemIncidents(b2, watch(b2.items, "water"))!.show).toBe(b2.incidents.find((r) => r.source?.key === watch(b2.items, "water").key)!.id);
+    expect(itemIncidents(b2, watch(b2.items, "water"))!.show).toBe(b2.incidents.find((r) => r.source?.key === watch(b2.items, "water").key)!.key);
   });
 
   it("an incident only on the item (not in Open incidents): none to show, its details open instead", () => {

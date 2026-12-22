@@ -451,7 +451,7 @@ await step("Ignore on the low battery → Until replaced → an Undo line; store
   beforeBattery = optionsNow();
   await openBatteries();
   const row = bat.locator(".brow", { hasText: LOW });
-  await row.locator("watchfor-ignore button.ign").click();
+  await row.locator("watchfor-ignore button.ign:not(.more)").click();
   await pg.waitForTimeout(400);
   await row.locator("watchfor-ignore [role=menuitem]", { hasText: /replaced/i }).first().click();
   const stored = await until(() => /hallway_motion/.test(snoozedBatteries()), { timeout: 5000, every: 250 });
@@ -461,6 +461,33 @@ await step("…Undo on that line (within its 8 s): the options are exactly as be
   await bat.locator(".bat-ghosts li").getByRole("button", { name: "Undo" }).first().click({ timeout: 4000 });
   const ok = await until(() => optionsNow() === beforeBattery, { timeout: 10000 });
   return { ok, extra: snoozedBatteries() };
+});
+// 0.7.4 (owner, B): every watched battery has a ⋯ with "Don't watch this battery", an OK one too; "Watch again"
+// under the Ignored filter brings it back. Both are the existing exclude_entity / include_entity changes.
+let beforeDontWatch = "";
+let dwName = "";
+await step("⋯ on an OK battery → Don't watch this battery → stored (exclude_entities), the row says Not checked", async () => {
+  await openBatteries();
+  await filters.first().click();
+  await pg.waitForTimeout(300);
+  beforeDontWatch = optionsNow();
+  const before = (options().exclude_entities ?? []).length;
+  const row = bat.locator(".brow").filter({ has: pg.locator(".b-state .chip.tone-success") }).first();
+  dwName = await text(row.locator(".b-name"));
+  await row.locator("watchfor-ignore[more] button.ign").click();
+  await pg.waitForTimeout(300);
+  await row.locator("watchfor-ignore [role=menuitem]", { hasText: "Don't watch this battery" }).click();
+  const stored = await until(() => (options().exclude_entities ?? []).length === before + 1, { timeout: 5000, every: 250 });
+  const said = await text(bat.locator(".brow", { hasText: dwName }).locator(".b-state"));
+  return { ok: stored && /Not checked/i.test(said), extra: `${dwName}: ${said}; exclude_entities ${JSON.stringify(options().exclude_entities ?? [])}` };
+});
+await step("…Watch again under the Ignored filter: the options are exactly as before", async () => {
+  await bat.locator(".bat-filter button", { hasText: /^Ignored/ }).click();
+  await pg.waitForTimeout(300);
+  await bat.locator(".brow", { hasText: dwName }).getByRole("button", { name: /Watch again/ }).click();
+  const ok = await until(() => optionsNow() === beforeDontWatch, { timeout: 10000 });
+  await filters.first().click();
+  return { ok, extra: JSON.stringify(options().exclude_entities ?? []) };
 });
 await step("× closes the Batteries view", async () => {
   await openBatteries();
@@ -474,6 +501,48 @@ await step("a click outside closes it too", async () => {
   await pg.mouse.click(5, (box?.y ?? 0) + 5);
   await pg.waitForTimeout(300);
   return !(await isOpen(bat));
+});
+
+/* ------------------------------------------------------------------ */
+group("How it works");
+const helpBtn = () => card(0).locator("button.help-btn");
+const helpDlg = () => card(0).locator("dialog.help-dlg");
+const centreY = async (l) => {
+  const r = await l.first().boundingBox();
+  return r ? r.y + r.height / 2 : Number.NaN;
+};
+await step("How it works sits between the search and the gear on one centre line, with its first-visit ring", async () => {
+  await openPanel();
+  const ys = [await centreY(card(0).locator(".hero-tools .search")), await centreY(helpBtn()), await centreY(card(0).locator("button.gear"))];
+  const ring = await helpBtn().evaluate((e) => e.classList.contains("ring"));
+  return { ok: ring && Math.max(...ys) - Math.min(...ys) <= 1, extra: `centres ${ys.map((y) => y.toFixed(1)).join(" / ")}, ring ${ring}` };
+});
+await step("…opens How WatchFor works; Esc closes it and focus is back on the button", async () => {
+  await helpBtn().click();
+  await pg.waitForTimeout(500);
+  const title = await text(helpDlg().locator("h2"));
+  const opened = await isOpen(helpDlg());
+  await pg.keyboard.press("Escape");
+  await pg.waitForTimeout(300);
+  const back = await card(0).evaluate((c) => c.shadowRoot?.activeElement?.classList.contains("help-btn") ?? false);
+  return { ok: opened && title === "How WatchFor works" && !(await isOpen(helpDlg())) && back, extra: `${title}; focus back ${back}` };
+});
+await step("…seen is stored for this Home Assistant user (frontend user data): no ring after a reload", async () => {
+  const stored = await until(async () => (await sock.call({ type: "frontend/get_user_data", key: "watchfor_help_seen" }))?.value === true, { timeout: 5000 });
+  await openPanel();
+  const ring = await helpBtn().evaluate((e) => e.classList.contains("ring"));
+  return { ok: stored && !ring, extra: `stored ${stored}, ring ${ring}` };
+});
+await step("…its Edit watches opens the Watches settings", async () => {
+  await helpBtn().click();
+  await pg.waitForTimeout(500);
+  await helpDlg().locator('[data-hw="edit"]').click();
+  await pg.waitForTimeout(800);
+  const head = await text(settingsDialog().locator("h2"));
+  const ok = !(await isOpen(helpDlg())) && (await isOpen(settingsDialog())) && /Watches/.test(head);
+  await settingsDialog().getByRole("button", { name: "Close" }).first().click();
+  await pg.waitForTimeout(300);
+  return { ok, extra: head };
 });
 
 /* ------------------------------------------------------------------ */

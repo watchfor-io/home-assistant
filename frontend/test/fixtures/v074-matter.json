@@ -1,0 +1,598 @@
+{
+  "thread_en": {
+    "id": "device_health",
+    "name": "Device health",
+    "kind": "preset",
+    "state": "failing",
+    "reason": "Thread devices offline since 04:00 (4 devices can't report) — check your Thread border router or Home Assistant's IPv6 network",
+    "severity": "warning",
+    "icon": "mdi:devices",
+    "icon_hint": "device_health",
+    "problems": 1,
+    "items": [
+      {
+        "kind": "integration",
+        "ok": false,
+        "name": "Thread",
+        "since": "2026-12-11T12:00:00Z",
+        "value": 4,
+        "state": "offline",
+        "icon": "mdi:devices",
+        "integration": "matter",
+        "hint": "thread"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Garage light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.garage_light",
+        "device_id": "matter-device-3",
+        "icon": "mdi:lightbulb",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Hall light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.hall_light",
+        "device_id": "matter-device-1",
+        "icon": "mdi:lightbulb",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Porch light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.porch_light",
+        "device_id": "matter-device-2",
+        "icon": "mdi:lightbulb",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.power_strip",
+        "device_id": "matter-device-5",
+        "icon": "mdi:lightbulb",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip Left",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "switch.power_strip_left",
+        "device_id": "matter-device-5-outlet-1",
+        "icon": "mdi:toggle-switch-variant",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip Right",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "switch.power_strip_right",
+        "device_id": "matter-device-5-outlet-2",
+        "icon": "mdi:toggle-switch-variant",
+        "group": "Thread",
+        "integration": "matter"
+      }
+    ]
+  },
+  "network_en": {
+    "id": "device_health",
+    "name": "Device health",
+    "kind": "preset",
+    "state": "failing",
+    "reason": "Matter devices offline since 04:00 (7 devices can't report) — the Matter Server runs but reaches none: check Home Assistant's network (Matter needs IPv6)",
+    "severity": "warning",
+    "icon": "mdi:devices",
+    "icon_hint": "device_health",
+    "problems": 1,
+    "items": [
+      {
+        "kind": "integration",
+        "ok": false,
+        "name": "Matter",
+        "since": "2026-12-11T12:00:00Z",
+        "value": 7,
+        "state": "offline",
+        "icon": "mdi:devices",
+        "integration": "matter",
+        "hint": "matter_network"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Attic light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.attic_light",
+        "device_id": "matter-device-4",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Ceiling light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.ceiling_light",
+        "device_id": "matter-device-7",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Desk lamp",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.desk_lamp",
+        "device_id": "matter-device-6",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Garage light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.garage_light",
+        "device_id": "matter-device-3",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Hall light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.hall_light",
+        "device_id": "matter-device-1",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Porch light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.porch_light",
+        "device_id": "matter-device-2",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.power_strip",
+        "device_id": "matter-device-5",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip Left",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "switch.power_strip_left",
+        "device_id": "matter-device-5-outlet-1",
+        "icon": "mdi:toggle-switch-variant",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip Right",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "switch.power_strip_right",
+        "device_id": "matter-device-5-outlet-2",
+        "icon": "mdi:toggle-switch-variant",
+        "group": "Matter",
+        "integration": "matter"
+      }
+    ]
+  },
+  "matter_down_en": {
+    "id": "device_health",
+    "name": "Device health",
+    "kind": "preset",
+    "state": "failing",
+    "reason": "Matter offline since 04:01 (7 devices can't report) — check that the Matter Server app or server is running",
+    "severity": "warning",
+    "icon": "mdi:devices",
+    "icon_hint": "device_health",
+    "problems": 7,
+    "items": [
+      {
+        "kind": "integration",
+        "ok": false,
+        "name": "Matter",
+        "since": "2026-12-11T12:01:00Z",
+        "value": 7,
+        "state": "down",
+        "integration": "matter",
+        "entry_id": "matter-entry",
+        "title": "Matter",
+        "entry_state": "matter_down",
+        "detail": "Failed to connect to matter server",
+        "device_ids": [
+          "matter-device-1",
+          "matter-device-2",
+          "matter-device-3",
+          "matter-device-4",
+          "matter-device-5",
+          "matter-device-6",
+          "matter-device-7"
+        ]
+      }
+    ]
+  },
+  "matter_back_en": {
+    "id": "device_health",
+    "name": "Device health",
+    "kind": "preset",
+    "state": "failing",
+    "reason": "Matter offline since 04:01 (7 devices can't report) — the Matter Server app runs again; Home Assistant retries within 10 min, or reload Matter in Settings › Devices & services",
+    "severity": "warning",
+    "icon": "mdi:devices",
+    "icon_hint": "device_health",
+    "problems": 7,
+    "items": [
+      {
+        "kind": "integration",
+        "ok": false,
+        "name": "Matter",
+        "since": "2026-12-11T12:01:00Z",
+        "value": 7,
+        "state": "down",
+        "integration": "matter",
+        "entry_id": "matter-entry",
+        "title": "Matter",
+        "entry_state": "matter_back",
+        "detail": "Failed to connect to matter server",
+        "device_ids": [
+          "matter-device-1",
+          "matter-device-2",
+          "matter-device-3",
+          "matter-device-4",
+          "matter-device-5",
+          "matter-device-6",
+          "matter-device-7"
+        ]
+      }
+    ]
+  },
+  "thread_lt": {
+    "id": "device_health",
+    "name": "Device health",
+    "kind": "preset",
+    "state": "failing",
+    "reason": "Thread prietaisai neveikia nuo 04:00 (4 prietaisai negali pranešti) – patikrinkite Thread maršrutizatorių (border router) arba Home Assistant IPv6 tinklą",
+    "severity": "warning",
+    "icon": "mdi:devices",
+    "icon_hint": "device_health",
+    "problems": 1,
+    "items": [
+      {
+        "kind": "integration",
+        "ok": false,
+        "name": "Thread",
+        "since": "2026-12-11T12:00:00Z",
+        "value": 4,
+        "state": "offline",
+        "icon": "mdi:devices",
+        "integration": "matter",
+        "hint": "thread"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Garage light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.garage_light",
+        "device_id": "matter-device-3",
+        "icon": "mdi:lightbulb",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Hall light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.hall_light",
+        "device_id": "matter-device-1",
+        "icon": "mdi:lightbulb",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Porch light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.porch_light",
+        "device_id": "matter-device-2",
+        "icon": "mdi:lightbulb",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.power_strip",
+        "device_id": "matter-device-5",
+        "icon": "mdi:lightbulb",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip Left",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "switch.power_strip_left",
+        "device_id": "matter-device-5-outlet-1",
+        "icon": "mdi:toggle-switch-variant",
+        "group": "Thread",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip Right",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "switch.power_strip_right",
+        "device_id": "matter-device-5-outlet-2",
+        "icon": "mdi:toggle-switch-variant",
+        "group": "Thread",
+        "integration": "matter"
+      }
+    ]
+  },
+  "network_lt": {
+    "id": "device_health",
+    "name": "Device health",
+    "kind": "preset",
+    "state": "failing",
+    "reason": "Matter prietaisai neveikia nuo 04:00 (7 prietaisai negali pranešti) – Matter Server veikia, bet nepasiekia nė vieno: patikrinkite Home Assistant tinklą (Matter reikia IPv6)",
+    "severity": "warning",
+    "icon": "mdi:devices",
+    "icon_hint": "device_health",
+    "problems": 1,
+    "items": [
+      {
+        "kind": "integration",
+        "ok": false,
+        "name": "Matter",
+        "since": "2026-12-11T12:00:00Z",
+        "value": 7,
+        "state": "offline",
+        "icon": "mdi:devices",
+        "integration": "matter",
+        "hint": "matter_network"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Attic light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.attic_light",
+        "device_id": "matter-device-4",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Ceiling light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.ceiling_light",
+        "device_id": "matter-device-7",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Desk lamp",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.desk_lamp",
+        "device_id": "matter-device-6",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Garage light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.garage_light",
+        "device_id": "matter-device-3",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Hall light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.hall_light",
+        "device_id": "matter-device-1",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Porch light",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.porch_light",
+        "device_id": "matter-device-2",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "light.power_strip",
+        "device_id": "matter-device-5",
+        "icon": "mdi:lightbulb",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip Left",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "switch.power_strip_left",
+        "device_id": "matter-device-5-outlet-1",
+        "icon": "mdi:toggle-switch-variant",
+        "group": "Matter",
+        "integration": "matter"
+      },
+      {
+        "kind": "offline",
+        "ok": false,
+        "name": "Power strip Right",
+        "since": "2026-12-11T12:00:00Z",
+        "state": "unavailable",
+        "entity_id": "switch.power_strip_right",
+        "device_id": "matter-device-5-outlet-2",
+        "icon": "mdi:toggle-switch-variant",
+        "group": "Matter",
+        "integration": "matter"
+      }
+    ]
+  },
+  "matter_down_lt": {
+    "id": "device_health",
+    "name": "Device health",
+    "kind": "preset",
+    "state": "failing",
+    "reason": "Matter neveikia nuo 04:01 (7 prietaisai negali pranešti) – patikrinkite, ar veikia Matter Server programa ar serveris",
+    "severity": "warning",
+    "icon": "mdi:devices",
+    "icon_hint": "device_health",
+    "problems": 7,
+    "items": [
+      {
+        "kind": "integration",
+        "ok": false,
+        "name": "Matter",
+        "since": "2026-12-11T12:01:00Z",
+        "value": 7,
+        "state": "down",
+        "integration": "matter",
+        "entry_id": "matter-entry",
+        "title": "Matter",
+        "entry_state": "matter_down",
+        "detail": "Failed to connect to matter server",
+        "device_ids": [
+          "matter-device-1",
+          "matter-device-2",
+          "matter-device-3",
+          "matter-device-4",
+          "matter-device-5",
+          "matter-device-6",
+          "matter-device-7"
+        ]
+      }
+    ]
+  },
+  "matter_back_lt": {
+    "id": "device_health",
+    "name": "Device health",
+    "kind": "preset",
+    "state": "failing",
+    "reason": "Matter neveikia nuo 04:01 (7 prietaisai negali pranešti) – Matter Server programa vėl veikia; Home Assistant bandys iš naujo per 10 min., arba iš naujo įkelkite Matter skiltyje Nustatymai › Įrenginiai ir paslaugos",
+    "severity": "warning",
+    "icon": "mdi:devices",
+    "icon_hint": "device_health",
+    "problems": 7,
+    "items": [
+      {
+        "kind": "integration",
+        "ok": false,
+        "name": "Matter",
+        "since": "2026-12-11T12:01:00Z",
+        "value": 7,
+        "state": "down",
+        "integration": "matter",
+        "entry_id": "matter-entry",
+        "title": "Matter",
+        "entry_state": "matter_back",
+        "detail": "Failed to connect to matter server",
+        "device_ids": [
+          "matter-device-1",
+          "matter-device-2",
+          "matter-device-3",
+          "matter-device-4",
+          "matter-device-5",
+          "matter-device-6",
+          "matter-device-7"
+        ]
+      }
+    ]
+  }
+}

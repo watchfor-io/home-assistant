@@ -50,6 +50,10 @@ const V070ONE = {
   // 0.7.1: every battery (the Batteries view, 60 devices with long names), and its Ignore menu open.
   v2batteries: "&scenario=owner&batteries=many",
   v2batteriesmenu: "&scenario=owner&batteries=many",
+  // 0.7.4: an OK battery's ⋯ menu open (Don't watch this battery); How WatchFor works (light and dark).
+  v2batteriesmore: "&scenario=owner",
+  v2help: "&scenario=owner",
+  v2helplt: "&scenario=owner&lang=lt",
 };
 // 0.7.1: a WatchFor server's charts (a tooltip shown from the keyboard), offline, a failed read, "Administrators only".
 const V071 = {
@@ -105,11 +109,19 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
       await page.locator("watchfor-panel-card").nth(3).locator("button.mtile").first().click();
       await page.waitForTimeout(500);
     }
-    if (view === "v2batteries" || view === "v2batteriesmenu" || view === "v2batteriesro") {
+    if (view === "v2help" || view === "v2helplt") {
+      await page.locator("watchfor-panel-card").first().locator("button.help-btn").click();
+      await page.waitForTimeout(500);
+    }
+    if (view === "v2batteries" || view === "v2batteriesmenu" || view === "v2batteriesro" || view === "v2batteriesmore") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.wlink").click();
       await page.waitForTimeout(500);
+      if (view === "v2batteriesmore") {
+        await page.locator("watchfor-panel-card").nth(2).locator("dialog.bat-dlg .brow", { hasText: "Bathroom leak sensor" }).locator("watchfor-ignore[more] button.ign").click();
+        await page.waitForTimeout(300);
+      }
       if (view === "v2batteriesmenu") {
-        await page.locator("watchfor-panel-card").nth(2).locator("dialog.bat-dlg watchfor-ignore button.ign").first().click();
+        await page.locator("watchfor-panel-card").nth(2).locator("dialog.bat-dlg watchfor-ignore button.ign:not(.more)").first().click();
         await page.waitForTimeout(300);
       }
     }

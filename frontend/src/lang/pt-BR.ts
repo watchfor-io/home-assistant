@@ -77,6 +77,7 @@ export const ptBR: Strings = {
   issueDegraded: (name) => `${name} degradado`,
   issueOffline: (name) => `${name} offline`,
   issueFailing: (name) => `${name} com falha`,
+  issueWarning: (name) => `${name}: aviso`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, days) =>
     days <= 0 ? `${name}: SSL expirado` : `${name}: SSL expira em ${days} ${pl(days, "dia", "dias")}`,
@@ -141,7 +142,7 @@ export const ptBR: Strings = {
   stoppedCheckingBattery: (name) => `A Saúde dos dispositivos não verifica mais a bateria de ${name} — recarregando o WatchFor`,
   ignore: "Ignorar",
   ignoreTitle: "Escolha como ignorar",
-  ignoreStopDevice: "Parar de verificar este dispositivo",
+  ignoreStopDevice: "Não vigiar este dispositivo",
   ignoreUntilOnline: "Ignorar até voltar a ficar online",
   ignoreAllOf: (integration) => `Parar de verificar todos os dispositivos de ${integration}`,
   ignoreMedia: "Parar de verificar TVs, alto-falantes e consoles",
@@ -149,7 +150,8 @@ export const ptBR: Strings = {
   ignoreBelow: (percent) => `Alertar só abaixo de ${percent}%`,
   ignoreBelowSub: "Vale para todas as baterias",
   ignoreUntilReplaced: "Ignorar até trocar a bateria",
-  ignoreStopBattery: "Parar de verificar esta bateria",
+  ignoreStopBattery: "Não vigiar esta bateria",
+  moreActions: "Mais ações",
   // Gender-free around a device name ("TV da sala", "Mi 10"): an active verb, a gerund, or the head noun "Bateria de".
   ghostStopped: (name) => `A Saúde dos dispositivos não verifica mais ${name}`,
   ghostBatteryStopped: (name) => `Bateria de ${name} — não é mais verificada`,

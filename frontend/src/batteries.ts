@@ -47,6 +47,9 @@ export interface BatteryStrings {
   noLevel: string;
   empty: string;
   stopIgnoring: string;
+  /** 0.7.4 (owner): a row's ⋯ menu ("Don't watch this battery", an OK one too): where it comes back; its button there. */
+  dontWatchSub: string;
+  watchAgain: string;
   openDevice(name: string): string;
   /** Words that find the view in search (any case), besides the English ones. */
   words: string[];
@@ -74,6 +77,8 @@ const en: BatteryStrings = {
   noLevel: "No reading",
   empty: "No batteries match",
   stopIgnoring: "Stop ignoring",
+  dontWatchSub: "Bring it back under Ignored",
+  watchAgain: "Watch again",
   openDevice: (name) => `Open ${name} in Home Assistant`,
   words: EN_WORDS,
 };
@@ -100,6 +105,8 @@ const LANGS: Record<string, BatteryStrings> = {
     noLevel: "Nėra duomenų",
     empty: "Tokių baterijų nėra",
     stopIgnoring: "Nebeignoruoti",
+    dontWatchSub: "Grąžinti galėsite per „Ignoruojamos“",
+    watchAgain: "Vėl stebėti",
     openDevice: (name) => `Atidaryti „${name}“ Home Assistant`,
     words: ["baterija", "baterijos", "baterijų", "akumuliatorius"],
   },
@@ -123,6 +130,8 @@ const LANGS: Record<string, BatteryStrings> = {
     noLevel: "Kein Wert",
     empty: "Keine passenden Batterien",
     stopIgnoring: "Nicht mehr ignorieren",
+    dontWatchSub: "Zurückholen unter „Ignoriert“",
+    watchAgain: "Wieder überwachen",
     openDevice: (name) => `${name} in Home Assistant öffnen`,
     words: ["batterie", "batterien", "akku"],
   },
@@ -146,6 +155,8 @@ const LANGS: Record<string, BatteryStrings> = {
     noLevel: "Geen waarde",
     empty: "Geen batterijen gevonden",
     stopIgnoring: "Niet meer negeren",
+    dontWatchSub: "Terughalen onder ‘Genegeerd’",
+    watchAgain: "Weer bewaken",
     openDevice: (name) => `${name} openen in Home Assistant`,
     words: ["batterij", "batterijen", "accu"],
   },
@@ -169,6 +180,8 @@ const LANGS: Record<string, BatteryStrings> = {
     noLevel: "Aucune valeur",
     empty: "Aucune batterie trouvée",
     stopIgnoring: "Ne plus ignorer",
+    dontWatchSub: "À retrouver sous « Ignorées »",
+    watchAgain: "Surveiller à nouveau",
     openDevice: (name) => `Ouvrir ${name} dans Home Assistant`,
     words: ["batterie", "batteries", "pile", "piles"],
   },
@@ -192,6 +205,8 @@ const LANGS: Record<string, BatteryStrings> = {
     noLevel: "Brak odczytu",
     empty: "Brak pasujących baterii",
     stopIgnoring: "Przestań ignorować",
+    dontWatchSub: "Przywrócisz ją w „Ignorowane”",
+    watchAgain: "Obserwuj ponownie",
     openDevice: (name) => `Otwórz ${name} w Home Assistant`,
     words: ["bateria", "baterie", "baterii", "akumulator"],
   },
@@ -215,6 +230,8 @@ const LANGS: Record<string, BatteryStrings> = {
     noLevel: "Sin lectura",
     empty: "Ninguna batería coincide",
     stopIgnoring: "Dejar de ignorar",
+    dontWatchSub: "Recupérala en «Ignoradas»",
+    watchAgain: "Vigilar de nuevo",
     openDevice: (name) => `Abrir ${name} en Home Assistant`,
     words: ["batería", "baterías", "bateria", "pila", "pilas"],
   },
@@ -238,6 +255,8 @@ const LANGS: Record<string, BatteryStrings> = {
     noLevel: "Sem leitura",
     empty: "Nenhuma bateria corresponde",
     stopIgnoring: "Deixar de ignorar",
+    dontWatchSub: "Recupere-a em «Ignoradas»",
+    watchAgain: "Vigiar de novo",
     openDevice: (name) => `Abrir ${name} no Home Assistant`,
     words: ["bateria", "baterias", "pilha", "pilhas"],
   },
@@ -261,6 +280,8 @@ const LANGS: Record<string, BatteryStrings> = {
     noLevel: "Sem leitura",
     empty: "Nenhuma bateria encontrada",
     stopIgnoring: "Parar de ignorar",
+    dontWatchSub: "Recupere em “Ignoradas”",
+    watchAgain: "Vigiar de novo",
     openDevice: (name) => `Abrir ${name} no Home Assistant`,
     words: ["bateria", "baterias", "pilha", "pilhas"],
   },
@@ -352,6 +373,8 @@ export function batteryStatusesAfter(rows: readonly BatteryRow[], entryId: strin
     if (changes.snooze_battery === r.entity_id) next = "snoozed";
     else if (changes.exclude_entity === r.entity_id) next = "not_checked";
     else if (changes.unsnooze_battery === r.entity_id && r.status === "snoozed") next = unsnoozedStatus(r, threshold);
+    // 0.7.4: "Watch again" (a battery you left out): graded again at once, as Stop ignoring does.
+    else if (changes.include_entity === r.entity_id && r.status === "not_checked") next = unsnoozedStatus(r, threshold);
     else if (typeof changes.battery_threshold === "number" && (r.status === "low" || r.status === "ok") && typeof r.level === "number") {
       next = r.level <= changes.battery_threshold ? "low" : "ok";
     }
@@ -494,7 +517,7 @@ export function renderBatteryTable(o: BatteryTableOpts): TemplateResult {
 
 export const batteryStyles = css`
   dialog.bat-dlg {
-    width: min(920px, calc(100vw - 32px));
+    width: var(--wf-dialog-wide);
   }
   /* The table follows the dialog's own width (a phone: name, level and when stacked; state and action beside). */
   .bat-dlg .sd {
@@ -614,6 +637,59 @@ export const batteryStyles = css`
   /* A button of words ("Stop ignoring") on the baseline itself. */
   .b-act:has(> .btn) {
     align-self: baseline;
+  }
+  /* 0.7.4: the line after Ignore or Don't watch, with its Undo: one line at the foot of the list, kept in view while
+     the list scrolls (Home Assistant's own toast can't take a click while this dialog is open: everything outside a
+     modal dialog is inert). It was an unstyled list above the table before. */
+  .bat-ghosts {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: grid;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .bat-ghosts li.ghost {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px 8px 4px 12px;
+    border: 1px solid var(--wf-divider);
+    border-radius: 12px;
+    background: var(--card-background-color, var(--primary-background-color, #fff));
+    box-shadow: 0 4px 16px rgb(0 0 0 / 16%);
+    font-size: var(--wf-fs-s);
+    color: var(--wf-text);
+    transition: opacity 0.3s ease;
+  }
+  .bat-ghosts li.ghost .icon {
+    width: 18px;
+    height: 18px;
+    color: var(--wf-ok);
+  }
+  .bat-ghosts li.ghost.leaving {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bat-ghosts li.ghost {
+      transition: none;
+    }
+  }
+  /* 0.7.4: a row's buttons: Ignore or Stop ignoring, then its ⋯ menu, always last (one column of ⋯ down the table). */
+  .b-acts {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  /* Where a row has no ⋯ (Watch again), its place: the word buttons end on one line. */
+  .b-more-gap {
+    flex: none;
+    width: 32px;
   }
   .b-head > :nth-child(2) {
     grid-column: span 2;
@@ -741,6 +817,22 @@ export const batteryStyles = css`
       grid-column: 2;
       grid-row: 3;
       align-self: center;
+    }
+    /* 0.7.4: a phone: the ⋯ at the end of the name's line (a list's own menu), so the column of Ignore and Stop
+       ignoring keeps its width and a time with its date ("Last changed Dec 21, 20:10") stays on one line. */
+    .brow {
+      position: relative;
+    }
+    .brow:has(watchfor-ignore[more]) .b-n {
+      padding-inline-end: 40px;
+    }
+    .b-acts > watchfor-ignore[more] {
+      position: absolute;
+      top: 2px;
+      inset-inline-end: 12px;
+    }
+    .b-more-gap {
+      display: none;
     }
     .bat-controls {
       padding: 12px 16px 8px;

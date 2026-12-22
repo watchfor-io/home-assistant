@@ -3823,3 +3823,113 @@ _ZIGBEE_HOLD_PLURALS: Final[dict[str, dict[str, dict[str, str]]]] = {
 }
 for _lang, _forms in _ZIGBEE_HOLD_PLURALS.items():
     _PLURALS[_lang].update(_forms)
+
+
+# 0.7.4: Matter and Thread in Device health (matter.py). A Matter Server
+# that can't be reached reads like Z-Wave JS's (an outage, never a move);
+# either with its app running again says Home Assistant tries again within 10
+# minutes (its retries wait up to 10 minutes after a long outage). Many
+# Matter devices offline together say where to look.
+_MATTER_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {
+        "matter_stuck": "{integration} offline {since} ({count} can't report) — check that the Matter Server app or server is running",
+        "matter_retrying": "{integration} offline {since} ({count} can't report) — the Matter Server app runs again; Home Assistant retries within 10 min, or reload {integration} in Settings › Devices & services",
+        "zwave_retrying": "{integration} offline {since} ({count} can't report) — the Z-Wave JS app runs again; Home Assistant retries within 10 min (if it still can't, check the Z-Wave stick), or reload {integration} in Settings › Devices & services",
+        "thread_devices_offline": "Thread devices offline {since} ({count} can't report) — check your Thread border router or Home Assistant's IPv6 network",
+        "matter_network_down": "Matter devices offline {since} ({count} can't report) — the Matter Server runs but reaches none: check Home Assistant's network (Matter needs IPv6)",
+    },
+    "lt": {
+        "matter_stuck": "{integration} neveikia {since} ({count} negali pranešti) – patikrinkite, ar veikia Matter Server programa ar serveris",
+        "matter_retrying": "{integration} neveikia {since} ({count} negali pranešti) – Matter Server programa vėl veikia; Home Assistant bandys iš naujo per 10 min., arba iš naujo įkelkite {integration} skiltyje Nustatymai › Įrenginiai ir paslaugos",
+        "zwave_retrying": "{integration} neveikia {since} ({count} negali pranešti) – Z-Wave JS programa vėl veikia; Home Assistant bandys iš naujo per 10 min. (jei vis tiek nepavyks, patikrinkite Z-Wave adapterį), arba iš naujo įkelkite {integration} skiltyje Nustatymai › Įrenginiai ir paslaugos",
+        "thread_devices_offline": "Thread prietaisai neveikia {since} ({count} negali pranešti) – patikrinkite Thread maršrutizatorių (border router) arba Home Assistant IPv6 tinklą",
+        "matter_network_down": "Matter prietaisai neveikia {since} ({count} negali pranešti) – Matter Server veikia, bet nepasiekia nė vieno: patikrinkite Home Assistant tinklą (Matter reikia IPv6)",
+    },
+    "de": {
+        "matter_stuck": "{integration} offline {since} ({count} können nichts melden) – prüfe, ob die Matter-Server-App bzw. der Server läuft",
+        "matter_retrying": "{integration} offline {since} ({count} können nichts melden) – die Matter-Server-App läuft wieder; Home Assistant versucht es innerhalb von 10 Min. erneut, oder lade {integration} unter Einstellungen › Geräte & Dienste neu",
+        "zwave_retrying": "{integration} offline {since} ({count} können nichts melden) – die Z-Wave-JS-App läuft wieder; Home Assistant versucht es innerhalb von 10 Min. erneut (klappt es nicht, prüfe den Z-Wave-Stick), oder lade {integration} unter Einstellungen › Geräte & Dienste neu",
+        "thread_devices_offline": "Thread-Geräte offline {since} ({count} können nichts melden) – prüfe deinen Thread-Border-Router oder das IPv6-Netzwerk von Home Assistant",
+        "matter_network_down": "Matter-Geräte offline {since} ({count} können nichts melden) – der Matter-Server läuft, erreicht aber keines: prüfe das Netzwerk von Home Assistant (Matter braucht IPv6)",
+    },
+    "nl": {
+        "matter_stuck": "{integration} offline {since} ({count} kunnen niets melden) – controleer of de Matter Server-app of -server draait",
+        "matter_retrying": "{integration} offline {since} ({count} kunnen niets melden) – de Matter Server-app draait weer; Home Assistant probeert het binnen 10 min opnieuw, of herlaad {integration} via Instellingen › Apparaten & diensten",
+        "zwave_retrying": "{integration} offline {since} ({count} kunnen niets melden) – de Z-Wave JS-app draait weer; Home Assistant probeert het binnen 10 min opnieuw (lukt dat niet, controleer dan de Z-Wave-stick), of herlaad {integration} via Instellingen › Apparaten & diensten",
+        "thread_devices_offline": "Thread-apparaten offline {since} ({count} kunnen niets melden) – controleer je Thread-borderrouter of het IPv6-netwerk van Home Assistant",
+        "matter_network_down": "Matter-apparaten offline {since} ({count} kunnen niets melden) – de Matter Server draait maar bereikt er geen: controleer het netwerk van Home Assistant (Matter heeft IPv6 nodig)",
+    },
+    "fr": {
+        "matter_stuck": "{integration} hors ligne {since} ({count} ne peuvent rien signaler) – vérifiez que l’app ou le serveur Matter Server fonctionne",
+        "matter_retrying": "{integration} hors ligne {since} ({count} ne peuvent rien signaler) – l’app Matter Server fonctionne à nouveau ; Home Assistant réessaie dans les 10 min, ou rechargez {integration} dans Paramètres › Appareils et services",
+        "zwave_retrying": "{integration} hors ligne {since} ({count} ne peuvent rien signaler) – l’app Z-Wave JS fonctionne à nouveau ; Home Assistant réessaie dans les 10 min (sinon, vérifiez la clé Z-Wave), ou rechargez {integration} dans Paramètres › Appareils et services",
+        "thread_devices_offline": "Appareils Thread hors ligne {since} ({count} ne peuvent rien signaler) – vérifiez votre routeur de bordure Thread ou le réseau IPv6 de Home Assistant",
+        "matter_network_down": "Appareils Matter hors ligne {since} ({count} ne peuvent rien signaler) – le Matter Server fonctionne mais n’en joint aucun : vérifiez le réseau de Home Assistant (Matter a besoin d’IPv6)",
+    },
+    "pl": {
+        "matter_stuck": "{integration} offline {since} ({count} nie mogą raportować) – sprawdź, czy działa aplikacja lub serwer Matter Server",
+        "matter_retrying": "{integration} offline {since} ({count} nie mogą raportować) – aplikacja Matter Server znów działa; Home Assistant spróbuje ponownie w ciągu 10 min albo przeładuj {integration} w Ustawienia › Urządzenia oraz usługi",
+        "zwave_retrying": "{integration} offline {since} ({count} nie mogą raportować) – aplikacja Z-Wave JS znów działa; Home Assistant spróbuje ponownie w ciągu 10 min (jeśli nadal nie, sprawdź stick Z-Wave) albo przeładuj {integration} w Ustawienia › Urządzenia oraz usługi",
+        "thread_devices_offline": "Urządzenia Thread offline {since} ({count} nie mogą raportować) – sprawdź router brzegowy Thread lub sieć IPv6 Home Assistanta",
+        "matter_network_down": "Urządzenia Matter offline {since} ({count} nie mogą raportować) – Matter Server działa, ale nie dociera do żadnego: sprawdź sieć Home Assistanta (Matter wymaga IPv6)",
+    },
+    "es": {
+        "matter_stuck": "{integration} sin conexión {since} ({count} no pueden informar): comprueba que la app o el servidor Matter Server esté en marcha",
+        "matter_retrying": "{integration} sin conexión {since} ({count} no pueden informar): la app Matter Server vuelve a funcionar; Home Assistant lo reintenta en 10 min como mucho, o recarga {integration} en Ajustes › Dispositivos y servicios",
+        "zwave_retrying": "{integration} sin conexión {since} ({count} no pueden informar): la app Z-Wave JS vuelve a funcionar; Home Assistant lo reintenta en 10 min como mucho (si sigue sin poder, comprueba el stick Z-Wave), o recarga {integration} en Ajustes › Dispositivos y servicios",
+        "thread_devices_offline": "Dispositivos Thread sin conexión {since} ({count} no pueden informar): comprueba tu router de borde Thread o la red IPv6 de Home Assistant",
+        "matter_network_down": "Dispositivos Matter sin conexión {since} ({count} no pueden informar): Matter Server funciona pero no llega a ninguno; comprueba la red de Home Assistant (Matter necesita IPv6)",
+    },
+    "pt": {
+        "matter_stuck": "{integration} offline {since} ({count} não conseguem comunicar) – verifique se a app ou o servidor Matter Server está a funcionar",
+        "matter_retrying": "{integration} offline {since} ({count} não conseguem comunicar) – a app Matter Server voltou a funcionar; o Home Assistant tenta de novo dentro de 10 min, ou recarregue {integration} em Definições › Dispositivos e serviços",
+        "zwave_retrying": "{integration} offline {since} ({count} não conseguem comunicar) – a app Z-Wave JS voltou a funcionar; o Home Assistant tenta de novo dentro de 10 min (se continuar sem conseguir, verifique a pen Z-Wave), ou recarregue {integration} em Definições › Dispositivos e serviços",
+        "thread_devices_offline": "Dispositivos Thread offline {since} ({count} não conseguem comunicar) – verifique o seu router de fronteira Thread ou a rede IPv6 do Home Assistant",
+        "matter_network_down": "Dispositivos Matter offline {since} ({count} não conseguem comunicar) – o Matter Server funciona mas não chega a nenhum: verifique a rede do Home Assistant (o Matter precisa de IPv6)",
+    },
+    "pt-BR": {
+        "matter_stuck": "{integration} offline {since} ({count} não conseguem informar) – verifique se o app ou o servidor Matter Server está funcionando",
+        "matter_retrying": "{integration} offline {since} ({count} não conseguem informar) – o app Matter Server voltou a funcionar; o Home Assistant tenta de novo em até 10 min, ou recarregue {integration} em Configurações › Dispositivos e serviços",
+        "zwave_retrying": "{integration} offline {since} ({count} não conseguem informar) – o app Z-Wave JS voltou a funcionar; o Home Assistant tenta de novo em até 10 min (se continuar sem conseguir, verifique o stick Z-Wave), ou recarregue {integration} em Configurações › Dispositivos e serviços",
+        "thread_devices_offline": "Dispositivos Thread offline {since} ({count} não conseguem informar) – verifique seu roteador de borda Thread ou a rede IPv6 do Home Assistant",
+        "matter_network_down": "Dispositivos Matter offline {since} ({count} não conseguem informar) – o Matter Server funciona mas não alcança nenhum: verifique a rede do Home Assistant (o Matter precisa de IPv6)",
+    },
+}
+for _lang, _texts in _MATTER_TEXTS.items():
+    _TEXTS[_lang].update(_texts)
+
+
+# 0.7.4: an app that should start at boot, stopped, not reported yet: how the
+# card's grey "checking" line says it ("Checking Paradox Alarm Interface — not
+# started yet, waiting 12 min").
+_APP_GRACE_TEXTS: Final[dict[str, dict[str, str]]] = {
+    "en": {"grace_app_not_started": "not started yet", "grace_app_stopped": "stopped"},
+    "lt": {
+        "grace_app_not_started": "dar nepasileido",
+        "grace_app_stopped": "sustabdyta",
+    },
+    "de": {
+        "grace_app_not_started": "noch nicht gestartet",
+        "grace_app_stopped": "gestoppt",
+    },
+    "nl": {"grace_app_not_started": "nog niet gestart", "grace_app_stopped": "gestopt"},
+    "fr": {
+        "grace_app_not_started": "pas encore démarrée",
+        "grace_app_stopped": "arrêtée",
+    },
+    "pl": {
+        "grace_app_not_started": "jeszcze nie uruchomiona",
+        "grace_app_stopped": "zatrzymana",
+    },
+    "es": {"grace_app_not_started": "aún no iniciada", "grace_app_stopped": "detenida"},
+    "pt": {
+        "grace_app_not_started": "ainda não iniciada",
+        "grace_app_stopped": "parada",
+    },
+    "pt-BR": {
+        "grace_app_not_started": "ainda não iniciado",
+        "grace_app_stopped": "parado",
+    },
+}
+for _lang, _texts in _APP_GRACE_TEXTS.items():
+    _TEXTS[_lang].update(_texts)

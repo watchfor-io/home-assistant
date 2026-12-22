@@ -979,6 +979,40 @@
         }
       }
     },
+    "matter_down": {
+      "title": "{name} neveikia: {devices} negali pranešti",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} neveikia",
+            "description": "{name} nepasiekia Matter Server {since}, todėl {counted}. Patikrinkite, ar veikia Matter Server programa (Nustatymai › Programėlės) arba jūsų Matter serveris. Kai veiks, Home Assistant prisijungs pats per 10 minučių; norėdami iš karto, iš naujo įkelkite {name} skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti]({entry_url})).\n\nArba nebestebėkite jo įrenginių čia (atšaukti galite skiltyje „Konfigūruoti“).",
+            "menu_options": {
+              "stop_watching": "Nebestebėti {name} įrenginių"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Nepavyko pakeisti: {error}"
+        }
+      }
+    },
+    "zwave_down": {
+      "title": "{name} neveikia: {devices} negali pranešti",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "{name} neveikia",
+            "description": "{name} nepasiekia Z-Wave JS {since}, todėl {counted}. Patikrinkite, ar veikia Z-Wave JS programa (Nustatymai › Programėlės) arba jūsų Z-Wave JS serveris ir ar prijungtas Z-Wave adapteris. Kai veiks, Home Assistant prisijungs pats per 10 minučių; norėdami iš karto, iš naujo įkelkite {name} skiltyje **Nustatymai › Įrenginiai ir paslaugos** ([atidaryti]({entry_url})).\n\nArba nebestebėkite jo įrenginių čia (atšaukti galite skiltyje „Konfigūruoti“).",
+            "menu_options": {
+              "stop_watching": "Nebestebėti {name} įrenginių"
+            }
+          }
+        },
+        "abort": {
+          "failed": "Nepavyko pakeisti: {error}"
+        }
+      }
+    },
     "integration_down": {
       "title": "{name} neveikia: {devices} negali pranešti",
       "fix_flow": {

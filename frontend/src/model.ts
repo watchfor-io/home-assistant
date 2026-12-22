@@ -553,7 +553,9 @@ export function issueText(i: Item, t: Strings, numberLocale?: string, language?:
   if (i.watchState === "failing") {
     // QA (safety): "Water leak: wet when last seen · offline since 07:07", never "Water leak failing".
     const words = held?.(i);
-    return words ? `${i.name}${t.colon}${words}` : t.issueFailing(i.name);
+    if (words) return `${i.name}${t.colon}${words}`;
+    // 0.7.4: failing as a warning (a low battery) in the row's word ("Device health: warning"), never "failing".
+    return i.severity === "warning" ? t.issueWarning(i.name) : t.issueFailing(i.name);
   }
   return itemIncident(i) ? t.issueIncident(i.name) : i.name;
 }

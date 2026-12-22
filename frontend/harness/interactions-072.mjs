@@ -320,9 +320,12 @@ for (const lang of ["en", "lt", "de"]) {
   check("Open incidents: the time on the day it was written, in the browser's zone", why === expected.text.replace(/\s+/gu, " ") && !expected.future, `${why} | expected ${expected.text}`);
   // 0.7.3 (owner, variant A1): nothing under the hero any more (the incident's words are on its row, above).
   check("…and nothing under the hero", (await card(pg, 0).locator(".subline").count()) === 0);
-  // QA final: when it opened, never a second "since" on the row.
+  // QA final: never a second "since" on the row. 0.7.4 (owner, item 4 B): how long it has been open, as the watch's
+  // dialog says it; when it opened on hover.
   const side = await text(inc.locator(".since").first());
-  check("…its row says when it opened ('opened …'), one 'since' on the row", /^opened \S/u.test(side) && ((await text(inc)).match(/\bsince\b/gu) ?? []).length === 1, `${side} | ${await text(inc)}`);
+  const hover = await inc.locator(".since").first().getAttribute("title");
+  check("…its row says how long it has been open ('open for …'), one 'since' on the row", /^open for \d/u.test(side) && ((await text(inc)).match(/\bsince\b/gu) ?? []).length === 1, `${side} | ${await text(inc)}`);
+  check("…when it opened on hover", /\d{1,2}:\d{2}/u.test(hover ?? ""), hover ?? "");
   // QA final: a "server" profile (Home Assistant's zone shown): its day too when it isn't today there, as "What's
   // wrong" says it ("Dec 19, 23:01"), never a bare "23:01".
   await pg.evaluate((zone) => window.__hassChanged({ config: { language: "en", time_zone: zone }, locale: { language: "en", number_format: "language", time_format: "24", time_zone: "server" } }), server);

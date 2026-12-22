@@ -43,6 +43,8 @@ export interface Strings {
   issueDegraded(name: string): string;
   issueOffline(name: string): string;
   issueFailing(name: string): string;
+  /** 0.7.4: a watch failing as a warning (a low battery), in the row's word: "Device health: warning". */
+  issueWarning(name: string): string;
   issueResource(name: string, what: string, pct: string): string;
   issueSsl(name: string, days: number): string;
   issueIncident(name: string): string;
@@ -114,6 +116,8 @@ export interface Strings {
   ignoreBelowSub: string;
   ignoreUntilReplaced: string;
   ignoreStopBattery: string;
+  /** 0.7.4: a row's ⋯ menu button. */
+  moreActions: string;
   ghostStopped(name: string): string;
   ghostBatteryStopped(name: string): string;
   ghostUntilOnline(name: string): string;
@@ -446,6 +450,7 @@ const en: Strings = {
   issueDegraded: (name) => `${name} degraded`,
   issueOffline: (name) => `${name} offline`,
   issueFailing: (name) => `${name} failing`,
+  issueWarning: (name) => `${name}: warning`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, days) =>
     days <= 0 ? `${name} SSL expired` : `${name} SSL expires in ${days} ${plural("en", days, { one: "day", other: "days" })}`,
@@ -508,7 +513,7 @@ const en: Strings = {
   stoppedCheckingBattery: (name) => `${name}'s battery is no longer checked — WatchFor reloads`,
   ignore: "Ignore",
   ignoreTitle: "Ignore this: choose how",
-  ignoreStopDevice: "Stop checking this device",
+  ignoreStopDevice: "Don't watch this device",
   ignoreUntilOnline: "Ignore until it's back online",
   ignoreAllOf: (integration) => `Stop checking all ${integration} devices`,
   ignoreMedia: "Stop checking TVs, speakers and consoles",
@@ -516,7 +521,8 @@ const en: Strings = {
   ignoreBelow: (percent) => `Alert only below ${percent} %`,
   ignoreBelowSub: "Applies to all batteries",
   ignoreUntilReplaced: "Ignore until the battery is replaced",
-  ignoreStopBattery: "Stop checking this battery",
+  ignoreStopBattery: "Don't watch this battery",
+  moreActions: "More actions",
   ghostStopped: (name) => `${name} — not checked any more`,
   ghostBatteryStopped: (name) => `${name}'s battery — not checked any more`,
   ghostUntilOnline: (name) => `${name} — ignored until it's back online`,
@@ -1020,6 +1026,7 @@ const lt: Strings = {
   issueDegraded: (name) => `${name}: veikia su sutrikimais`,
   issueOffline: (name) => `${name}: nėra ryšio`,
   issueFailing: (name) => `${name}: problema`,
+  issueWarning: (name) => `${name}: įspėjimas`,
   issueResource: (name, what, pct) => `${name}: ${what} ${pct}`,
   issueSsl: (name, days) => (days <= 0 ? `${name}: SSL baigė galioti` : `${name}: SSL galioja dar ${days} d.`),
   issueIncident: (name) => `${name}: atviras incidentas`,
@@ -1085,7 +1092,7 @@ const lt: Strings = {
   stoppedCheckingBattery: (name) => `${name}: baterija nebetikrinama – WatchFor persikrauna`,
   ignore: "Ignoruoti",
   ignoreTitle: "Pasirinkite, kaip tai ignoruoti",
-  ignoreStopDevice: "Nebetikrinti šio prietaiso",
+  ignoreStopDevice: "Nestebėti šio prietaiso",
   ignoreUntilOnline: "Ignoruoti, kol vėl prisijungs",
   ignoreAllOf: (integration) => `Nebetikrinti jokių ${integration} prietaisų`,
   ignoreMedia: "Nebetikrinti televizorių, garsiakalbių ir konsolių",
@@ -1093,7 +1100,8 @@ const lt: Strings = {
   ignoreBelow: (percent) => `Įspėti tik tada, kai liks mažiau nei ${percent} %`,
   ignoreBelowSub: "Galioja visoms baterijoms",
   ignoreUntilReplaced: "Ignoruoti, kol bus pakeista baterija",
-  ignoreStopBattery: "Nebetikrinti šios baterijos",
+  ignoreStopBattery: "Nestebėti šios baterijos",
+  moreActions: "Daugiau veiksmų",
   ghostStopped: (name) => `${name}: nebetikrinama`,
   ghostBatteryStopped: (name) => `${name}: baterija nebetikrinama`,
   ghostUntilOnline: (name) => `${name}: ignoruojama, kol vėl prisijungs`,

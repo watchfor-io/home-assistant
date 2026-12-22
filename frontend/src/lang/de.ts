@@ -70,6 +70,7 @@ export const de: Strings = {
   issueDegraded: (name) => `${name} eingeschränkt`,
   issueOffline: (name) => `${name} offline`,
   issueFailing: (name) => `${name}: Problem`,
+  issueWarning: (name) => `${name}: Warnung`,
   issueResource: (name, what, pct) => `${name} ${what} ${pct}`,
   issueSsl: (name, days) => (days <= 0 ? `${name}: SSL abgelaufen` : `${name}: SSL läuft in ${days} ${dayDat(days)} ab`),
   issueIncident: (name) => `${name}: Vorfall offen`,
@@ -134,7 +135,7 @@ export const de: Strings = {
   ignore: "Ignorieren",
   // du, as everywhere in HA de (the draft had "wählen Sie").
   ignoreTitle: "Wähle aus, wie das ignoriert werden soll",
-  ignoreStopDevice: "Dieses Gerät nicht mehr prüfen",
+  ignoreStopDevice: "Dieses Gerät nicht überwachen",
   // "das Gerät", not "es": in the TV/speaker/console menu this item follows "Nur diesen Fernseher" (der) / "Nur diese Konsole" (die).
   ignoreUntilOnline: "Ignorieren, bis das Gerät wieder online ist",
   ignoreAllOf: (integration) => `Alle Geräte von ${integration} nicht mehr prüfen`,
@@ -143,7 +144,8 @@ export const de: Strings = {
   ignoreBelow: (percent) => `Erst unter ${percent} % alarmieren`,
   ignoreBelowSub: "Gilt für alle Batterien",
   ignoreUntilReplaced: "Ignorieren, bis die Batterie gewechselt ist",
-  ignoreStopBattery: "Diese Batterie nicht mehr prüfen",
+  ignoreStopBattery: "Diese Batterie nicht überwachen",
+  moreActions: "Weitere Aktionen",
   ghostStopped: (name) => `${name} – wird nicht mehr geprüft`,
   ghostBatteryStopped: (name) => `Batterie von ${name} – wird nicht mehr geprüft`,
   ghostUntilOnline: (name) => `${name} – ignoriert, bis das Gerät wieder online ist`,

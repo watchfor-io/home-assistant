@@ -5,7 +5,7 @@ pytest-cov==7.1.0
 ruff==0.17.7
 mypy==2.4.1
 jsonschema==4.26.0
-# Home Assistant 2026.12.2 pins habluetooth 7.2.1 in its constraints, which pip
-# doesn't apply; habluetooth 10 dropped recover_adapter, which
-# pytest-homeassistant's bluetooth fixture patches.
-habluetooth==7.2.1
+# Install with Home Assistant's own constraints, which pip doesn't apply by
+# itself: pip install -r requirements_test.txt -c constraints_test.txt (a new
+# release of a dependency, such as habluetooth 10, can't break the tests).
+# After bumping pytest-homeassistant, run scripts/ha_constraints.py.

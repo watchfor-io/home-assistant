@@ -698,7 +698,7 @@ await p2.close();
   const menuOpen = () => line("Kitchen").locator("watchfor-ignore").evaluate((e) => e.shadowRoot.querySelector(".menu").matches(":popover-open"));
   check("Enter opens the menu", await menuOpen());
   const focused = () => line("Kitchen").locator("watchfor-ignore").evaluate((e) => e.shadowRoot.activeElement?.textContent?.trim() ?? "");
-  check("…on its first choice", (await focused()) === "Stop checking this device", await focused());
+  check("…on its first choice", (await focused()) === "Don't watch this device", await focused());
   await pg.keyboard.press("ArrowDown");
   check("…arrows move", (await focused()) === "Ignore until it's back online", await focused());
   await pg.keyboard.press("Escape");

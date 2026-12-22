@@ -311,11 +311,12 @@ def zigbee_low(hass: HomeAssistant, z2m: SimpleZ2M) -> None:
 async def test_a_hold_lasts_a_week_at_most(
     hass: HomeAssistant, z2m: SimpleZ2M, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Away for longer than a week: a battery's level is no longer held; an offline device stays offline.
+    """Away for longer than a week: a low battery stays low; an offline device stays offline.
 
     0.7.2 review: an offline device that can't report is offline, for as long
     as its coordinator is away (never OK a week on, never a new incident when
-    it's back still offline). A battery's level is remembered a week.
+    it's back still offline). 0.7.4: a low battery too (a fine one is held a
+    week, as long as its level is remembered: tests/test_v074_battery_hold.py).
     """
     zigbee_low(hass, z2m)
     evaluator = await evaluator_of(hass)
@@ -332,20 +333,28 @@ async def test_a_hold_lasts_a_week_at_most(
         (),
         ("Kitchen plug: offline",),
     )
-    # A week on: the battery no longer held; the device still offline.
-    result = evaluator.evaluate(later + HELD_MAX + timedelta(minutes=1))
-    assert (result.ok, result.reason) == (False, f"Kitchen plug: offline. {NOTE}")
-    assert (evaluator.split.low, evaluator.split.offline) == (
-        (),
-        ("Kitchen plug: offline",),
-    )
+    # A week on, and a month: the battery still low; the device still offline.
+    for away_for in (HELD_MAX + timedelta(minutes=1), timedelta(days=30)):
+        result = evaluator.evaluate(later + away_for)
+        assert (result.ok, result.reason) == (
+            False,
+            f"Kitchen plug: offline. Front door: 15 %. {NOTE}",
+        )
+        assert (evaluator.split.low, evaluator.split.offline) == (
+            ("Front door: 15 %",),
+            ("Kitchen plug: offline",),
+        )
     evaluator.stop()
 
 
 async def test_a_restart_never_starts_the_week_again(
     hass: HomeAssistant, z2m: SimpleZ2M, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Away since day 0, restarted on day 6: nothing held on day 7."""
+    """Away since day 0, restarted on day 6: the week counts from when it went.
+
+    0.7.4: on day 7 the low battery is still low (as the offline device),
+    read from what the watch remembers.
+    """
     zigbee_low(hass, z2m)
     evaluator = await evaluator_of(hass)
     later = NOW + timedelta(hours=1)
@@ -380,11 +389,17 @@ async def test_a_restart_never_starts_the_week_again(
     assert result.ok is False
     assert again.split.offline == ("Kitchen plug: offline",)
     assert again.split.low == ("Front door: 15 %",)
-    # A week after the bridge went (not after the restart): the battery no
-    # longer held; the device still offline (0.7.2 review).
+    # A week after the bridge went (not after the restart): the battery still
+    # low, the device still offline (0.7.2 review, 0.7.4).
     result = again.evaluate(later + HELD_MAX + timedelta(minutes=1))
-    assert (result.ok, result.reason) == (False, f"Kitchen plug: offline. {NOTE}")
-    assert (again.split.low, again.split.offline) == ((), ("Kitchen plug: offline",))
+    assert (result.ok, result.reason) == (
+        False,
+        f"Kitchen plug: offline. Front door: 15 %. {NOTE}",
+    )
+    assert (again.split.low, again.split.offline) == (
+        ("Front door: 15 %",),
+        ("Kitchen plug: offline",),
+    )
     again.stop()
 
 
