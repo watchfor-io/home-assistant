@@ -20,7 +20,12 @@ what the panel needs on top:
   GET /api/v1/monitors/{id}/uptime (history), with data;
 - a request log for the tests' backend assertions:
   GET /e2e/requests[?since=N] (method, path, query, JSON body of every
-  /api/v1 call) and POST /e2e/clear.
+  /api/v1 call) and POST /e2e/clear;
+- 0.7.5: the home's checks open and close incidents as WatchFor's rules do
+  (a check reported as a problem opens one at its group's severity: devices
+  offline "warning", low batteries "info" for the digest; reported OK
+  resolves it; one resolved by hand opens again at the next report of the
+  problem), shaped by the recorded ones (e2e/mock/recorded/incidents.json).
 """
 
 from __future__ import annotations
@@ -364,6 +369,87 @@ async def incident_item(request: web.Request) -> web.Response:
         for m in owners:
             m.update(current_incident=None, status="up", status_reason="ok")
     return web.json_response(inc)
+
+
+# WatchFor's default severity of a home check's group (the integration's
+# DEFAULT_GROUP_SEVERITY); a watch's group takes the report's hint.
+HOME_GROUP_SEVERITY = {
+    "safety": "critical",
+    "devices_offline": "warning",
+    "batteries_low": "info",
+    "batteries_critical": "warning",
+    "system": "warning",
+}
+# (home id, check key) → the id of the incident its problem opened.
+HOME_INCIDENTS: dict[tuple[str, str], int] = {}
+
+
+def _home_check_incidents(home: dict[str, Any], report: dict[str, Any]) -> None:
+    """Open, keep or resolve the home's check incidents from a report."""
+    now = iso(datetime.now(UTC))
+    for check in report.get("checks") or []:
+        key = str(check.get("key") or "")
+        if not key or key == "alive":
+            continue
+        open_id = HOME_INCIDENTS.get((home["id"], key))
+        inc = base.incidents.get(open_id) if open_id is not None else None
+        if inc is not None and inc["status"] == "resolved":
+            inc = None
+        status = check.get("status")
+        if status == "problem" and inc is None:
+            base.next_incident[0] += 1
+            iid = base.next_incident[0]
+            name = str(check.get("name") or key)
+            summary = str(check.get("summary") or "")
+            # As WatchFor's rules (the recorded incidents: low batteries are
+            # "info", for the digest, whatever the report's hint says); a
+            # watch's own severity is the one it was registered with.
+            group = str(check.get("group") or "")
+            severity = HOME_GROUP_SEVERITY.get(group)
+            if severity is None:
+                hint = check.get("severity")
+                severity = (
+                    hint if hint in ("critical", "warning", "info") else "warning"
+                )
+            metric = f"metrics['home.check.{key}.problem']"
+            base.incidents[iid] = {
+                "id": iid,
+                "object": "incident",
+                "status": "firing",
+                "severity": severity,
+                "message": f"{name} · {summary}" if summary else name,
+                "monitor": {"id": home["monitor_id"], "name": home["name"]},
+                "rule": {
+                    "name": name,
+                    "metric": metric,
+                    "operator": ">=",
+                    "value": "1",
+                },
+                "root_cause": {"detected": summary or None, "summary": summary or None},
+                "reported_reason": None,
+                "started_at": now,
+                "acknowledged_at": None,
+                "resolved_at": None,
+            }
+            HOME_INCIDENTS[(home["id"], key)] = iid
+        elif status == "ok" and inc is not None:
+            inc.update(status="resolved", resolved_at=now)
+
+
+_base_ping = base.ping
+
+
+async def home_ping(request: web.Request) -> web.Response:
+    """The load-test mock's ping, then the report's check incidents."""
+    before = len(base.home_reports)
+    response = await _base_ping(request)
+    home = base.homes.get(base.home_tokens.get(request.match_info["token"]) or "")
+    if home is not None and len(base.home_reports) > before:
+        _home_check_incidents(home, base.home_reports[-1])
+    return response
+
+
+base.ping = home_ping
 
 
 async def requests_log(request: web.Request) -> web.Response:

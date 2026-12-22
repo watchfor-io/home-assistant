@@ -8,19 +8,21 @@
 // - digits are tabular (counts, levels, percentages, times); one font, no monospace;
 // - a group of chips, labels or buttons never leaves one alone on its last line (it fits, or wraps as whole rows);
 // - a chip is one line, a link's parts ("2 batteries ·" | "see all") whole, a count never a bare 0;
-// - an incident's text keeps 260 px beside its chip and buttons, else they go under it, from the text's left edge
-//   with equal gaps; a chip never sticks out of its panel; nothing overlaps;
+// - an incident's text keeps 260 px beside its buttons, else they go under it (0.7.5, the owner's final mockup: from
+//   the row's icon, its left edge) with equal gaps; a chip never sticks out of its panel; nothing overlaps (words
+//   that wrap: their lines, not the box around them);
 // - a number keeps its unit (QA batch 9): at 390 in English, Lithuanian and German, light and dark, the headline's
 //   count ("2 need attention"), "Updated 1 min ago", "39 min" and "just now" are joined by a no-break space, on one
 //   line ("units");
 // - times in one column (QA batch 10): at 1440 / 1560 / 1920 / 2560 / 3440 in English, Lithuanian and German (and the
-//   4-column cap off), every "since" time in Needs attention that sits beside its words ends at the same x (±1 px),
-//   as do the times of "Coming up" / "Recently" and of the open incidents beside their words; at 390 the times go
-//   under the words and nothing sticks out ("times");
+//   4-column cap off), the times of "Coming up" / "Recently" beside their words end at the same x (±1 px); 0.7.5:
+//   Needs attention's rows (the incidents and problems in one list) say their time on the line under their words,
+//   every row's words and that line from one left edge, their buttons ending at one right edge (±1 px); at 390 the
+//   times under the words too and nothing sticks out ("times");
 // - Home health's tiles (QA P3-7): at 1440 / 1460 / 1600 with Home Assistant's sidebar hidden (and 1440 / 1920 with
 //   it), in English, Lithuanian and German, "11 batteries · see all" on one line, the tiles of a row as tall (±1 px),
-//   the rows even (8 → 4 + 4 where 4 fit, never 3 + 3 + 2 then; 7 → 4 + 3; 6 → 3 + 3), no tile wider than its column
-//   ("grid").
+//   the rows even (8 → 4 + 4 where 4 fit, never 3 + 3 + 2 then, or 8 in one row where 8 fit (0.7.5: Home health has
+//   the whole width); 7 → 4 + 3; 6 → 3 + 3), no tile wider than its column ("grid").
 // ALIGN_SHOTS=/path saves a screenshot of every view (light, EN) there; ALIGN_ONLY=view,view narrows the views
 // (ALIGN_ONLY=units: only the number-and-unit checks; ALIGN_ONLY=times: only the time columns; ALIGN_ONLY=grid: only
 // Home health's tile rows);
@@ -40,7 +42,7 @@ const check = (name, ok, extra = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? ` — ${extra}` : ""}`);
   if (!ok) failed++;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health, 3 monitors
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 Needs attention, 2 Home health, 3 monitors
 const SYS = /System health|Sistemos būklė|Systemzustand/;
 const DEV = /Device health|Prietaisų būklė|Gerätezustand/;
 
@@ -148,6 +150,18 @@ const audit = (pg, opts) =>
       // 0.7.4: in a flex box (a chip) the probe is an item and adds the box's gap: a chip exactly as wide as its
       // max-content column grew by it and a full row reflowed under the measurement. Take the gap back.
       const cs = getComputedStyle(el);
+      // 0.7.5: a pill (an inline-flex box, its words a bare text node, centred): the probe would be an item of its
+      // own, centred too (the box's middle, not its words' baseline). Put it in the words' line: a span around them
+      // for the measurement (the item the text already is), then the text as it was.
+      const words = /flex|grid/.test(cs.display) ? [...el.childNodes].find((n) => n.nodeType === 3 && n.data.trim()) : null;
+      if (words) {
+        const wrap = document.createElement("span");
+        words.replaceWith(wrap);
+        wrap.append(probe, words);
+        const y = probe.getBoundingClientRect().top;
+        wrap.replaceWith(words);
+        return y;
+      }
       if (/flex|grid/.test(cs.display) && parseFloat(cs.columnGap) > 0) probe.style.marginInlineEnd = `-${cs.columnGap}`;
       el.prepend(probe);
       const y = probe.getBoundingClientRect().top;
@@ -156,8 +170,9 @@ const audit = (pg, opts) =>
     };
     const ROWS = [
       [".xrow", [".xt", ".xs"]],
-      [".att-hit", [".att-name", ".since"]],
-      [".inc-row", [".inc-title", ".since"]],
+      // 0.7.5: a Needs attention row's words ("Kitchen motion sensor — battery low"), its pill and source on one line.
+      [".na-title", [".na-thing", ".na-status"]],
+      [".na-ctx", [".pill", ".na-src"]],
       [".items li.inc", [".n", ".s"]],
       [".items li:not(.inc):not(.grp):not(.ent)", [".n", ".s"]],
       [".crow", [".c-name", ".c-kind", ".c-date", ".num"]],
@@ -259,7 +274,7 @@ const audit = (pg, opts) =>
     }
 
     // ---- squeeze: an incident's chip and buttons beside its text leave the text at least 260 px (else they go under)
-    for (const [rowSel, textSel, sideSel] of [[".inc-row", ".inc-text", ".inc-side"], [".att-row.heavy", ".att-text", ".att-actions"]]) {
+    for (const [rowSel, textSel, sideSel] of [[".na-row.inc", ".na-text", ".na-acts"]]) {
       for (const row of els.filter((el) => el.matches(rowSel) && shown(el))) {
         const t = row.querySelector(textSel);
         const sd = row.querySelector(sideSel);
@@ -283,7 +298,7 @@ const audit = (pg, opts) =>
       const r = rect(c);
       if (r.left < left - 0.5 || r.right > right + 0.5) out.edges.push(`${label(c)} "${txt(c)}" sticks out of its ${box.tagName === "DIALOG" ? "dialog" : "panel"} by ${Math.round(Math.max(left - r.left, r.right - right))} px`);
     }
-    for (const [rowSel, textSel, sideSel] of [[".inc-row", ".inc-text", ".inc-side"], [".att-row.heavy", ".att-text", ".att-actions"]]) {
+    for (const [rowSel, textSel, sideSel] of [[".na-row.inc", ".na-text", ".na-acts"]]) {
       for (const row of els.filter((el) => el.matches(rowSel) && shown(el))) {
         const t = row.querySelector(textSel);
         const sd = row.querySelector(sideSel);
@@ -299,10 +314,12 @@ const audit = (pg, opts) =>
             line.bottom = Math.max(line.bottom, r.bottom);
           } else lines.push({ top: r.top, bottom: r.bottom, items: [k] });
         }
-        const tl = Math.round(rect(t).left);
+        // 0.7.5 (the owner's final mockup): stacked under the words, the buttons start at the row's icon.
+        const lead = row.querySelector(".status-icon");
+        const tl = Math.round(rect(lead && shown(lead) ? lead : t).left);
         for (const l of lines) {
           const xs = l.items.map((k) => rect(k)).sort((a, b) => a.left - b.left);
-          if (Math.abs(Math.round(xs[0].left) - tl) > 1) out.edges.push(`${rowSel}: its first action at ${Math.round(xs[0].left)}, its text at ${tl} ("${txt(row)}")`);
+          if (Math.abs(Math.round(xs[0].left) - tl) > 1) out.edges.push(`${rowSel}: its first action at ${Math.round(xs[0].left)}, its icon at ${tl} ("${txt(row)}")`);
           const gaps = xs.slice(1).map((r, i) => Math.round(r.left - xs[i].right));
           if (gaps.length > 1 && Math.max(...gaps) - Math.min(...gaps) > 1) out.edges.push(`${rowSel}: gaps ${gaps.join("/")} px between its actions ("${txt(sd)}")`);
         }
@@ -315,15 +332,25 @@ const audit = (pg, opts) =>
       const cs = getComputedStyle(k);
       return !["absolute", "fixed", "sticky"].includes(cs.position) && cs.display !== "contents" && !k.matches(".tip, [role=tooltip], .visually-hidden, dialog, .pulse, .backdrop");
     };
+    // Words that wrap (inline): their lines, not the box around them ("Kitchen motion sensor" ending a line and
+    // "battery low" starting the next share a box, not a line); two lines of text cover each other only on one line.
+    const inline = (k) => getComputedStyle(k).display === "inline";
+    const boxes = (k) => (inline(k) ? [...k.getClientRects()].filter((r) => r.width > 0) : [rect(k)]);
     for (const el of els) {
       const kids = [...el.children].filter(flow);
       for (let i = 0; i < kids.length; i++) {
         for (let j = i + 1; j < kids.length; j++) {
-          const a = rect(kids[i]);
-          const b = rect(kids[j]);
-          const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-          const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-          if (x > 1.5 && y > 1.5) out.overlaps.push(`${label(kids[i])} × ${label(kids[j])} by ${Math.round(x)}×${Math.round(y)} px in ${label(el)} ("${txt(kids[i])}" / "${txt(kids[j])}")`);
+          const both = inline(kids[i]) && inline(kids[j]);
+          let worst = null;
+          for (const a of boxes(kids[i])) {
+            for (const b of boxes(kids[j])) {
+              const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+              const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+              const covers = x > 1.5 && (both ? y > Math.min(a.height, b.height) / 2 : y > 1.5);
+              if (covers && (!worst || x * y > worst.x * worst.y)) worst = { x, y };
+            }
+          }
+          if (worst) out.overlaps.push(`${label(kids[i])} × ${label(kids[j])} by ${Math.round(worst.x)}×${Math.round(worst.y)} px in ${label(el)} ("${txt(kids[i])}" / "${txt(kids[j])}")`);
         }
       }
     }
@@ -464,7 +491,8 @@ if (!ONLY.length || ONLY.includes("units")) {
           return null;
         });
       const lead = first?.word ? head.slice(0, 1) : [];
-      // 0.7.3 (owner, variant A1): "Degraded" has no number; when the hero counts ("1 problem"), it is joined.
+      // 0.7.5 (owner): "Needs attention" and its count in a badge (its own element, nothing to join); a count in the
+      // words would be joined.
       check(
         `${label}: the headline's count is joined to its word (its first number)`,
         !first || !first.word || (lead.length === 1 && lead[0].at.startsWith(first.num) && !bad(lead).length),
@@ -498,9 +526,9 @@ if (!ONLY.length || ONLY.includes("units")) {
 
 // ---------------------------------------------------------------- times in one column (QA batch 10, real HA at 2560)
 // The owner's shot (DE, dark, 2560): Needs attention's "seit 19:02" right after each row's words, a ragged column.
-// Every time that sits beside its words ends at one x: Needs attention's rows (an arrow to fold or not, buttons beside
-// or under), "Coming up" / "Recently", and the open incidents (acknowledged or not). Where it goes under the words,
-// as before.
+// "Coming up" / "Recently": every time that sits beside its words ends at one x. 0.7.5 (the owner's final mockup):
+// Needs attention's rows (incidents and problems in one list) say their time on the line under their words (the
+// pill, the source, "open for 8 h 32 min"): every row's words and that line start at one x, their buttons end at one x.
 const timeRows = (loc) =>
   loc.evaluate((root) => {
     const all = [];
@@ -512,37 +540,39 @@ const timeRows = (loc) =>
     walk(root);
     const shown = (e) => !!e && e.getClientRects().length > 0;
     const r = (e) => e.getBoundingClientRect();
-    const out = { att: [], x: [], inc: [], under: 0 };
+    const out = { na: [], x: [], beside: 0 };
     // Beside: the time starts right of its words and overlaps their lines; under: below them.
     const place = (time, words) => (r(time).left >= r(words).right - 1 && r(time).top < r(words).bottom - 2 ? "beside" : "under");
-    for (const row of all.filter((e) => e.matches?.(".att > .att-row"))) {
-      const s = row.querySelector(":scope > .att-main .since");
-      const w = row.querySelector(":scope > .att-main .att-text");
-      if (!shown(s) || !shown(w)) continue;
-      const name = (w.querySelector(".att-name")?.textContent ?? "").trim().slice(0, 24);
-      if (place(s, w) === "beside") out.att.push({ name, right: Math.round(r(s).right * 2) / 2 });
-      else out.under++;
+    for (const row of all.filter((e) => e.matches?.("ul.na > li.na-row"))) {
+      const title = row.querySelector(".na-title");
+      const ctx = row.querySelector(".na-ctx");
+      const s = row.querySelector(".na-src .since");
+      const acts = [...(row.querySelector(".na-acts")?.children ?? [])].filter(shown);
+      if (!shown(title)) continue;
+      const name = (title.textContent ?? "").trim().slice(0, 24);
+      if (shown(s) && place(s, title) === "beside") out.beside++;
+      out.na.push({
+        name,
+        words: Math.round(r(title).left * 2) / 2,
+        line: shown(ctx) ? Math.round(r(ctx).left * 2) / 2 : null,
+        time: shown(s) ? (r(s).top >= r(title).bottom - 2 ? "under" : "beside") : null,
+        // The buttons beside the words (a wide row): where the last one ends.
+        acts: acts.length && r(acts[0]).top < r(title).bottom - 2 ? Math.round(Math.max(...acts.map((a) => r(a).right)) * 2) / 2 : null,
+      });
     }
     for (const list of all.filter((e) => e.matches?.(".xlist"))) {
       const rows = [...list.querySelectorAll(".xrow")].filter(shown).map((x) => ({ name: (x.querySelector(".xt")?.textContent ?? "").trim().slice(0, 24), s: x.querySelector(".xs"), w: x.querySelector(".xt") }));
       out.x.push(rows.filter((x) => shown(x.s) && place(x.s, x.w) === "beside").map((x) => ({ name: x.name, right: Math.round(r(x.s).right * 2) / 2 })));
     }
-    for (const row of all.filter((e) => e.matches?.(".incs > .inc-row"))) {
-      const s = row.querySelector(".inc-side > .since");
-      const w = row.querySelector(".inc-text");
-      if (!shown(s) || !shown(w)) continue;
-      const name = (row.querySelector(".inc-title")?.textContent ?? "").trim().slice(0, 24);
-      if (place(s, w) === "beside") out.inc.push({ name, right: Math.round(r(s).right * 2) / 2 });
-    }
     return out;
   });
 const oneEdge = (list) => !list.length || Math.max(...list.map((t) => t.right)) - Math.min(...list.map((t) => t.right)) <= 1;
 const edges = (list) => list.map((t) => `${t.name} ${t.right}`).join(" | ");
+const oneX = (xs) => xs.length > 0 && Math.max(...xs) - Math.min(...xs) <= 1;
 
 if (!ONLY.length || ONLY.includes("times")) {
-  // The dashboard (a host, a server down, an incident on a watch with its fold), two incidents on one monitor (one
-  // acknowledged), and all clear ("Coming up", "Recently"); with Home Assistant's 4-column cap and without it (a
-  // Needs attention panel over 960 px: an incident's buttons beside its words).
+  // The dashboard (a host, a server down, an incident on a watch with its devices), two incidents on one monitor (one
+  // acknowledged), and all clear ("Coming up", "Recently"); with Home Assistant's 4-column cap and without it.
   const SCENES = [
     ["dashboard", "variant=unack&servers=1&host=disk"],
     ["two incidents", "variant=twoinc"],
@@ -558,23 +588,29 @@ if (!ONLY.length || ONLY.includes("times")) {
         await pg.goto(`${base}?view=v2&push=0&scenario=owner&lang=${lang}&${q}`);
         await pg.waitForFunction(() => window.__wf?.ready === true);
         await pg.waitForTimeout(400);
-        const t = { att: [], x: [], inc: [], under: 0 };
+        const t = { na: [], x: [], beside: 0 };
         for (let n = 0; n < 4; n++) {
           const one = await timeRows(card(pg, n));
-          t.att.push(...one.att);
+          t.na.push(...one.na);
           t.x.push(...one.x);
-          t.inc.push(...one.inc);
-          t.under += one.under;
+          t.beside += one.beside;
         }
         const label = `times ${lang}/${width} ${scene}`;
         if (scene !== "all clear") {
-          check(`${label}: Needs attention's times beside their words end at one x (±1 px)`, t.att.length >= 1 && !t.under && oneEdge(t.att), edges(t.att) + (t.under ? ` (${t.under} under its words)` : ""));
+          const timed = t.na.filter((x) => x.time);
+          const lefts = t.na.flatMap((x) => [x.words, ...(x.line === null ? [] : [x.line])]);
+          const ends = t.na.map((x) => x.acts).filter((x) => x !== null);
+          check(
+            `${label}: Needs attention's times on the line under their words, every row's words and that line from one x (±1 px)`,
+            timed.length >= 1 && timed.every((x) => x.time === "under") && oneX(lefts),
+            t.na.map((x) => `${x.name} ${x.words}/${x.line} ${x.time ?? "-"}`).join(" | "),
+          );
+          check(`${label}: …their buttons beside the words, ending at one x (±1 px)`, ends.length === t.na.length && oneX(ends), t.na.map((x) => `${x.name} ${x.acts}`).join(" | "));
         }
         if (scene === "all clear") {
           const lists = t.x.filter((l) => l.length);
           check(`${label}: "Coming up" / "Recently" times end at one x in each list (±1 px)`, lists.length >= 1 && lists.every(oneEdge), lists.map(edges).join(" || "));
         }
-        if (t.inc.length > 1) check(`${label}: the open incidents' times beside their words end at one x (±1 px)`, oneEdge(t.inc), edges(t.inc));
         await pg.close();
       }
     }
@@ -590,7 +626,7 @@ if (!ONLY.length || ONLY.includes("times")) {
       let beside = 0;
       const out = [];
       for (let n = 0; n < 4; n++) {
-        beside += (await timeRows(card(pg, n))).att.length;
+        beside += (await timeRows(card(pg, n))).beside;
         out.push(
           ...(await card(pg, n).evaluate((root) => {
             const bad = [];
@@ -602,7 +638,7 @@ if (!ONLY.length || ONLY.includes("times")) {
             };
             walk(root);
             const vw = document.documentElement.clientWidth;
-            for (const row of all.filter((e) => e.matches?.(".att-row, .inc-row, .xrow"))) {
+            for (const row of all.filter((e) => e.matches?.(".na-row, .xrow"))) {
               const rr = row.getBoundingClientRect();
               for (const e of row.querySelectorAll("*")) {
                 const er = e.getBoundingClientRect();
@@ -692,8 +728,9 @@ if (!ONLY.length || ONLY.includes("grid")) {
           const most = Math.max(...full);
           const balanced = g.lastWhole ? full.every((c) => c === most) && n % most === 1 : g.counts.length === Math.ceil(n / most) && most === Math.ceil(n / g.counts.length);
           check(`${label}: the rows even (${desc}${g.lastWhole ? ", the last tile across" : ""})`, even && balanced, desc);
-          // QA's case: 8 tiles at 1440 / 1460 / 1600 with the sidebar hidden, in English: 4 + 4.
-          if (lang === "en" && q && what === "owner" && n === 8) check(`${label}: 8 tiles in 4 + 4`, g.counts.join("+") === "4+4", desc);
+          // QA's case: 8 tiles at 1440 / 1460 / 1600 with the sidebar hidden, in English: 4 + 4 (0.7.5: Home health has
+          // the whole width; where 8 fit, one row of 8).
+          if (lang === "en" && q && what === "owner" && n === 8) check(`${label}: 8 tiles in 4 + 4, or one row of 8`, g.counts.join("+") === "4+4" || g.counts.join("+") === "8", desc);
           check(`${label}: no tile wider than its column`, g.wide === 0, `${g.wide} wider`);
           await pg.close();
         }

@@ -566,7 +566,11 @@ export const helpStyles = css`
     align-items: center;
     gap: 6px;
     font-weight: var(--wf-fw-medium);
-    color: color-mix(in srgb, var(--tone) 78%, var(--wf-text));
+    /* 0.7.5: the Needs attention words' colours (WCAG AA on the chip's wash: 78% read 4.2:1 green, 2.8:1 amber). */
+    color: color-mix(in srgb, var(--tone) 62%, var(--wf-text));
+  }
+  .hw-chip.tone-warning b {
+    color: color-mix(in srgb, var(--wf-warn) 55%, var(--wf-text));
   }
   .hw-chip b .icon {
     width: 16px;

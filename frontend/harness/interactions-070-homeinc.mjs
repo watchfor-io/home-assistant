@@ -1,7 +1,8 @@
 // 0.7 in a real browser (mock hass), home mode: a watch's incidents are the home monitor's (one rule per check, named
 // after it). The watch shows its incident and whether someone acknowledged it, with Acknowledge, as with a monitor of
 // its own; a rule no watch has changes no watch. The home's own monitor is Home health, never a monitor tile: not
-// counted, not found by search, its incidents read "<home> · <watch>".
+// counted, not found by search, its incidents read "<home> · <watch>". 0.7.5: the incident is the watch's row in Needs
+// attention (one block with the incidents), its source the watch alone (no home name).
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
 
@@ -21,16 +22,18 @@ const open = async (q) => {
   await pg.waitForTimeout(700);
   return pg;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health, 3 monitors
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 needs attention (0.7.5: incidents in it), 2 Home health, 3 monitors
 const text = async (loc) => ((await loc.textContent()) ?? "").replace(/\s+/g, " ").trim();
 const kpi = (pg, name) => card(pg, 0).locator(".kpi", { hasText: name });
-const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "Device health" }).first();
+// 0.7.5: Device health's offline devices are the incident's row (its source "Device health · open for …").
+const devRow = (pg) => card(pg, 1).locator(".att-panel li.na-row", { hasText: "devices offline" }).first();
+const src = async (row) => text(row.locator(".na-src"));
 
 // ---------------------------------------------------------------- acknowledged
 {
   const pg = await open("variant=homeinc");
   const row = devRow(pg);
-  check("Device health shows its incident on the home's monitor: 'Incident open · Acknowledged'", /Incident open\s·\sAcknowledged/.test(await text(row)), (await text(row)).slice(0, 120));
+  check("Device health's row is its incident on the home's monitor: 'Incident · Warning', ✓ Acknowledged", ((await row.getAttribute("class")) ?? "").includes("acked") && /Incident · Warning/i.test(await text(row.locator(".pill"))) && (await row.locator(".na-acts .done", { hasText: "Acknowledged" }).count()) === 1, (await text(row)).slice(0, 120));
   check("…no Acknowledge on it (someone is on it)", (await row.getByRole("button", { name: /^Acknowledge/ }).count()) === 0);
   // 0.7.3 (owner, variant A1): the hero a status only; the incident's state is on its row (above).
   check("…the hero a status, no names", !/Device health/.test(await text(card(pg, 0).locator(".headline"))) && (await card(pg, 0).locator(".subline").count()) === 0, await text(card(pg, 0).locator(".headline")));
@@ -38,8 +41,7 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
   check("…the pulse is calm (no ping): nothing nobody's on", !pulse.includes("ping"), pulse);
   // 0.7.3 (variant A1): the tile counts, never names.
   check("Open incidents: '1 open · all acknowledged'", /1 open/.test(await text(kpi(pg, "Open incidents"))) && /all acknowledged/.test(await text(kpi(pg, "Open incidents"))) && !/Device health/.test(await text(kpi(pg, "Open incidents"))), await text(kpi(pg, "Open incidents")));
-  const inc = card(pg, 1).locator(".inc-row").first();
-  check("the incident reads 'Linden Cottage · Device health' (the home, then the watch), never 'Monitors › …'", (await text(inc.locator(".inc-src"))) === "Linden Cottage · Device health" && !/Monitors ›/.test(await text(inc)), await text(inc.locator(".inc-src")));
+  check("the incident reads 'Device health · open for …' (its watch, no home name), never 'Monitors › …'", /^Device health · open for /.test(await src(row)) && !/Linden Cottage|Monitors ›/.test(await text(row)), await src(row));
   await pg.close();
 }
 
@@ -47,31 +49,30 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
 {
   const pg = await open("variant=homeinc-open");
   const row = devRow(pg);
-  check("not acknowledged: 'Incident open · Not acknowledged'", /Incident open\s·\sNot acknowledged/.test(await text(row)));
+  // 0.7.5 (owner): never the words "Not acknowledged": the filled pill and the Acknowledge button say it.
+  check("not acknowledged: a filled 'Incident · Warning' pill, no 'Not acknowledged'", (await row.locator(".pill.fill").count()) === 1 && !/Not acknowledged/i.test(await card(pg, 1).evaluate((e) => e.shadowRoot?.textContent ?? "")));
   check("…the pulse pings", ((await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "").includes("ping"));
-  // 0.7.3 (owner): Acknowledge lives only in Open incidents; the row has its chip.
-  check("…no Acknowledge on the row (it is in Open incidents)", (await row.getByRole("button", { name: /^Acknowledge/ }).count()) === 0);
-  const ack = card(pg, 1).locator(".inc-row").first().getByRole("button", { name: /^Acknowledge/ });
-  check("…Acknowledge in Open incidents", (await ack.count()) === 1);
+  const ack = row.getByRole("button", { name: /^Acknowledge/ });
+  check("…Acknowledge on its row", (await ack.count()) === 1);
   await ack.click();
   await pg.waitForTimeout(1000);
   const sent = await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.filter((s) => s.service === "acknowledge_incident").map((s) => s.data.incident_id));
   check("Acknowledge acts on the home's incident", JSON.stringify(sent) === "[5101]", JSON.stringify(sent));
-  check("…then 'Acknowledged', and the pulse calms down", /Incident open\s·\sAcknowledged/.test(await text(devRow(pg))) && !((await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "").includes("ping"));
+  check("…then '✓ Acknowledged', and the pulse calms down", (await devRow(pg).locator(".na-acts .done", { hasText: "Acknowledged" }).count()) === 1 && !((await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "").includes("ping"));
   await pg.close();
 }
 
 // ---------------------------------------------------------------- in Lithuanian: shown in Lithuanian, matched by WatchFor's name
 {
   const pg = await open("variant=homeinc-open&lang=lt");
-  const row = card(pg, 2).locator(".att-panel li.att-row", { hasText: "Prietaisų būklė" }).first();
-  const ack = card(pg, 1).locator(".inc-row").first().getByRole("button", { name: /^Perimti/ });
-  check("lt: 'Prietaisų būklė' (its check: 'Devices offline') keeps its incident chip; Acknowledge in Open incidents", (await row.count()) === 1 && (await row.locator("button.chip.go-inc").count()) === 1 && (await ack.count()) === 1, (await text(row)).slice(0, 120));
+  const row = card(pg, 1).locator(".att-panel li.na-row.inc", { hasText: "Prietaisų būklė" }).first();
+  const ack = row.getByRole("button", { name: /^Perimti/ });
+  check("lt: 'Prietaisų būklė' (its check: 'Devices offline') is its incident's row, with Acknowledge on it", (await row.count()) === 1 && (await row.locator(".pill.fill").count()) === 1 && (await ack.count()) === 1, (await text(row)).slice(0, 120));
   await ack.click();
   await pg.waitForTimeout(1000);
   const sent = await pg.evaluate(() => [...window.__wf.hassCache.values()][0].state.services.filter((s) => s.service === "acknowledge_incident").map((s) => s.data.incident_id));
   check("lt: …and acknowledging it acts on that incident", JSON.stringify(sent) === "[5101]", JSON.stringify(sent));
-  check("lt: …the incident names the watch as shown ('Linden Cottage · Prietaisų būklė')", (await text(card(pg, 1).locator(".inc-row").first().locator(".inc-src"))) === "Linden Cottage · Prietaisų būklė", await text(card(pg, 1).locator(".inc-row").first().locator(".inc-src")));
+  check("lt: …the incident names the watch as shown ('Prietaisų būklė · …', no home name)", /^Prietaisų būklė · /.test(await src(row)) && !/Linden Cottage/.test(await src(row)), await src(row));
   await pg.close();
 }
 
@@ -79,9 +80,9 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
 {
   const pg = await open("variant=homeinc-nomatch");
   const row = devRow(pg);
-  check("no match: Device health shows no incident", !/Incident open/.test(await text(row)), (await text(row)).slice(0, 120));
-  const inc = card(pg, 1).locator(".inc-row").first();
-  check("…the incident still shows, as '<home> · <its check>'", (await text(inc.locator(".inc-src"))) === "Linden Cottage · Garage door left open", await text(inc.locator(".inc-src")));
+  check("no match: Device health shows no incident (a problem's row, an outlined 'Warning')", ((await row.getAttribute("class")) ?? "").includes("prob") && !/Incident/i.test(await text(row.locator(".pill"))), (await text(row)).slice(0, 120));
+  const inc = card(pg, 1).locator("li.na-row.inc").first();
+  check("…the incident still shows, as its check, with Acknowledge", (await text(inc.locator(".na-title"))) === "Garage door left open" && (await inc.getByRole("button", { name: /^Acknowledge/ }).count()) === 1 && !/Monitors ›/.test(await text(inc)), `${await text(inc.locator(".na-title"))} | ${await src(inc)}`);
   check("…and still counts (the pulse pings: nobody's on it)", ((await card(pg, 0).locator(".pulse").getAttribute("class")) ?? "").includes("ping"));
   await pg.close();
 }
@@ -113,7 +114,7 @@ const devRow = (pg) => card(pg, 2).locator(".att-panel li.att-row", { hasText: "
   check("other homes with a problem: one quiet line", (await note.count()) === 1 && (await text(note)) === "2 other homes in this organization have problems Open WatchFor", await text(note));
   const link = note.getByRole("link", { name: "Open WatchFor" });
   check("…linking to the Homes page in WatchFor, in a new tab", (await link.getAttribute("href")) === "https://watchfor.io/dashboard/organization/homes" && (await link.getAttribute("target")) === "_blank" && /noopener/.test((await link.getAttribute("rel")) ?? ""));
-  check("…this home's own incident still names its watch", (await text(card(pg, 1).locator(".inc-row").first().locator(".inc-src"))) === "Linden Cottage · Device health");
+  check("…this home's own incident still names its watch", /^Device health · /.test(await src(card(pg, 1).locator("li.na-row.inc").first())), await src(card(pg, 1).locator("li.na-row.inc").first()));
   check("…and only this home's incident counts", /^Open incidents 1 open all acknowledged$/.test(await text(kpi(pg, "Open incidents"))), await text(kpi(pg, "Open incidents")));
   await pg.close();
   for (const [lang, want] of [

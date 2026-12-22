@@ -45,6 +45,8 @@ export const baseStyles = css`
   .tone-neutral { --tone: var(--wf-neutral); }
   .tone-paused { --tone: var(--wf-paused); }
   .tone-work { --tone: var(--wf-work); }
+  /* 0.7.5 (owner): everything in Needs attention acknowledged: calm, WatchFor's blue (an acknowledged row's edge). */
+  .tone-acked { --tone: var(--wf-primary); }
 
   .icon {
     width: 24px;

@@ -5,6 +5,7 @@
 // German. And (QA on real HA) every built-in check's and suggested watch's name in the user's language.
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
+import { heroVsBlock } from "./hero-075.mjs";
 import { statusId } from "./real-shapes.js";
 
 const server = await serve(0);
@@ -144,7 +145,9 @@ for (const [kind, lang, word, host] of [
   const sub = ((await tile.locator(".k-sub").textContent()) ?? "").trim();
   const cls = (await tile.getAttribute("class")) ?? "";
   const sw = lang === "lt" ? "Viskas gerai" : "All OK";
-  check(`${lang}/${kind}: the headline a status, never the disk (0.7.3)`, /(Degraded|Veikia su trikdžiais)$/.test(head) && !/Disk 92%|Diskas|disko|92 %/i.test(head), head);
+  // 0.7.5 (owner): "Needs attention" with the block's badge (amber), never the disk.
+  const hv = await heroVsBlock(pg);
+  check(`${lang}/${kind}: the headline 'Needs attention' with the block's badge (amber), never the disk`, hv.same && hv.tone === "warning" && !/Disk 92%|Diskas|disko|92 %/i.test(head), hv.text);
   check(
     `${lang}/${kind}: Home health says the hero's word in amber, never '${sw}'`,
     value !== sw && (word ? value === word && sub === host : /\d/.test(value)) && cls.includes("tone-warning") && (await tile.locator("svg.okmark").count()) === 0,
@@ -166,9 +169,11 @@ for (const [lang, notSeen, held, english] of [
   const pg = await open(`view=v2&scenario=owner&variant=allok&notseen=1&lang=${lang}`);
   const top = pg.locator("watchfor-panel-card").first();
   const head = ((await top.locator(".headline").textContent()) ?? "").replace(/\s+/g, " ").trim();
-  const row = ((await pg.locator("watchfor-panel-card").nth(2).locator(".att-panel li.att-row").first().textContent()) ?? "").replace(/\s+/g, " ").trim();
+  // 0.7.5: Needs attention (card 1) says it after the watch's name ("Šaldiklis per šiltas — šiuo metu nėra …"), so mid-line.
+  const row = ((await pg.locator("watchfor-panel-card").nth(1).locator(".att-panel ul.na > li").first().textContent()) ?? "").replace(/\s+/g, " ").trim();
+  const anyCase = english ? new RegExp(english.source, "i") : null;
   // 0.7.3 (owner, variant A1): the hero a status, never the name; Needs attention says it.
-  check(`${lang}: not in Home Assistant right now, in the user's words (Needs attention; the hero names nothing)`, !head.includes("Freezer") && row.includes(notSeen) && !(english && (english.test(head) || english.test(row))), `${head} | ${row.slice(0, 160)}`);
+  check(`${lang}: not in Home Assistant right now, in the user's words (Needs attention; the hero names nothing)`, !head.includes("Freezer") && row.toLocaleLowerCase(lang).includes(notSeen.toLocaleLowerCase(lang)) && !(english && (english.test(head) || anyCase.test(row))), `${head} | ${row.slice(0, 160)}`);
   // Its dialog says it the same way.
   await pg.locator("watchfor-panel-card").nth(2).locator(`button.wtile[data-watch="${statusId("freezer")}"]`).click();
   await pg.waitForTimeout(500);
@@ -240,10 +245,12 @@ for (const [lang, noReport, allUp] of [
   const pg = await open(`view=v2&scenario=owner&qa8=1&lang=${lang}`);
   const hero = pg.locator("watchfor-panel-card").first();
   const head = (await hero.locator(".hl").first().textContent() ?? "").replace(/\s+/g, " ").trim();
-  // 0.7.3 (owner, variant A1): the hero counts ("2 problems"), never names; the names stay whole in Needs attention.
+  // 0.7.5 (owner): the hero says "Needs attention" with the block's badge, never names; the names stay whole in Needs
+  // attention.
   if (lang === "en") {
-    const rows = (await pg.locator("watchfor-panel-card").locator(".att-panel li.att-row .att-name").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
-    check("qa8/en: the hero counts ('2 problems'), the names whole in Needs attention ('qa071 down', 'qa071 up')", /2 problems/.test(head) && !/qa071/.test(head) && rows.includes("qa071 down") && rows.includes("qa071 up"), `${head} | ${rows.join(" / ")}`);
+    const rows = (await pg.locator("watchfor-panel-card").locator(".att-panel ul.na > li").locator(".na-thing, .att-name").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
+    const hv = await heroVsBlock(pg);
+    check("qa8/en: the hero 'Needs attention' with the block's badge, the names whole in Needs attention ('qa071 down', 'qa071 up')", hv.same && !/qa071/.test(head) && rows.includes("qa071 down") && rows.includes("qa071 up"), `${hv.text} | ${rows.join(" / ")}`);
   }
   const mons = pg.locator("watchfor-panel-card").filter({ has: pg.locator("ul.mgrid") }).first();
   const tile = mons.locator("button.mtile", { hasText: "qa071 cert" });
@@ -312,12 +319,14 @@ for (const lang of ["en", "lt", "de"]) {
     const all = (sel) => roots.flatMap((r) => [...r.querySelectorAll(sel)]);
     const tile = all(`.wtile[data-watch="${window.__wf.statusId("door")}"]`)[0];
     const name = txt(tile?.querySelector(".wn"));
-    const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
+    // 0.7.5: one row per watch in Needs attention, its incident's when one is open: "<watch> — <words>".
+    const mine = all("ul.na > li.na-row").filter((x) => txt(x.querySelector(".na-thing")) === name);
     return {
       name,
       hero: txt(roots[0].querySelector(".headline")),
-      row: txt(li?.querySelector(".att-sum")),
-      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why")) || txt(r.querySelector(".inc-title"))),
+      row: txt(mine[0]?.querySelector(".na-status")),
+      rows: mine.length,
+      inc: mine.length === 1 && mine[0].classList.contains("inc"),
       tile: txt(tile?.querySelector(".ws")),
     };
   });
@@ -325,7 +334,7 @@ for (const lang of ["en", "lt", "de"]) {
   // 0.7.3 (owner, variant A1): the hero names nothing; the name as written is on its row, incident and tile.
   check(`names/${lang}: the hero names nothing`, !got.hero.includes("Bike"), got.hero);
   check(`names/${lang}: …its Needs attention row`, got.row.startsWith(said), got.row);
-  check(`names/${lang}: …its incident's row`, got.why.length > 0 && got.why.every((w) => w.startsWith(said)), JSON.stringify(got.why));
+  check(`names/${lang}: …that row is its incident's (0.7.5: one row, never a second for the incident)`, got.inc && got.rows === 1, JSON.stringify(got));
   check(`names/${lang}: …its tile`, got.tile.startsWith(said), got.tile);
   check(`names/${lang}: never "EBike"`, !Object.values(got).some((v) => JSON.stringify(v).includes("EBike")));
   await pg.close();
@@ -342,8 +351,6 @@ const BACKUP_WORDS = {
 };
 const COUNT_ONLY = /needs? attention|reikia dėmesio|zu beachten/i;
 // 0.7.3 (owner, variant A1): the hero says a status and a count, never names; the words live in Needs attention.
-const DEGRADED = { en: "Degraded", lt: "Veikia su trikdžiais", de: "Eingeschränkt" };
-const heroWord = (hero, lang) => hero.replace(/^[^:]+: /, "");
 const backupSurfaces = (pg) =>
   pg.evaluate(() => {
     const roots = [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot);
@@ -352,14 +359,15 @@ const backupSurfaces = (pg) =>
     const tile = all('.wtile[data-watch="backups"]')[0];
     const name = txt(tile?.querySelector(".wn"));
     const kpi = [...roots[0].querySelectorAll(".kpi")][1];
-    const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
+    const mine = all("ul.na > li.na-row").filter((x) => txt(x.querySelector(".na-thing")) === name);
     return {
       name,
       hero: txt(roots[0].querySelector(".headline")),
       kpiValue: txt(kpi?.querySelector(".k-value")),
       kpiSub: txt(kpi?.querySelector(".k-sub")),
-      row: txt(li?.querySelector(".att-sum")),
-      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why")) || txt(r.querySelector(".inc-title"))),
+      row: txt(mine[0]?.querySelector(".na-status")),
+      rows: mine.length,
+      inc: mine.length === 1 && mine[0].classList.contains("inc"),
       tile: txt(tile?.querySelector(".ws")),
     };
   });
@@ -369,12 +377,14 @@ for (const lang of ["en", "lt", "de"]) {
     const got = await backupSurfaces(pg);
     const upper = words.charAt(0).toLocaleUpperCase(lang) + words.slice(1);
     const line = `${got.name} — ${words}`;
-    check(`backup/${lang}/${code}: the hero a status only ('${DEGRADED[lang]}'), never '${line}'`, !!got.name && heroWord(got.hero, lang) === DEGRADED[lang] && !got.hero.includes(words), got.hero);
+    const hv = await heroVsBlock(pg);
+    check(`backup/${lang}/${code}: the hero 'Needs attention' with the block's badge (amber), never '${line}'`, !!got.name && hv.same && hv.tone === "warning" && !got.hero.includes(words), hv.text);
     check(`backup/${lang}/${code}: …the Home health tile counts, never names`, !got.kpiSub.includes(words) && !got.kpiSub.includes(got.name), `${got.kpiValue} | ${got.kpiSub}`);
-    check(`backup/${lang}/${code}: …its Needs attention row`, got.row === upper, got.row);
-    check(`backup/${lang}/${code}: …its incident's row`, got.why.length === 1 && got.why[0] === upper, JSON.stringify(got.why));
+    // 0.7.5: "<Backups> — <words>" on one row, the words mid-line as written; that row is its incident's.
+    check(`backup/${lang}/${code}: …its Needs attention row`, got.row === words, got.row);
+    check(`backup/${lang}/${code}: …that row is its incident's (one row, never two)`, got.inc && got.rows === 1, JSON.stringify(got));
     check(`backup/${lang}/${code}: …its own tile`, got.tile === upper, got.tile);
-    check(`backup/${lang}/${code}: …never only a count ("1 needs attention") where it is named`, ![got.row, ...got.why, got.tile].some((x) => COUNT_ONLY.test(x.replace(/^[^:]*: /, ""))), JSON.stringify(got));
+    check(`backup/${lang}/${code}: …never only a count ("1 needs attention") where it is named`, ![got.row, got.tile].some((x) => COUNT_ONLY.test(x.replace(/^[^:]*: /, ""))), JSON.stringify(got));
     await pg.close();
   }
 }
@@ -453,14 +463,16 @@ const zigbeeSurfaces = (pg) =>
     const tile = all('.wtile[data-watch="zigbee"]')[0];
     const name = txt(tile?.querySelector(".wn"));
     const kpi = [...roots[0].querySelectorAll(".kpi")][1];
-    const li = all(".att > li").find((x) => txt(x.querySelector(".att-name")) === name);
+    const mine = all("ul.na > li.na-row").filter((x) => txt(x.querySelector(".na-thing")) === name);
     return {
       name,
       hero: txt(roots[0].querySelector(".headline")),
       kpiSub: txt(kpi?.querySelector(".k-sub")),
-      row: txt(li?.querySelector(".att-sum")),
-      rowSince: txt(li?.querySelector(".since")),
-      why: all(".inc-row").filter((r) => txt(r.querySelector(".inc-src")).includes(name)).map((r) => txt(r.querySelector(".inc-why")) || txt(r.querySelector(".inc-title"))),
+      row: txt(mine[0]?.querySelector(".na-status")),
+      rowText: txt(mine[0]?.querySelector(".na-text, .na-main")),
+      rowSince: txt(mine[0]?.querySelector(".since")),
+      rows: mine.length,
+      inc: mine.length === 1 && mine[0].classList.contains("inc"),
       tile: txt(tile?.querySelector(".ws")),
     };
   });
@@ -476,14 +488,16 @@ for (const lang of ["en", "lt", "de"]) {
     // 0.7.3 (owner, variant A1): its own tile says why (the hero a status only).
     const after = got.tile;
     check(`zigbee/${lang}/${code}: its tile says why${timed ? ", with since when" : ""} ('${words}${timed ? ` ${ZIGBEE_WORDS[lang].since} …` : ""}')`, !!got.name && long.test(after), got.tile);
-    check(`zigbee/${lang}/${code}: …the hero a status only ('${DEGRADED[lang]}')`, heroWord(got.hero, lang) === DEGRADED[lang] && !got.hero.includes("Zigbee") && !got.hero.includes("ZHA"), got.hero);
-    check(`zigbee/${lang}/${code}: …its incident's row: the tile's words`, got.why.length === 1 && got.why[0] === after, JSON.stringify(got));
-    // 0.7.2 QA final: its Needs attention row says them once, its time in the row's own "since" column (never "…
-    // offline since 08:18   since 08:18").
+    const hv = await heroVsBlock(pg);
+    check(`zigbee/${lang}/${code}: …the hero 'Needs attention' with the block's badge (amber), no names`, hv.same && hv.tone === "warning" && !got.hero.includes("Zigbee") && !got.hero.includes("ZHA"), hv.text);
+    // 0.7.5: one row, its incident's: "<watch> — <the tile's words>" (its since-when in the words; the row's own
+    // column says how long the incident is open).
+    check(`zigbee/${lang}/${code}: …its Needs attention row, its incident's: the tile's words`, got.inc && got.rows === 1 && got.row === after, JSON.stringify(got));
+    // 0.7.2 QA final: the time said once (never "… offline since 08:18   since 08:18").
     const at = timed ? after.slice(words.length + 1) : "";
     check(
-      `zigbee/${lang}/${code}: …its Needs attention row: the tile's words${timed ? `, its time in the row's column ('${at}')` : ""}`,
-      timed ? got.row === words && got.rowSince.toLowerCase() === at.toLowerCase() : got.row === after,
+      `zigbee/${lang}/${code}: …${timed ? `its time once on the row ('${at}')` : "no time on the row"}`,
+      timed ? got.rowText.split(at).length === 2 : !/\d{1,2}:\d{2}/.test(got.rowText),
       JSON.stringify(got),
     );
     check(`zigbee/${lang}/${code}: …the Home health tile counts, never names`, !got.kpiSub.includes(words) && !got.kpiSub.includes(got.name), got.kpiSub);
@@ -527,8 +541,8 @@ for (const [lang, want] of Object.entries(ADVICE)) {
     await pg.close();
   }
 }
-// 0.7.3 (owner, variant A1): the hero counts problems (broken things and critical incidents, acknowledged or not, shown
-// or not), else "Degraded"; nothing under it. The dot and the words never contradict: red with a problem nobody is on.
+// 0.7.5 (owner): the hero says "Needs attention" with the block's own badge (red with anything critical nobody is on,
+// else amber), nothing under it. The dot and the words never contradict: red with a problem nobody is on.
 const PROBLEMS = {
   en: { one: "1 problem", two: "2 problems", said: "Problem" },
   lt: { one: "1 problema", two: "2 problemos", said: "Problema" },
@@ -544,23 +558,24 @@ for (const [lang, want] of Object.entries(PROBLEMS)) {
     const sub = await top.locator(".subline").count();
     const dot = (await top.locator(".pulse").first().getAttribute("class")) ?? "";
     const block = (await top.locator(".headline-block").getAttribute("class")) ?? "";
+    const hv = await heroVsBlock(pg);
     await pg.close();
-    return { said, head, sub, red: /\bs-problem\b/.test(dot) && /\btone-error\b/.test(block), dot: `${dot} | ${block}` };
+    return { said, head, sub, hv, red: /\bs-problem\b/.test(dot) && /\btone-error\b/.test(block), dot: `${dot} | ${block} | ${hv.text}` };
   };
   // Warnings with their incidents, and one more (a warning) on a monitor the dashboard doesn't show: Degraded.
   for (const q of ["backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=warning", "backup=never&backupinc=1&foreigninc=warning", "backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1"]) {
     const h = await hero(q);
-    check(`incidents/${lang}/${q}: warnings only: '${DEGRADED[lang]}', nothing under it`, h.head === DEGRADED[lang] && h.sub === 0 && !h.red, `${h.dot} | ${h.head}`);
+    check(`incidents/${lang}/${q}: warnings only: 'Needs attention' with the block's amber badge, nothing under it`, h.hv.same && h.hv.tone === "warning" && h.sub === 0 && !h.red, h.dot);
   }
   const one = await hero("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=1");
-  check(`lead/${lang}: warnings + a critical incident not shown: red, '${want.one}', the dot's word '${want.said}'`, one.red && one.head === want.one && one.said === want.said && one.sub === 0, `${one.dot} | ${one.said}: ${one.head}`);
+  check(`lead/${lang}: warnings + a critical incident not shown: red, the block's red badge, the dot's word '${want.said}'`, one.red && one.hv.same && one.hv.tone === "error" && one.said === want.said && one.sub === 0, `${one.dot} | ${one.said}`);
   const two = await hero("backup=failed&backupinc=1&foreigninc=2");
-  check(`lead/${lang}: two critical not shown: '${want.two}'`, two.red && two.head === want.two, `${two.dot} | ${two.head}`);
+  check(`lead/${lang}: two critical not shown: the block's red badge`, two.red && two.hv.same && two.hv.tone === "error", two.dot);
   // Acknowledged: counted (it is still a problem), the dot not red because of it (someone is on it).
   const acked = await hero("backup=failed&backupinc=1&zigbee=offline&zigbeeinc=1&foreigninc=acked");
-  check(`lead/${lang}: acknowledged: '${want.one}', never red`, !acked.red && acked.head === want.one, `${acked.dot} | ${acked.head}`);
+  check(`lead/${lang}: acknowledged: counted, the block's badge amber, never red`, !acked.red && acked.hv.same && acked.hv.tone === "warning", acked.dot);
   const shown = await hero("variant=severity-one-leak&foreigninc=1");
-  check(`lead/${lang}: a shown critical item and one not shown: '${want.two}', no names`, shown.red && shown.head === want.two && !/Water|Payments/.test(shown.head), `${shown.head}`);
+  check(`lead/${lang}: a shown critical item and one not shown: the block's red badge, no names`, shown.red && shown.hv.same && shown.hv.tone === "error" && !/Water|Payments/.test(shown.head), shown.dot);
 }
 
 // QA 0.7.1 (rc, P2-A): the watch's dialog printed the state code on its row ("too_old", "no_entity"), untranslated.
@@ -606,22 +621,25 @@ for (const [lang, want] of Object.entries(ROW_WORDS)) {
 {
   const pg = await open("view=v2&scenario=owner&variant=allok&backup=failed&lang=lt&halang=en");
   const tile = ((await pg.locator('.wtile[data-watch="backups"] .wn').first().textContent()) ?? "").trim();
-  const names = await pg.locator(".dev-list li").evaluateAll((els) => els.map((li) => (li.querySelector(".dn, button.link")?.textContent ?? "").replace(/\s+/g, " ").trim()));
+  // 0.7.5: a one-item watch names itself in its row's title ("Atsarginės kopijos — …"), no line under it.
+  const names = await pg.locator(".att-panel ul.na > li .na-thing, .att-panel .dev-list li .dn, .att-panel .dev-list li button.link").evaluateAll((els) => els.map((li) => (li.textContent ?? "").replace(/\s+/g, " ").trim()));
+  const panelText = await pg.locator(".att-panel").first().evaluate((e) => e.textContent ?? "");
   await pg.locator('.wtile[data-watch="backups"]').first().click();
   await pg.waitForTimeout(500);
   const rows = await dialogRows(pg);
-  check("rowcode/lt+ha en: Backups' row in Needs attention and in its dialog: 'Atsarginės kopijos' as its tile, never 'Backups'", tile === "Atsarginės kopijos" && names.includes("Atsarginės kopijos") && !names.includes("Backups") && rows[0]?.n === "Atsarginės kopijos", JSON.stringify({ tile, names, rows }));
+  check("rowcode/lt+ha en: Backups' row in Needs attention and in its dialog: 'Atsarginės kopijos' as its tile, never 'Backups'", tile === "Atsarginės kopijos" && names.includes("Atsarginės kopijos") && !names.includes("Backups") && !/\bBackups\b/.test(panelText) && rows[0]?.n === "Atsarginės kopijos", JSON.stringify({ tile, names, rows }));
   await pg.close();
 }
 // P3: a binary low battery says "Low" in Device health's dialog and its Needs attention list, as a numeric one its level.
-for (const [lang, low] of [["en", "Low"], ["lt", "Senka"]]) {
+// 0.7.5: one device is its row's title: "Hall door battery low" (a numeric one adds " · 4 %").
+for (const [lang, low, title] of [["en", "Low", "Hall door battery low"], ["lt", "Senka", "Hall door baterija senka"]]) {
   const pg = await open(`view=v2&scenario=owner&variant=allok&binarybattery=1&lang=${lang}`);
-  const listed = await pg.locator(".dev-list li").evaluateAll((els) => els.map((li) => [(li.querySelector(".dn, button.link")?.textContent ?? "").trim(), (li.querySelector(".ds")?.textContent ?? "").replace(/\s+/g, " ").trim()]));
-  const inList = listed.find(([n]) => n === "Hall door");
+  const titles = (await pg.locator(".att-panel ul.na > li .na-title").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
+  const inList = titles.find((n) => n.startsWith("Hall door"));
   await pg.locator('.wtile[data-watch="device_health"]').first().click();
   await pg.waitForTimeout(500);
   const row = (await dialogRows(pg)).find((r) => r.n === "Hall door");
-  check(`battery/${lang}: a binary low battery says '${low}' in the dialog and in Needs attention`, row?.s === low && !!inList && inList[1] === low, JSON.stringify({ row, inList }));
+  check(`battery/${lang}: a binary low battery says '${low}' in the dialog and in Needs attention ('${title}', no level)`, row?.s === low && inList === title && !/%/.test(inList), JSON.stringify({ row, inList }));
   await pg.close();
 }
 

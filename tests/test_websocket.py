@@ -24,6 +24,7 @@ from custom_components.watchfor.const import (
 )
 from custom_components.watchfor.history import build_bars, downsample
 from custom_components.watchfor.websocket import (
+    FRESH_PUSH_SECONDS,
     build_entry_payload,
     build_payload,
     home_health_only,
@@ -425,11 +426,39 @@ async def test_subscribe_status(
         await client.send_json_auto_id({"type": "ping"})
         return await client.receive_json()
 
-    # A poll without changes pushes nothing (updated_at is ignored).
+    async def drain() -> list[dict[str, Any]]:
+        """Every payload pushed before a pong."""
+        await client.send_json_auto_id({"type": "ping"})
+        events = []
+        while (message := await client.receive_json())["type"] != "pong":
+            assert message["type"] == "event"
+            events.append(message["event"])
+        return events
+
+    first = event["event"]["entries"][0]
+    # A poll without changes tells no listener (always_update=False): its
+    # newer "Updated" time goes at the next freshness tick at the latest, the
+    # alive ping's time with the ping (0.7.5: an open dashboard said
+    # "Updated 3 min ago · last ping 5 min ago" until a reload).
     freezer.tick(timedelta(seconds=61))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert (await next_message())["type"] == "pong"
+    events = await drain()
+    freezer.tick(timedelta(seconds=FRESH_PUSH_SECONDS))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    events += await drain()
+    assert 1 <= len(events) <= 2
+    latest = events[-1]["entries"][0]
+    polled = loaded.runtime_data.coordinator.data.updated_at.isoformat()
+    assert latest["updated_at"] == polled != first["updated_at"]
+    assert latest["watches"][0]["id"] == "alive"
+    assert latest["watches"][0]["last_ping_at"] > first["watches"][0]["last_ping_at"]
+    # Only once: the next tick without a poll pushes nothing.
+    freezer.tick(timedelta(seconds=FRESH_PUSH_SECONDS - 25))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert await drain() == []
 
     # A watch changing state is pushed; repeating the signal is not.
     runner = loaded.runtime_data.heartbeats.runners["system_health"]
@@ -448,11 +477,8 @@ async def test_subscribe_status(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     # (The watches tick re-evaluated system health first, which is pushed too.)
-    scores = []
-    for _ in range(2):
-        message = await client.receive_json()
-        assert message["type"] == "event"
-        scores.append(message["event"]["entries"][0]["health_score"])
+    scores = [e["entries"][0]["health_score"] for e in await drain()]
+    assert len(scores) >= 2
     assert scores[-1] == 95
 
     await client.send_json_auto_id(

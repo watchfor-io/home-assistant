@@ -68,6 +68,26 @@ export function heroCount(): number {
   return heroes;
 }
 
+/*
+ * 0.7.5: Needs attention lists the open incidents. A card set to Open incidents (a dashboard made before 0.7.5) shows
+ * them only while no Needs attention block on the page does: the cards on the page count themselves here.
+ */
+let attentions = 0;
+
+export function attentionAttached(): void {
+  attentions++;
+  if (attentions === 1) viewState.touch();
+}
+
+export function attentionDetached(): void {
+  attentions = Math.max(0, attentions - 1);
+  if (!attentions) viewState.touch();
+}
+
+export function attentionCount(): number {
+  return attentions;
+}
+
 /* ------------------------------------------------------------------ */
 /* Pinned monitors (large tiles) — HA frontend user data, key `watchfor_pinned`. */
 
@@ -112,6 +132,7 @@ export async function togglePin(hass: HomeAssistant, monitorId: string): Promise
 export function resetViewState(): void {
   viewState.state = { query: "", filter: null };
   heroes = 0;
+  attentions = 0;
   pins = [];
   loaded = null;
 }

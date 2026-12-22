@@ -49,7 +49,9 @@ const open = async (variant, lang, width) => {
   await pg.waitForTimeout(700);
   return pg;
 };
-const card = (pg) => pg.locator("watchfor-panel-card").nth(2);
+const card = (pg) => pg.locator("watchfor-panel-card").nth(2); // Home health (its tiles)
+// 0.7.5: Needs attention is a card of its own (the second), its rows li.na-row, their lines ul.na-lines (.dev-list).
+const att = (pg) => pg.locator("watchfor-panel-card").nth(1);
 const noOverflow = (pg) => pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const dialog = (pg) => pg.locator("watchfor-detail dialog[open]");
 const openTile = async (pg, watch) => {
@@ -78,14 +80,14 @@ for (const lang of ["en", "lt"]) {
     for (const [variant, advice] of [["thread", s.thread], ["network", s.network]]) {
       const pg = await open(variant, lang, width);
       const tag = `${variant} ${lang} ${width}`;
-      const summary = card(pg).locator(".dev-list li.grp summary").first();
-      check(`${tag}: one group row in Needs attention`, (await card(pg).locator(".dev-list li.grp").count()) === 1);
+      const summary = att(pg).locator(".dev-list li.grp summary").first();
+      check(`${tag}: one group row in Needs attention`, (await att(pg).locator(".dev-list li.grp").count()) === 1);
       const g = await groupLayout(summary);
       check(`${tag}: the advice under the group`, g.noteText === advice, g.noteText);
       check(`${tag}: …on a line of its own, below the name`, !!g.note && !!g.name && g.note.top >= g.name.bottom - 1, JSON.stringify({ name: g.name?.bottom, note: g.note?.top }));
       await summary.click();
       await pg.waitForTimeout(400);
-      const members = await memberNames(card(pg).locator(".dev-list li.grp details").first());
+      const members = await memberNames(att(pg).locator(".dev-list li.grp details").first());
       check(`${tag}: its devices listed by name when opened`, members.length >= 3, JSON.stringify(members.map((m) => m.text)));
       check(`${tag}: …names, never a letter column`, members.every((m) => m.w >= 40 && m.h <= 44), JSON.stringify(members.filter((m) => m.w < 40 || m.h > 44)));
       check(`${tag}: nothing wider than the screen`, await noOverflow(pg));
@@ -99,9 +101,9 @@ for (const lang of ["en", "lt"]) {
     for (const variant of ["matter_down", "matter_back"]) {
       const pg = await open(variant, lang, width);
       const tag = `${variant} ${lang} ${width}`;
-      const row = await card(pg).locator("li.att-row").filter({ hasText: s[variant] }).count();
+      const row = await att(pg).locator("li.na-row").filter({ hasText: s[variant] }).count();
       check(`${tag}: Needs attention says it`, row >= 1);
-      check(`${tag}: no Matter device named alone`, (await card(pg).locator(".dev-list li.grp").count()) === 0);
+      check(`${tag}: no Matter device named alone`, (await att(pg).locator(".dev-list li.grp").count()) === 0);
       await openTile(pg, "device_health");
       // The entry's row is its own element (watchfor-entry-row): found by its text.
       check(`${tag}: …and Device health's dialog`, (await dialog(pg).getByText(s[variant]).count()) >= 1);

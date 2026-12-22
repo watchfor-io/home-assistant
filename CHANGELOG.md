@@ -4,6 +4,82 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.5 — UNRELEASED
+
+### Changed
+
+- **Needs attention is one block, with the open incidents in it.** The
+  dashboard's "Open incidents" and "Needs attention" cards are now one
+  full-width "Needs attention", with Home health full width under it. Each
+  row is one incident or one problem without an incident:
+  - the first line says what and what is wrong ("Garage plug offline",
+    "2 devices offline", "2 batteries low");
+  - the second line starts with "Incident · Warning" (or "Critical"), or
+    "Warning" for a problem with no incident, then where it comes from and
+    for how long ("Device health · open for 8 h 32 min").
+  - An incident's buttons are right on its row: Acknowledge, Resolve,
+    Ignore (when it's about one device), Open in WatchFor, and › for the
+    details. Once acknowledged, the button reads "✓ Acknowledged" and the
+    row turns calm, with a blue edge.
+  - Device health's checks are rows of their own: devices offline, low
+    batteries, critical batteries. With more than one device, each device
+    is a line under the row, with its value and Ignore (shown on hover on a
+    computer, always on a phone). With one device, the device is the row.
+  - Low batteries go in WatchFor's daily digest, not as an alert: their
+    row has no Acknowledge or Resolve and reads like a problem ("2 batteries
+    low", "Low batteries · low for 2 d"), after the other problems. The
+    Open incidents tile and the header's count leave them out.
+  - Order: incidents nobody acknowledged (critical first), then
+    acknowledged ones, then problems without an incident. The header counts
+    them and sums them up ("1 incident · 1 more").
+  - Nothing is lost: "can't check", the Home Assistant host over a limit,
+    a home waiting for a slot, the lines just ignored with Undo, Ignored &
+    paused, the tips.
+- The headline at the top says "Needs attention" with the same count as
+  the block's badge, e.g. "Needs attention 3", instead of "1 problem" or
+  "Degraded". With nothing to look at it still says "All good".
+- The count and the status dot share one colour: red while something
+  critical is unacknowledged, amber while anything else is waiting (low
+  batteries can't be acknowledged, so they keep it amber), and blue once
+  every incident in the block is acknowledged.
+- On a phone an incident's buttons are under its words: Acknowledge,
+  Resolve and ⋯, which holds Ignore and Open in WatchFor. A device's value
+  is under its name. Home health is one column.
+- Home health's tiles no longer carry a "Not acknowledged" badge: the row
+  in Needs attention says it.
+- With nothing wrong, Needs attention is one calm line: "All clear".
+
+### Fixed
+
+- A dashboard left open kept the time it was opened: "Updated 3 min ago ·
+  last ping 5 min ago" while Home Assistant pinged WatchFor every minute.
+  The card now hears the latest alive ping and WatchFor's latest poll at
+  least every 30 seconds, without a reload.
+- Acknowledge pressed from the keyboard left the focus nowhere (the button
+  is replaced by "✓ Acknowledged"): it now stays on that incident's Resolve.
+- How it works: the colour chips' names were too light to read well on
+  their tint (green 4.2:1, amber 2.8:1). They now use the colours of
+  Needs attention's words.
+
+### Dashboards and cards you set up yourself
+
+- The WatchFor dashboard's "Sections" keep their meaning. "Needs
+  attention" shows the block. Turning "Open incidents" off leaves the
+  incidents out of it. "Open incidents" without "Needs attention" shows a
+  block of the open incidents only. A dashboard made before 0.7.5 updates
+  by itself.
+- A dashboard you took control of keeps working. Its "Open incidents" card
+  hides itself while a "Needs attention" card on the page lists the
+  incidents. A row card with Needs attention and Home health shows them
+  one under the other.
+- `custom:watchfor-panel-card` with `part: attention` now lists the open
+  incidents too. Add `show_incidents: false` to leave them out.
+  `part: incidents` shows only the incidents, as before.
+- The Open incidents tile at the top shows Needs attention with only its
+  incidents.
+- The status card (`custom:watchfor-status-card`) and its `status_filter`
+  are unchanged.
+
 ## 0.7.4 — 2026-12-22
 
 ### Added

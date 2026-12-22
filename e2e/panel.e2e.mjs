@@ -83,7 +83,7 @@ const pg = await ctx.newPage();
 pg.on("pageerror", (e) => errors.push(e.message));
 // Every step leaves a screenshot of the page (e2e/.run/shots/NNN.png; its row in results.jsonl names it).
 screenshotEachStep((path) => pg.screenshot({ path, timeout: 10000 }));
-const card = (n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention + Home health, 3 monitors, 4 servers
+const card = (n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 Needs attention (0.7.5: with the incidents), 2 Home health, 3 monitors, 4 servers + certificates
 const openPanel = async () => {
   await pg.goto(`${BASE}/dashboard-watchfor/0`);
   await pg.locator("watchfor-panel-card").nth(4).waitFor({ timeout: 30000 });
@@ -108,9 +108,18 @@ await step("the WatchFor dashboard opens with its five cards", async () => {
   await openPanel();
   return { ok: (await pg.locator("watchfor-panel-card").count()) === 5, extra: await pg.locator("watchfor-panel-card").count() };
 });
-await step("the hero says what needs attention (the down monitor first)", async () => {
-  const h = await text(card(0).locator(".headline"));
-  return { ok: /Mail server/.test(h) || /problem/i.test(h), extra: h };
+// 0.7.5 (owner): "Needs attention" and Needs attention's own badge (its count and colour), never a name.
+await step("the hero says 'Needs attention' with the block's badge (the same count and colour), no names", async () => {
+  const hero = await card(0)
+    .locator(".headline")
+    .evaluate((h) => {
+      const c = h.querySelector(".count");
+      const words = [...h.childNodes].filter((n) => n.nodeType !== 8 && n !== c && !n.classList?.contains("visually-hidden")).map((n) => n.textContent).join("").replace(/\s+/g, " ").trim();
+      return { words, count: c?.textContent?.trim() ?? null, cls: c?.className ?? null };
+    });
+  const badge = card(1).locator("section.na-panel .na-ph .count");
+  const block = { count: (await badge.textContent())?.trim() ?? null, cls: await badge.getAttribute("class") };
+  return { ok: hero.words === "Needs attention" && !!hero.count && hero.count === block.count && hero.cls === block.cls, extra: JSON.stringify({ hero, block }) };
 });
 await step("…the same as the integration's status (a monitor down, an incident open)", async () => {
   const e = await status();
@@ -356,14 +365,14 @@ await step("Undo after the rename: 'Undone', the name before is stored back and 
 /* ------------------------------------------------------------------ */
 group("Ignore and Undo (Device health)");
 const LOW = "Hallway motion";
-const att = () => card(2).locator(".att-row", { hasText: "Device health" }).first();
-const devLine = () => att().locator(".dev-list li", { hasText: LOW }).first();
-await step(`Device health's row expands to its lines: the low battery "${LOW}"`, async () => {
+// 0.7.5: Needs attention has a row per Device health check; one low battery is its row (the device is the title).
+const att = () => card(1).locator("li.na-row", { hasText: LOW }).first();
+await step(`Needs attention: the low battery "${LOW}" is a row of its own, a problem (digest: no Acknowledge, no Resolve)`, async () => {
   await openPanel();
-  const hit = att().locator("button.att-hit").first();
-  if ((await hit.getAttribute("aria-expanded")) !== "true") await hit.click();
-  await pg.waitForTimeout(400);
-  return { ok: (await hit.getAttribute("aria-expanded")) === "true" && (await devLine().count()) === 1, extra: await text(att()) };
+  const shown = await until(async () => (await att().count()) === 1, { timeout: 60000, every: 1000 });
+  const said = shown ? await text(att()) : "";
+  const buttons = shown ? await att().locator(".na-acts").getByRole("button", { name: /^(Acknowledge|Resolve)$/ }).count() : -1;
+  return { ok: shown && /battery low/.test(said) && /Low batteries/.test(said) && buttons === 0 && !/Not acknowledged/.test(said), extra: said };
 });
 // The Undo line lasts 8 seconds (UNDO_MS): the stored change is checked inside that window, then Undo.
 // The options as stored, with empty lists and maps left out (an emptied {} means the same as no key).
@@ -374,14 +383,14 @@ let beforeIgnore = "";
 let ignoredOk = false;
 await step("Ignore → 'Until the battery is replaced': the line goes, with Undo; stored (snoozed_batteries)", async () => {
   beforeIgnore = optionsNow();
-  const line = devLine();
-  await line.hover();
-  await line.locator("watchfor-ignore button.ign").click();
+  // One device: Ignore is on the row (a line's when several).
+  const ign = att().locator("watchfor-ignore[look=row], watchfor-ignore[look=line]").first();
+  await ign.locator("button.ign").click();
   await pg.waitForTimeout(400);
-  const items = (await line.locator("watchfor-ignore [role=menuitem]").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
-  await line.locator("watchfor-ignore [role=menuitem]", { hasText: /replaced/i }).first().click();
+  const items = (await ign.locator("[role=menuitem]").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
+  await ign.locator("[role=menuitem]", { hasText: /replaced/i }).first().click();
   const stored = await until(() => /hallway_motion/.test(snoozedBatteries()), { timeout: 5000, every: 250 });
-  const ghost = att().locator(".dev-list li.ghost");
+  const ghost = att().locator(".na-lines li.ghost");
   ignoredOk = stored && (await ghost.count()) >= 1;
   return { ok: ignoredOk && (await ghost.getByRole("button", { name: "Undo" }).count()) >= 1, extra: `${items.join(" | ")} → ${snoozedBatteries()}` };
 });
@@ -390,7 +399,7 @@ await step("…the integration's Device health no longer lists it", async () => 
   return gone;
 });
 await step("Undo (within its 8 s): the options are exactly as before, Device health lists it again", async () => {
-  await att().locator(".dev-list li.ghost").getByRole("button", { name: "Undo" }).first().click({ timeout: 4000 });
+  await att().locator(".na-lines li.ghost").getByRole("button", { name: "Undo" }).first().click({ timeout: 4000 });
   const same = await until(() => optionsNow() === beforeIgnore, { timeout: 10000 });
   const back = await until(listed, { timeout: 15000 });
   return { ok: same && back, extra: `options same: ${same}, listed: ${back}` };
@@ -597,20 +606,36 @@ await step("…and back (Save) → stored as before", async () => {
 
 /* ------------------------------------------------------------------ */
 group("Incidents");
+// 0.7.5: the incidents are rows of Needs attention, their buttons on the row.
+const mailRow = () => card(1).locator("li.na-row.inc", { hasText: "Mail server" }).first();
+await step("Needs attention lists the open incident first, with its buttons (no 'Not acknowledged' anywhere)", async () => {
+  await openPanel();
+  const first = await text(card(1).locator("li.na-row").first());
+  const shown = await cardText(card(1));
+  const acts = (await mailRow().locator(".na-acts").getByRole("button").allTextContents()).map((x) => x.replace(/\s+/g, " ").trim());
+  return { ok: /Mail server/.test(first) && /INCIDENT · CRITICAL|Incident · Critical/i.test(first) && acts.includes("Acknowledge") && acts.includes("Resolve") && !/Not acknowledged/.test(shown), extra: `${first} | ${acts.join(", ")}` };
+});
 await step("Acknowledge on the open incident → WatchFor is told (POST /incidents/{id}/acknowledge)", async () => {
   await openPanel();
   const since = (await mockRequests()).next;
-  await card(1).getByRole("button", { name: "Acknowledge" }).first().click();
+  await mailRow().getByRole("button", { name: "Acknowledge" }).first().click();
   await pg.waitForTimeout(2500);
   const asked = (await mockRequests(since)).requests.filter((r) => r.method === "POST" && /\/incidents\/\d+\/acknowledge$/.test(r.path));
   return { ok: asked.length === 1, extra: JSON.stringify(asked.map((r) => r.path)) };
 });
-await step("…the row says someone's on it (after the next refresh)", async () => {
+await step("…the row says someone's on it (after the next refresh): '✓ Acknowledged', calm, after the ones nobody acknowledged", async () => {
   const ok = await until(async () => (await status())?.incidents?.some((i) => i.id === 4242 && i.acknowledged), { timeout: 60000, every: 2000 });
   await openPanel();
-  // 0.7.3: the hero names nothing (a word and a count); the Open incidents card says it, once.
-  const shown = await cardText(card(1));
-  return { ok: ok && /1 open incident · acknowledged/.test(shown) && /Mail server/.test(shown) && (await card(1).getByRole("button", { name: "Acknowledge" }).count()) === 0, extra: shown.slice(0, 200) };
+  const row = card(1).locator("li.na-row.acked", { hasText: "Mail server" });
+  const done = (await row.count()) === 1 ? await text(row.locator(".na-acts .done")) : "";
+  const head = await text(card(1).locator(".na-ph .ph-x, .ph .ph-x").first()).catch(() => "");
+  const order = await card(1).locator("li.na-row").evaluateAll((rows) => rows.map((r) => r.className));
+  const firstAcked = order.findIndex((c) => /\backed\b/.test(c));
+  const lastUnacked = order.reduce((n, c, i) => (/\binc\b/.test(c) && !/\backed\b/.test(c) ? i : n), -1);
+  return {
+    ok: ok && /Acknowledged/.test(done) && (await row.getByRole("button", { name: "Acknowledge" }).count()) === 0 && /acknowledged/.test(head) && (lastUnacked < firstAcked || lastUnacked === -1),
+    extra: `'${done}' · '${head}' · ${order.join(" / ")}`,
+  };
 });
 
 /* ------------------------------------------------------------------ */

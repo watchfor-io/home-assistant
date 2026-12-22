@@ -5,6 +5,7 @@
 import { chromium } from "@playwright/test";
 import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
+import { heroVsBlock } from "./hero-075.mjs";
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -22,7 +23,7 @@ const open = async (q, viewport = { width: 1440, height: 1000 }) => {
   await pg.waitForTimeout(700);
   return pg;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 needs attention (0.7.5: incidents in it), 2 Home health
 const text = async (loc) => ((await loc.first().textContent()) ?? "").replace(/\s+/g, " ").trim();
 const tileLine = (pg, id) => text(card(pg, 2).locator(`.wtile[data-watch="${id}"] .ws`));
 
@@ -267,7 +268,7 @@ for (const lang of Object.keys(LANGS)) {
       return { out, seen };
     }, CUT);
     const dh = await tileLine(pg, "device_health");
-    const line = variant === "restart-back" ? dh === LANGS[lang].devices : (await card(pg, 2).locator(".att-checking").count()) === 1;
+    const line = variant === "restart-back" ? dh === LANGS[lang].devices : (await card(pg, 1).locator(".att-checking").count()) === 1;
     check(`fits: ${variant} ${lang}/${width} (${found.seen} lines; Device health: ${dh})`, !found.out.length && found.seen > 0 && line, found.out.slice(0, 3).join("; "));
     await pg.close();
   }
@@ -321,13 +322,15 @@ for (const [lang, want] of Object.entries(EMPTY)) {
   const tile = card(pg, 2).locator(`button.wtile[data-watch="${statusId("freezer")}"]`);
   const tileText = await text(tile);
   check("nan: the Freezer tile is the alarm: '-2 °C when last seen · no reading since …' (never 'offline')", NO_READING.test(tileText) && !/offline/i.test(tileText), tileText);
-  const row = card(pg, 2).locator(".att-row", { hasText: "Freezer" }).first();
+  const row = card(pg, 1).locator("li.na-row", { hasText: "Freezer" }).first();
   const rowText = await text(row);
   check("…Needs attention: the same words", NO_READING.test(rowText) && !/offline/i.test(rowText), rowText);
   const sublines = card(pg, 0).locator(".subline");
   const hero = `${await text(card(pg, 0).locator(".headline"))} | ${(await sublines.count()) ? await text(sublines) : ""}`;
-  // 0.7.3 (owner, variant A1): the alarm counted, never named (its words are on its row, above).
-  check("…the hero: '1 problem', no names", hero.replace(/^[^:]+: /, "") === "1 problem | ", hero);
+  // 0.7.5 (owner): the alarm counted ("Needs attention" with the block's red badge), never named (its words are on
+  // its row, above).
+  const hv = await heroVsBlock(pg);
+  check("…the hero: 'Needs attention' with the block's red badge, no names, nothing under it", hv.same && hv.tone === "error" && hero.endsWith(" | "), `${hero} | ${hv.text}`);
   await tile.click();
   await pg.waitForTimeout(400);
   const dlg = await text(card(pg, 2).locator("watchfor-detail dialog"));
@@ -354,31 +357,32 @@ for (const [lang, want] of Object.entries(EMPTY)) {
 // "Online: Zigbee2MQTT Bridge" beside the amber dot.
 {
   const pg = await open("variant=zigbee-back");
-  const row = card(pg, 2).locator(".att-row", { hasText: "Zigbee coordinator" }).first();
+  // 0.7.5: the words follow the watch's name in one line ("Zigbee coordinator — back online — closing the incident").
+  const row = card(pg, 1).locator("li.na-row", { hasText: "Zigbee coordinator" }).first();
   const rowText = await text(row);
-  check("coordinator back: Needs attention says 'Back online — closing the incident' (amber)", ((await row.getAttribute("class")) ?? "").includes("tone-warning") && rowText.includes("Back online — closing the incident") && !/Online: Zigbee2MQTT/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
+  check("coordinator back: Needs attention says 'back online — closing the incident' (amber)", ((await row.getAttribute("class")) ?? "").includes("tone-warning") && /Back online — closing the incident/i.test(rowText) && !/Online: Zigbee2MQTT/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
   const tile = card(pg, 2).locator('button.wtile[data-watch="zigbee"]');
   const tileText = await text(tile);
   check("…its tile the same, amber", ((await tile.getAttribute("class")) ?? "").includes("tone-warning") && tileText.includes("Back online — closing the incident"), `${await tile.getAttribute("class")} | ${tileText}`);
   await pg.close();
   const lt = await open("variant=zigbee-back&lang=lt");
-  const ltRow = await text(card(lt, 2).locator(".att-row", { hasText: "Zigbee" }).first());
-  check("…lt: 'Vėl veikia — incidentas uždaromas'", ltRow.includes("Vėl veikia — incidentas uždaromas"), ltRow);
+  const ltRow = await text(card(lt, 1).locator("li.na-row", { hasText: "Zigbee" }).first());
+  check("…lt: 'vėl veikia — incidentas uždaromas'", ltRow.toLocaleLowerCase("lt").includes("vėl veikia — incidentas uždaromas"), ltRow);
   await lt.close();
 }
 
 // Any other watch OK again, its incident still open: "OK again — closing the incident" (amber).
 {
   const pg = await open("variant=ok-closing");
-  const row = card(pg, 2).locator(".att-row", { hasText: "Water leak" }).first();
+  const row = card(pg, 1).locator("li.na-row", { hasText: "Water leak" }).first();
   const rowText = await text(row);
   check("OK again: Needs attention says 'OK again — closing the incident' (amber), never '1 watched, all OK'", ((await row.getAttribute("class")) ?? "").includes("tone-warning") && rowText.includes("OK again — closing the incident") && !/all OK/.test(rowText), `${await row.getAttribute("class")} | ${rowText}`);
   const tile = card(pg, 2).locator(`button.wtile[data-watch="${statusId("water")}"]`);
   check("…its tile the same", (await text(tile)).includes("OK again — closing the incident"), await text(tile));
   await pg.close();
   const lt = await open("variant=ok-closing&lang=lt");
-  const ltRow = await text(card(lt, 2).locator(".att-row").first());
-  check("…lt: 'Vėl gerai — incidentas uždaromas'", ltRow.includes("Vėl gerai — incidentas uždaromas"), ltRow);
+  const ltRow = await text(card(lt, 1).locator("li.na-row").first());
+  check("…lt: 'vėl gerai — incidentas uždaromas'", ltRow.toLocaleLowerCase("lt").includes("vėl gerai — incidentas uždaromas"), ltRow);
   await lt.close();
 }
 
@@ -426,18 +430,15 @@ for (const [lang, want] of Object.entries(HELD_INC)) {
   const pg = await open(`variant=restart-inc&lang=${lang}`);
   const dh = await tileLine(pg, "device_health");
   check(`${lang}: held, its incident open: the tile's words`, dh === want.words, dh);
-  const att = card(pg, 2).locator(".att-row").filter({ has: pg.locator(".att-name", { hasText: want.name }) });
-  const sum = att.locator(".att-sum");
-  const attWords = (await att.count()) ? await text(sum) : "(no row)";
-  const grey = (await att.count()) ? await sum.first().evaluate((el) => el.classList.contains("pend")) : false;
-  check(`${lang}: …Needs attention says the tile's words (grey), never the integration's sentence`, attWords === dh && grey, attWords);
-  const inc = card(pg, 1).locator(".inc-row").filter({ has: pg.locator(".inc-title", { hasText: "Low batteries" }) });
+  // 0.7.5: one row, the incident's (Device health's "Low batteries" check), with the hold as its grey line.
+  const inc = card(pg, 1).locator("li.na-row.inc").filter({ has: pg.locator(".na-src", { hasText: want.name }) });
   const found = (await inc.count()) === 1;
-  const why = found ? await text(inc.locator(".inc-why")) : "";
-  const hold = found && (await inc.locator(".inc-hold").count()) ? await text(inc.locator(".inc-hold")) : "";
-  check(`${lang}: …the incident keeps its own text ("Low batteries", its reason)`, found && why === "Low batteries (1): Mi 10 12 %", why || "(no row)");
-  check(`${lang}: …and the hold is its own grey line in the tile's words`, hold === dh, hold || "(none)");
-  const holdGrey = found && hold ? await inc.locator(".inc-hold").first().evaluate((el) => getComputedStyle(el).color === getComputedStyle(el.parentElement.querySelector(".inc-src")).color) : false;
+  const title = found ? await text(inc.locator(".na-title")) : "";
+  const hold = found && (await inc.locator(".na-held").count()) ? await text(inc.locator(".na-held")) : "";
+  check(`${lang}: …Needs attention says the tile's words on its row (grey), never the integration's sentence`, hold === dh, hold || "(none)");
+  // Held: nothing judged yet, so never "OK again — closing the incident" (the batteries aren't known to be fine).
+  check(`${lang}: …the incident keeps its own words (its check, never 'OK again' while held)`, found && /^(Low batteries|Senkančios baterijos|Schwache Batterien|Mi 10)/.test(title) && !/OK again|vėl gerai|wieder OK/i.test(title), title || "(no row)");
+  const holdGrey = found && hold ? await inc.locator(".na-held").first().evaluate((el) => getComputedStyle(el).color === getComputedStyle(el.closest(".na-text").querySelector(".na-src")).color) : false;
   check(`${lang}: …grey as the row's source line`, holdGrey);
   const all = await pg.evaluate(() => [...document.querySelectorAll("watchfor-panel-card")].map((c) => c.shadowRoot?.textContent ?? "").join(" "));
   check(`${lang}: …the integration's sentence is nowhere on the panel`, !/Devices back:|just restarted/.test(all), (all.match(/.{0,40}(Devices back:|just restarted).{0,40}/) ?? [""])[0]);

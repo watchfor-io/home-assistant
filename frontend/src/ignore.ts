@@ -192,6 +192,11 @@ export interface Ghost {
   leaving: boolean;
   /** Where the line was, so it stays in place after the item leaves the report. */
   index: number;
+  /**
+   * 0.7.5: the Needs attention row it was ignored on, when the watch has several (one of Device health's checks:
+   * "devices_offline", "batteries_low"), so it stays on that row after the line leaves the report.
+   */
+  group?: string;
 }
 
 /** The lines with the ghosts of those that left, each where it was. */
@@ -287,13 +292,14 @@ export async function applyIgnore(
   choice: IgnoreChoice,
   t: Strings,
   index = 0,
+  group = "",
 ): Promise<boolean> {
   // The line may be gone by the time an error comes back (a host that shows the result at once re-renders it): the
   // error is still said, from where the line was.
   const root = node.getRootNode();
   try {
     const r = await setSettings(hass, entryId, choice.changes);
-    addGhost({ watchKey, line: lineKey(x), entryId, text: choice.done, undo: r.undo ?? null, index });
+    addGhost({ watchKey, line: lineKey(x), entryId, text: choice.done, undo: r.undo ?? null, index, ...(group ? { group } : {}) });
     return true;
   } catch (err) {
     toast(node.isConnected ? node : root, t.actionFailed(err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err)));
@@ -339,6 +345,9 @@ export class WatchforIgnore extends LitElement {
     caption: { attribute: false },
     choices: { attribute: false },
     more: { type: Boolean },
+    look: { type: String, reflect: true },
+    group: { attribute: false },
+    links: { attribute: false },
     _busy: { state: true },
     open: { type: Boolean, reflect: true },
   };
@@ -357,6 +366,15 @@ export class WatchforIgnore extends LitElement {
   declare choices: IgnoreChoice[] | undefined;
   /** 0.7.4: a "⋯" button (More actions), not "Ignore". */
   declare more: boolean;
+  /**
+   * 0.7.5, Needs attention: "Ignore ▾" in words at every width, as a text button on its row ("row") or a small
+   * outlined one on a device's line ("line"); "" keeps the eye icon with its word from 700 px.
+   */
+  declare look: "" | "row" | "line";
+  /** 0.7.5: the Needs attention row the line is on (see Ghost.group). */
+  declare group: string;
+  /** 0.7.5: links at the top of a ⋯ menu ("Open in WatchFor" on a phone), before the Ignore choices. */
+  declare links: { label: string; href: string }[] | undefined;
   declare _busy: boolean;
   declare open: boolean;
 
@@ -369,6 +387,8 @@ export class WatchforIgnore extends LitElement {
     this._busy = false;
     this.open = false;
     this.more = false;
+    this.look = "";
+    this.group = "";
   }
 
   private get _choices(): IgnoreChoice[] {
@@ -421,7 +441,7 @@ export class WatchforIgnore extends LitElement {
     if (!this.hass || !this.item || !this.t || this._busy) return;
     this._busy = true;
     this._menu()?.hidePopover?.();
-    const done = applyIgnore(this, this.hass, this.entryId, this.watchKey, this.item, c, this.t, this.index);
+    const done = applyIgnore(this, this.hass, this.entryId, this.watchKey, this.item, c, this.t, this.index, this.group);
     this.dispatchEvent(
       new CustomEvent<IgnoreApplyDetail>(IGNORE_APPLY_EVENT, { bubbles: true, detail: { entryId: this.entryId, watchKey: this.watchKey, item: this.item, choice: c, done } }),
     );
@@ -434,14 +454,28 @@ export class WatchforIgnore extends LitElement {
 
   protected override render(): TemplateResult | typeof nothing {
     const t = this.t;
-    const choices = this._choices;
-    if (!t || !this.item || !choices.length) return nothing;
+    const choices = this.item ? this._choices : [];
+    const links = this.more ? (this.links ?? []) : [];
+    if (!t || (!choices.length && !links.length)) return nothing;
     const what = this.more ? t.moreActions : t.ignore;
-    return html`<button class="ign ${this.more ? "more" : ""}" type="button" ?disabled=${this._busy} title=${this.more ? t.moreActions : t.ignoreTitle} aria-label=${`${what}${t.colon}${this.item.name}`}
+    const name = this.item?.name ?? "";
+    const label = name ? `${what}${t.colon}${name}` : what;
+    const face = this.more
+      ? icon(ICONS.more)
+      : this.look
+        ? html`<span class="lbl on">${t.ignore}</span>${icon(ICONS.menuDown, "icon caret")}`
+        : html`${icon(ICONS.hide)}<span class="lbl">${t.ignore}</span>`;
+    return html`<button class="ign ${this.more ? "more" : ""}" type="button" ?disabled=${this._busy} title=${this.more ? t.moreActions : t.ignoreTitle} aria-label=${label}
         aria-haspopup="menu" aria-expanded=${this.open ? "true" : "false"} @click=${this._toggle}>
-        ${this.more ? icon(ICONS.more) : html`${icon(ICONS.hide)}<span class="lbl">${t.ignore}</span>`}
+        ${face}
       </button>
-      <div class="menu" popover="auto" role="menu" aria-label=${`${this.caption || what}${t.colon}${this.item.name}`} @toggle=${this._toggled} @keydown=${this._keys}>
+      <div class="menu" popover="auto" role="menu" aria-label=${this.caption && name ? `${this.caption}${t.colon}${name}` : label} @toggle=${this._toggled} @keydown=${this._keys}>
+        ${links.map(
+          (l) => html`<a role="menuitem" class="mi link" href=${l.href} target="_blank" rel="noopener noreferrer" @click=${() => this._menu()?.hidePopover?.()}>
+            <span class="mt">${icon(ICONS.open, "icon mo")}${l.label}</span>
+          </a>`,
+        )}
+        ${links.length && choices.length ? html`<div class="mcap sep" aria-hidden="true">${name ? `${t.ignore}${t.colon}${name}` : t.ignore}</div>` : nothing}
         ${this.caption ? html`<div class="mcap" aria-hidden="true">${this.caption}</div>` : nothing}
         ${choices.map(
           (c) => html`<button type="button" role="menuitem" class="mi" data-choice=${c.id} @click=${() => void this._choose(c)}>
@@ -501,6 +535,54 @@ export class WatchforIgnore extends LitElement {
         .lbl {
           display: inline;
         }
+      }
+      /* 0.7.5, Needs attention: "Ignore ▾" in words at every width, in the primary colour. */
+      .lbl.on {
+        display: inline;
+      }
+      :host([look="row"]) button.ign,
+      :host([look="line"]) button.ign {
+        gap: 2px;
+        color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+        font-weight: var(--wf-fw-medium);
+      }
+      :host([look="row"]) button.ign {
+        min-height: 36px;
+        padding: 0 8px 0 14px;
+        font-size: var(--wf-fs-m);
+      }
+      /* 32 px (44 with the ::before's reach): a finger's target on a phone's line. */
+      :host([look="line"]) button.ign {
+        min-height: 32px;
+        padding: 0 4px 0 12px;
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wf-primary) 55%, transparent);
+      }
+      :host([look="row"]) button.ign:hover,
+      :host([look="line"]) button.ign:hover,
+      :host([look="row"][open]) button.ign,
+      :host([look="line"][open]) button.ign {
+        background: color-mix(in srgb, var(--wf-primary) 10%, transparent);
+        color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+      }
+      button.ign .caret {
+        width: 18px;
+        height: 18px;
+      }
+      a.mi {
+        text-decoration: none;
+        box-sizing: border-box;
+      }
+      .mi .mo {
+        width: 18px;
+        height: 18px;
+        margin-inline-end: 8px;
+        vertical-align: -4px;
+        color: color-mix(in srgb, var(--wf-primary) 72%, var(--wf-text));
+      }
+      .mcap.sep {
+        margin-top: 4px;
+        padding-top: 8px;
+        border-top: 1px solid var(--wf-divider);
       }
       .menu {
         position: fixed;

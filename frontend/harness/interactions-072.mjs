@@ -7,6 +7,7 @@
 // 1440/1280/768/390: nothing cut off, nothing sticking out.
 import { chromium } from "@playwright/test";
 import { serve } from "./serve.mjs";
+import { heroVsBlock } from "./hero-075.mjs";
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -24,7 +25,7 @@ const open = async (q, viewport = { width: 1440, height: 1000 }) => {
   await pg.waitForTimeout(700);
   return pg;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 Needs attention (0.7.5: with the incidents), 2 Home health
 const text = async (loc) => ((await loc.textContent()) ?? "").replace(/\s+/g, " ").trim();
 // ?zh072=1's garage bridge: when it went, as the card says it (its date too when that isn't today).
 const garageWent = (pg, lang, h12) =>
@@ -40,7 +41,9 @@ const garageWent = (pg, lang, h12) =>
     [lang, h12],
   );
 const sent = (pg) => pg.evaluate(() => ([...window.__wf.hassCache.values()][0].state.settings ?? []).filter((m) => m.type === "watchfor/settings/set").map((m) => m.changes));
-const sysRow = (pg) => card(pg, 2).locator(".att-row", { hasText: /System health|Sistemos būklė|Systemzustand/ }).first();
+const sysRow = (pg) => card(pg, 1).locator("li.na-row", { hasText: /System health|Sistemos būklė|Systemzustand/ }).first();
+// 0.7.5: an incident's reason (what happened, with its time) on its row: wherever the row says it.
+const whyOf = (row) => row.locator(".na-text span").filter({ hasText: /\((since|nuo) [^)]*\)$/u }).last();
 const openDialog = async (pg) => {
   await card(pg, 2).locator('button.wtile[data-watch="system_health"]').click();
   await pg.waitForTimeout(400);
@@ -58,14 +61,15 @@ const deepActive = (pg) =>
   const pg = await open("sys072=1");
   const head = await text(card(pg, 0).locator(".headline"));
   // 0.7.3 (owner, variant A1): the hero a status, no names; the words are on the tile and in Needs attention.
-  check("the headline: 'Degraded', no names", head.endsWith("Degraded") && !/System health|error spikes/.test(head), head);
+  const hv = await heroVsBlock(pg);
+  check("the headline: 'Needs attention' with the block's amber badge (0.7.5), no names", hv.same && hv.tone === "warning" && !/System health|error spikes/.test(head), hv.text);
   const tile = await text(card(pg, 2).locator('button.wtile[data-watch="system_health"] .ws'));
   check("System health's tile: 2 error spikes · 2 apps stopped (never '4 problems')", tile === "2 error spikes · 2 apps stopped", tile);
   const kpi = await text(card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" }).locator(".k-sub"));
   // 0.7.3 (owner, variant A1): the tile counts, never names.
   check("the Home health tile counts: '8 watches', no names", kpi === "8 watches", kpi);
   const att = sysRow(pg);
-  check("Needs attention: the same words", (await text(att.locator(".att-sum"))) === "2 error spikes · 2 apps stopped", await text(att.locator(".att-sum")));
+  check("Needs attention: the same words", (await text(att.locator(".na-status"))) === "2 error spikes · 2 apps stopped", await text(att.locator(".na-title")));
   const list = att.locator(".dev-list li.said");
   check("…four rows, each what and what to do under its name", (await list.count()) === 4, String(await list.count()));
   const first = await text(list.first());
@@ -150,7 +154,7 @@ const deepActive = (pg) =>
   await pg.waitForTimeout(800);
   const ghost = sysRow(pg).locator(".dev-list li.ghost");
   check("…'— not counted any more', with Undo", (await text(ghost.locator(".ghost-t"))) === "Grandma's location tracker — not counted any more" && (await ghost.getByRole("button", { name: "Undo" }).count()) === 1, await text(ghost));
-  check("…the summary counts one app now", (await text(sysRow(pg).locator(".att-sum"))) === "2 error spikes · 1 app stopped", await text(sysRow(pg).locator(".att-sum")));
+  check("…the summary counts one app now", (await text(sysRow(pg).locator(".na-status"))) === "2 error spikes · 1 app stopped", await text(sysRow(pg).locator(".na-title")));
   // Open app here too (admins), inside Home Assistant.
   const link = sysRow(pg).getByRole("link", { name: "Open app: Mosquitto broker" });
   check("…Open app beside the app in the list", (await link.getAttribute("href")) === "/config/app/core_mosquitto/info");
@@ -190,8 +194,8 @@ const deepActive = (pg) =>
 
 // ---------------------------------------------------------------- Lithuanian and German
 for (const [lang, head, first, app] of [
-  ["lt", "Veikia su trikdžiais", "Tuya 312 klaidų per paskutinę valandą Paprastai apie 4 – patikrinkite žurnalą", "Mosquitto broker Sustabdyta Ji turėtų pasileisti kartu su sistema – paleiskite ją skiltyje Nustatymai › Programėlės"],
-  ["de", "Eingeschränkt", "Tuya 312 Fehler in der letzten Stunde Sonst etwa 4 – prüfe die Protokolle", "Mosquitto broker Gestoppt Sollte beim Systemstart starten – starte sie unter Einstellungen › Apps"],
+  ["lt", "Reikia dėmesio 1", "Tuya 312 klaidų per paskutinę valandą Paprastai apie 4 – patikrinkite žurnalą", "Mosquitto broker Sustabdyta Ji turėtų pasileisti kartu su sistema – paleiskite ją skiltyje Nustatymai › Programėlės"],
+  ["de", "Zu beachten 1", "Tuya 312 Fehler in der letzten Stunde Sonst etwa 4 – prüfe die Protokolle", "Mosquitto broker Gestoppt Sollte beim Systemstart starten – starte sie unter Einstellungen › Apps"],
 ]) {
   const pg = await open(`sys072=1&lang=${lang}`);
   const h = await text(card(pg, 0).locator(".headline"));
@@ -251,42 +255,43 @@ for (const lang of ["en", "lt", "de"]) {
 // ---------------------------------------------------------------- QA: a Zigbee bridge away, and an incident's time
 {
   const pg = await open("zh072=1");
-  const row = card(pg, 2).locator(".att-row", { hasText: "Device health" }).first();
+  const row = card(pg, 1).locator("li.na-row.prob", { hasText: "Device health" }).first();
   const line = "Zigbee2MQTT Bridge offline: 5 devices not checked";
-  check("Needs attention: Device health's row says its verdict is held, muted, under its summary", (await text(row.locator(".att-held"))) === line, await text(row.locator(".att-held")));
+  check("Needs attention: Device health's row says its verdict is held, muted, under its words", (await text(row.locator(".na-held"))) === line, await text(row.locator(".na-held")));
   const colors = await row.evaluate((el) => {
-    const held = el.querySelector(".att-held");
-    const sum = el.querySelector(".att-sum");
-    return held && sum ? [getComputedStyle(held).color, getComputedStyle(sum).color, held.getBoundingClientRect().top >= sum.getBoundingClientRect().bottom - 1] : null;
+    const held = el.querySelector(".na-held");
+    const title = el.querySelector(".na-title");
+    return held && title ? [getComputedStyle(held).color, getComputedStyle(title).color, held.getBoundingClientRect().top >= title.getBoundingClientRect().bottom - 1] : null;
   });
-  check("…muted (not the summary's colour), on its own line below it", !!colors && colors[0] !== colors[1] && colors[2] === true, JSON.stringify(colors));
-  await row.locator("button.icon-btn").first().click();
+  check("…muted (not the title's colour), on its own line below it", !!colors && colors[0] !== colors[1] && colors[2] === true, JSON.stringify(colors));
+  await row.locator("button.na-hit").first().click();
   await pg.waitForTimeout(400);
-  const dlg = card(pg, 2).locator("watchfor-detail");
+  const dlg = card(pg, 1).locator("watchfor-detail");
   check("its dialog says it too", (await text(dlg.locator(".note.zigbee-held"))) === line, await text(dlg.locator(".note.zigbee-held")));
   await pg.keyboard.press("Escape");
   await pg.waitForTimeout(300);
-  const other = card(pg, 2).locator(".att-row", { hasText: "System health" });
-  check("…no other row says it", (await other.locator(".att-held").count()) === 0);
+  check("…no other row says it", (await card(pg, 1).locator("li.na-row .na-held").count()) === 1);
   // An incident WatchFor keeps with the integration's 24-hour time: as stored on a 24-hour profile (dated when it
   // isn't today, QA final), …
-  const inc = card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first();
+  const inc = card(pg, 1).locator("li.na-row.inc", { hasText: "Garage bridge" }).first();
   const went = await garageWent(pg, "en", false);
-  check(`24-hour profile: the incident's reason as it came ('since ${went}')`, (await text(inc.locator(".inc-why"))) === `Garage bridge offline (since ${went})`, await text(inc.locator(".inc-why")));
+  const why = whyOf(inc);
+  const whyText = async () => ((await why.count()) ? await text(why) : `(no reason on the row: ${await text(inc.locator(".na-text"))})`);
+  check(`24-hour profile: the incident's reason on its row ('offline (since ${went})')`, (await whyText()).endsWith(`offline (since ${went})`), await whyText());
   // … and in the user's 12-hour format once the profile says so.
   await pg.evaluate(() => window.__hassChanged({ locale: { language: "en", number_format: "language", time_format: "12" } }));
   await pg.waitForTimeout(500);
-  const twelve = await text(inc.locator(".inc-why"));
+  const twelve = await whyText();
   const went12 = await garageWent(pg, "en", true);
-  check(`12-hour profile: 'since ${went12}'`, twelve === `Garage bridge offline (since ${went12})`, twelve);
+  check(`12-hour profile: 'since ${went12}'`, twelve.endsWith(`offline (since ${went12})`), twelve);
   // 0.7.2 QA: the time and its AM/PM never part where the line wraps (a no-break space), at any width.
   // Read in the page: Playwright's textContent() hands a no-break space back as a plain one.
-  const raw = await inc.locator(".inc-why").evaluate((el) => el.textContent ?? "");
+  const raw = (await why.count()) ? await why.evaluate((el) => el.textContent ?? "") : "";
   check("…the time and its AM/PM joined by a no-break space", /\d\u00a0[AP]M\)$/u.test(raw), JSON.stringify(raw));
   for (const width of [390, 320]) {
     await pg.setViewportSize({ width, height: 1000 });
     await pg.waitForTimeout(300);
-    const oneLine = await inc.locator(".inc-why").evaluate((el) => {
+    const oneLine = !(await why.count()) ? false : await why.evaluate((el) => {
       const node = [...el.childNodes].find((n) => n.nodeType === 3 && /\d\u00a0[AP]M/u.test(n.textContent));
       if (!node) return false;
       const m = /\d{1,2}:\d\d\u00a0[AP]M/u.exec(node.textContent);
@@ -315,9 +320,12 @@ for (const lang of ["en", "lt", "de"]) {
     if (day(at) !== day(new Date())) Object.assign(opts, { month: "short", day: "numeric" });
     return { text: `Garage bridge offline (since ${new Intl.DateTimeFormat("en", opts).format(at)})`, future: at.getTime() > Date.now() };
   });
-  const inc = card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first();
-  const why = await text(inc.locator(".inc-why"));
-  check("Open incidents: the time on the day it was written, in the browser's zone", why === expected.text.replace(/\s+/gu, " ") && !expected.future, `${why} | expected ${expected.text}`);
+  const inc = card(pg, 1).locator("li.na-row.inc", { hasText: "Garage bridge" }).first();
+  const whyEl = whyOf(inc);
+  const whyNow = async () => ((await whyEl.count()) ? await text(whyEl) : `(no reason on the row: ${await text(inc.locator(".na-text"))})`);
+  const why = await whyNow();
+  const tail = (x) => x.replace(/\s+/gu, " ").replace(/^Garage bridge /u, "");
+  check("Needs attention: the incident's time on the day it was written, in the browser's zone", why.endsWith(tail(expected.text)) && !expected.future, `${why} | expected ${expected.text}`);
   // 0.7.3 (owner, variant A1): nothing under the hero any more (the incident's words are on its row, above).
   check("…and nothing under the hero", (await card(pg, 0).locator(".subline").count()) === 0);
   // QA final: never a second "since" on the row. 0.7.4 (owner, item 4 B): how long it has been open, as the watch's
@@ -339,8 +347,8 @@ for (const lang of ["en", "lt", "de"]) {
     if (dated) Object.assign(opts, { month: "short", day: "numeric" });
     return { text: `Garage bridge offline (since ${new Intl.DateTimeFormat("en", opts).format(at)})`, dated };
   }, server);
-  const whyThere = await text(inc.locator(".inc-why"));
-  check(`'server' profile: the time in Home Assistant's zone${there.dated ? ", with its day" : ""}`, whyThere === there.text.replace(/\s+/gu, " "), `${whyThere} | expected ${there.text}`);
+  const whyThere = await whyNow();
+  check(`'server' profile: the time in Home Assistant's zone${there.dated ? ", with its day" : ""}`, whyThere.endsWith(tail(there.text)), `${whyThere} | expected ${there.text}`);
   await pg.close();
 }
 // 0.7.2 QA: a watch otherwise fine while some of it is held: never a green "OK ✓". The Zigbee watch reports the bridge
@@ -390,7 +398,7 @@ for (const [q, want] of [["zh072=alone", "grace"], ["zh072=alone-held", "grace"]
   check(`${q}: Home health never 'All OK'`, kpiValue !== "All OK", kpiValue);
   if (want === "grace") {
     check(`${q}: Device health 'Checking Zigbee2MQTT Bridge — offline, waiting …', grey, never 'Not checked'`, /^Checking Zigbee2MQTT Bridge — offline, waiting \d+ min$/u.test(ws) && tileTone === "neutral", `${ws} · ${tileTone}`);
-    const att = card(pg, 2).locator(".att-checking");
+    const att = card(pg, 1).locator(".att-checking");
     const said = await att.evaluate((el) => ({ et: el.querySelector(".et")?.textContent?.trim() ?? "", eb: el.querySelectorAll(".eb").length, text: el.textContent ?? "" })).catch(() => null);
     check(
       `${q}: Needs attention says it once ('Checking Zigbee2MQTT Bridge — offline, waiting …', no 'Checking' over it)`,
@@ -399,7 +407,8 @@ for (const [q, want] of [["zh072=alone", "grace"], ["zh072=alone-held", "grace"]
     );
   } else {
     check(`${q}: Device health reports the bridge, amber`, /Zigbee2MQTT Bridge/u.test(ws) && tileTone === "warning", `${ws} · ${tileTone}`);
-    check(`${q}: …and the hero says 'Degraded', no names (0.7.3)`, /Degraded$/u.test(head) && !/Device health|Zigbee2MQTT Bridge/u.test(head), head);
+    const hv = await heroVsBlock(pg);
+    check(`${q}: …and the hero says 'Needs attention' with the block's amber badge, no names (0.7.5)`, hv.same && hv.tone === "warning" && !/Device health|Zigbee2MQTT Bridge/u.test(head), hv.text);
   }
   await pg.close();
 }
@@ -465,18 +474,20 @@ for (const [variant, cause] of [["cantcheck-cause", true], ["cantcheck", false]]
 }
 {
   const pg = await open("zh072=1&lang=lt");
-  const row = card(pg, 2).locator(".att-row", { hasText: /Prietaisų būklė|Device health/ }).first();
-  const held = await text(row.locator(".att-held"));
+  const row = card(pg, 1).locator("li.na-row.prob", { hasText: /Prietaisų būklė|Device health/ }).first();
+  const held = await text(row.locator(".na-held"));
   check("LT: the held line in Lithuanian", held === "Zigbee2MQTT Bridge – nėra ryšio: 5 prietaisai netikrinami", held);
-  const inc = await text(card(pg, 1).locator(".inc-row", { hasText: "Garage bridge" }).first().locator(".inc-why"));
+  const incRow = card(pg, 1).locator("li.na-row.inc", { hasText: "Garage bridge" }).first();
+  const incWhy = whyOf(incRow);
+  const inc = (await incWhy.count()) ? await text(incWhy) : `(no reason on the row: ${await text(incRow.locator(".na-text"))})`;
   const wentLt = await garageWent(pg, "lt", false);
-  check(`LT, 24 hours: 'nuo ${wentLt}' stays`, inc === `Garage bridge – nėra ryšio (nuo ${wentLt})`, inc);
+  check(`LT, 24 hours: 'nuo ${wentLt}' stays`, inc.endsWith(`nėra ryšio (nuo ${wentLt})`), inc);
   for (const width of [1280, 390]) {
     await pg.setViewportSize({ width, height: 1000 });
     await pg.waitForTimeout(300);
     const fit = await row.evaluate((el) => {
       const r = el.getBoundingClientRect();
-      const h = el.querySelector(".att-held")?.getBoundingClientRect();
+      const h = el.querySelector(".na-held")?.getBoundingClientRect();
       return h ? h.right <= r.right + 1 && h.left >= r.left - 1 && h.width > 0 : false;
     });
     check(`LT/${width}: the held line fits its row`, fit);

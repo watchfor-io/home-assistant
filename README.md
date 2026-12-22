@@ -12,7 +12,7 @@ leave your home.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-dark.png">
-  <img alt="The WatchFor dashboard in Home Assistant (demo data): a red status pulse with the headline '1 problem', key-number tiles, an open incident with Acknowledge and Resolve, Needs attention with a down game server and a low battery, Home health watches and every monitor grouped by type" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
+  <img alt="The WatchFor dashboard in Home Assistant (demo data): a red status pulse with the headline 'Needs attention 2', key-number tiles, Needs attention with the down game server's open incident (Acknowledge, Resolve, Open in WatchFor) and a low battery with Ignore, Home health watches under it and every monitor grouped by type" src="https://raw.githubusercontent.com/watchfor-io/home-assistant/main/docs/images/dashboard-light.png">
 </picture>
 
 **Secure by design, in facts:**
@@ -393,11 +393,11 @@ are).
 
 | Blueprint | What it does | Import |
 |---|---|---|
-| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb if you turn that on (off by default). On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.4%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
-| **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.4%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
-| **Certificate or domain expiring soon** | once a day, runs your actions (a notification by default) while any WatchFor certificate or domain has the given days or fewer left, or has expired; lists them in `{{ expiring_text }}` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.4%2Fblueprints%2Fautomation%2Fwatchfor%2Fcertificate_or_domain_expiring.yaml) |
-| **WatchFor monitor down → run actions** | pick a monitor; your actions when it goes down (optionally after N minutes) and others when it recovers — those run only after the down actions did, so a short blip runs neither | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.4%2Fblueprints%2Fautomation%2Fwatchfor%2Fmonitor_down_actions.yaml) |
-| **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.4%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
+| **WatchFor incidents on my phone (with Acknowledge)** | Home Assistant app notification with *Acknowledge* and *Open* buttons, cleared when resolved; on iPhone, critical incidents can break through Do Not Disturb if you turn that on (off by default). On Android they are sent with high priority and follow Do Not Disturb unless the Home Assistant app's notification channel is allowed to override it ([how](https://companion.home-assistant.io/docs/notifications/critical-notifications/)) | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.5%2Fblueprints%2Fautomation%2Fwatchfor%2Fnotify_phone.yaml) |
+| **Flash lights when a WatchFor monitor goes down** | red flashes, then the lights go back to how they were | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.5%2Fblueprints%2Fautomation%2Fwatchfor%2Fflash_lights.yaml) |
+| **Certificate or domain expiring soon** | once a day, runs your actions (a notification by default) while any WatchFor certificate or domain has the given days or fewer left, or has expired; lists them in `{{ expiring_text }}` | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.5%2Fblueprints%2Fautomation%2Fwatchfor%2Fcertificate_or_domain_expiring.yaml) |
+| **WatchFor monitor down → run actions** | pick a monitor; your actions when it goes down (optionally after N minutes) and others when it recovers — those run only after the down actions did, so a short blip runs neither | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.5%2Fblueprints%2Fautomation%2Fwatchfor%2Fmonitor_down_actions.yaml) |
+| **Announce WatchFor incidents on a speaker** | text-to-speech on any speaker, an announcement that ducks the music, or an Assist satellite that asks *"Should I acknowledge it?"* and acknowledges when you say yes; quiet hours | [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwatchfor-io%2Fhome-assistant%2Fv0.7.5%2Fblueprints%2Fautomation%2Fwatchfor%2Fannounce_incidents.yaml) |
 
 The Marketplace installs only the integration; import the blueprints with the
 buttons (they are also in [`blueprints/automation/watchfor/`](blueprints/automation/watchfor/)
@@ -477,14 +477,16 @@ opened). It builds itself and keeps itself up to date.
   Assistant from inside, who hears it, what the colours mean, and what
   *Acknowledge*, *Ignore* and *Don't watch* do. It has a soft ring until you
   first open it; it never opens by itself.
-- **Status headline** that names the problem and its incident ("1 problem:
-  Device health — 4 low batteries · incident open, acknowledged") next to a
-  live status pulse in WatchFor's colours: red = something critical is wrong
+- **Status headline**: "Needs attention" with the same count as the Needs
+  attention block below it ("Needs attention 2"), or "All good", next to a
+  live status pulse. The count and the pulse share one colour, in WatchFor's
+  colours: red = something critical is wrong
   (a monitor down, Home Assistant offline, a Safety watch such as a leak, a critical
   incident) and nobody acknowledged it, amber = a warning (a low battery, a
   door left open, backups, a watch that can't check) or a
   certificate/domain expiring within 30 days,
-  blue = every open incident is acknowledged, green = all clear (also while
+  blue = every row in Needs attention is an acknowledged incident (a low
+  battery can't be acknowledged, so it keeps the colour amber), green = all clear (also while
   WatchFor closes an incident after Home Assistant reported OK: *Recovering*),
   grey = no data. After you resolve an incident that Home Assistant still
   reports, the row says so and offers the fix (e.g. *Stop checking Mi 10's
@@ -495,16 +497,22 @@ opened). It builds itself and keeps itself up to date.
   every server, every watch, every certificate — with problems first and a
   plain count ("37 monitors · all up"); the other panels step aside. Click the
   tile again, press Esc or *Clear filter* to go back.
-- **Open incidents**: each one with WatchFor's title, where it comes from
-  ("Home health › Device health watch"), what is wrong, since when, whether
-  someone acknowledged it, *Acknowledge* and *Resolve* (admins; Resolve asks
-  first and warns when the check is still failing, since WatchFor then opens a
-  new incident when the alert rule fires again), and *Open in WatchFor*.
-  Everything with an open incident carries an *Incident open* badge.
-- *Needs attention* (each problem once, with every offline device and
-  "since …"; if you count TVs, speakers and consoles, one that is off reads
-  "probably switched off"),
-  *Home health* (checked by Home Assistant), all monitors grouped
+- **Needs attention** (0.7.5: one block with the open incidents in it): one
+  row per incident or problem, what is wrong in its first line ("2 devices
+  offline", "2 batteries low"), then *Incident · Warning* (or *Critical*;
+  *Warning* alone for a problem with no incident), where it comes from and
+  for how long ("Device health · open for 8 h 32 min"). An incident's row has
+  *Acknowledge* and *Resolve* (admins; Resolve asks first and warns when the
+  check is still failing, since WatchFor then opens a new incident when the
+  alert rule fires again), *Ignore* when it is about one device, and *Open in
+  WatchFor*; acknowledged, it reads *✓ Acknowledged* and turns calm. Device
+  health's checks are rows of their own (devices offline, low batteries,
+  critical batteries), each device a line under its row with its value and
+  *Ignore*; if you count TVs, speakers and consoles, one that is off reads
+  "probably switched off". Incidents nobody acknowledged come first
+  (critical before warnings), then acknowledged ones, then problems with no
+  incident.
+- *Home health* (checked by Home Assistant), all monitors grouped
   by type, servers (from WatchFor), and **Certificates & domains**: every known
   certificate and domain with its expiry date and days left (≤ 7 days red,
   ≤ 30 amber).
@@ -527,7 +535,10 @@ opened). It builds itself and keeps itself up to date.
 Pencil › edit to limit it to monitors with certain tags; it is an ordinary
 dashboard under *Settings › Dashboards*. The panels are also available as
 `custom:watchfor-panel-card` (`part: hero | incidents | attention | watches |
-monitors | hosts | certificates`) for your own dashboards.
+monitors | hosts | certificates`) for your own dashboards. `part: attention`
+lists the open incidents too (`show_incidents: false` leaves them out);
+`part: incidents` shows only the incidents, and hides itself while a Needs
+attention card on the page lists them.
 
 - WatchFor never adds, changes or deletes a dashboard itself. A WatchFor
   dashboard that an earlier version (0.2–0.7.2) added to the sidebar is

@@ -151,13 +151,15 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
       await page.locator("div.ex", { hasText: "Samsung" }).getByRole("button").click();
       await page.waitForTimeout(400);
     }
-    if (view === "v2sysint" || view === "v2sysmenu") {
-      await page.locator("watchfor-panel-card").nth(2).locator("li.att-row", { hasText: "System health" }).locator("button.att-hit").click();
+    // 0.7.5: Needs attention (card 1) shows a row's failing integrations under it, no expanding: its words open its
+    // details (v2sysint); the first integration's Ignore menu, on the dashboard (v2sysmenu).
+    if (view === "v2sysint") {
+      await page.locator("watchfor-panel-card").nth(1).locator("li.na-row", { hasText: "System health" }).locator("button.na-hit").click();
+      await page.waitForTimeout(500);
+    }
+    if (view === "v2sysmenu") {
+      await page.locator("watchfor-panel-card").nth(1).locator("li.na-row", { hasText: "System health" }).locator("watchfor-entry-row").first().locator("watchfor-ignore button.ign").click();
       await page.waitForTimeout(300);
-      if (view === "v2sysmenu") {
-        await page.locator("watchfor-panel-card").nth(2).locator("watchfor-entry-row").first().locator("watchfor-ignore button.ign").click();
-        await page.waitForTimeout(300);
-      }
     }
     if (view === "v2system") {
       await page.locator("watchfor-panel-card").nth(2).locator("button.wtile", { hasText: "System health" }).first().click();
@@ -193,12 +195,13 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
         await page.waitForTimeout(400);
       }
     }
+    // 0.7.5: the can't-check row is in Needs attention (card 1).
     if (view === "v2cantignore") {
-      await page.locator("watchfor-panel-card").nth(2).locator("li.cant-row").getByRole("button", { name: "Ignore: Bathroom leak sensor" }).click();
+      await page.locator("watchfor-panel-card").nth(1).locator("li.cant-row").getByRole("button", { name: "Ignore: Bathroom leak sensor" }).click();
       await page.waitForTimeout(300);
     }
     if (view === "v2cantpick") {
-      await page.locator("watchfor-panel-card").nth(2).locator("li.cant-row").getByRole("button", { name: "Choose sensors: Water leak" }).click();
+      await page.locator("watchfor-panel-card").nth(1).locator("li.cant-row").getByRole("button", { name: "Choose sensors: Water leak" }).click();
       await page.waitForTimeout(700);
     }
     if (view === "v2hostnone") {
@@ -256,7 +259,7 @@ for (const view of ["overview", "layouts", "states", "tiles", "tileslocked", "v2
       await page.waitForTimeout(600);
     }
     if (view === "v2sys072menu") {
-      await page.locator("watchfor-panel-card").nth(2).locator(".dev-list li.said").first().locator("watchfor-ignore button.ign").click();
+      await page.locator("watchfor-panel-card").nth(1).locator(".dev-list li.said").first().locator("watchfor-ignore button.ign").click();
       await page.waitForTimeout(300);
     }
     if (view === "v2sys072review") {

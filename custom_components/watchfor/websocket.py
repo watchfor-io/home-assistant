@@ -9,6 +9,7 @@ already visible to them through the entities. With "Administrators only"
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import hashlib
 import json
 from typing import Any, Final
@@ -27,6 +28,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
 )
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 import probatio
 
@@ -53,6 +55,10 @@ from .visibility import ADMINS_ONLY_NOTE, monitors_visible
 
 # Open incidents listed for the card (unacknowledged first, newest first).
 MAX_CARD_INCIDENTS: Final = 50
+# 0.7.5: how often an open card hears a newer "Updated" time and the alive
+# ping's when nothing else changed (a poll with the same data tells no
+# listener; a ping tells none).
+FRESH_PUSH_SECONDS: Final = 30
 STATUS_ORDER: Final = {
     "down": 0,
     "degraded": 1,
@@ -616,17 +622,29 @@ def ws_subscribe_status(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Push the status payload whenever it changes."""
+    """Push the status payload whenever it changes.
+
+    ``updated_at`` (the last poll of WatchFor) changes at every poll, but a
+    poll with the same data tells no listener: it is left out of the
+    comparison and goes on its own every ``FRESH_PUSH_SECONDS`` when it moved,
+    with whatever else changed unsignalled (the alive ping's time). 0.7.5: an
+    open dashboard kept "Updated 3 min ago" and an old last ping until a
+    reload.
+    """
     entry_id: str | None = msg.get("entry_id")
     last_hash: list[str] = [""]
+    last_updated: list[str] = [""]
 
     @callback
-    def push() -> None:
+    def push(fresh: bool = False) -> None:
         payload = build_payload_for(hass, entry_id, connection.user)
         if not payload["entries"] and _reloading(hass, entry_id):
             # An options change reloads the entry: keep the last payload on
             # screen instead of flashing "not set up".
             return
+        updated = max(
+            (str(e.get("updated_at") or "") for e in payload["entries"]), default=""
+        )
         digest = hashlib.sha256(
             json.dumps(
                 {
@@ -640,10 +658,15 @@ def ws_subscribe_status(
                 default=str,
             ).encode()
         ).hexdigest()
-        if digest == last_hash[0]:
+        if digest == last_hash[0] and not (fresh and updated != last_updated[0]):
             return
         last_hash[0] = digest
+        last_updated[0] = updated
         connection.send_message(websocket_api.event_message(msg["id"], payload))
+
+    @callback
+    def fresh_tick(_: datetime) -> None:
+        push(fresh=True)
 
     @callback
     def entry_changed(_: ConfigEntryChange, entry: ConfigEntry) -> None:
@@ -659,6 +682,13 @@ def ws_subscribe_status(
     unsubscribers = [
         async_dispatcher_connect(hass, SIGNAL_STATUS_UPDATED, push),
         async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, entry_changed),
+        async_track_time_interval(
+            hass,
+            fresh_tick,
+            timedelta(seconds=FRESH_PUSH_SECONDS),
+            name="WatchFor card status",
+            cancel_on_shutdown=True,
+        ),
     ]
 
     @callback

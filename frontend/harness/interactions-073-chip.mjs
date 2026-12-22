@@ -1,10 +1,12 @@
-// 0.7.3 (owner): a Needs attention row with an incident shows only its "Incident open" chip (acknowledged or not). The
-// chip is a button: it shows that incident in Open incidents (scrolled to, focused, flashed once). Acknowledge and
-// Resolve live only in Open incidents. Keyboard and screen reader: the chip is a button with its state and what it does
-// in its name; Enter moves the focus to the incident (a ring from the keyboard only). Not listed there: its details.
+// 0.7.3 (owner): a Needs attention row with an incident showed an "Incident open" chip that jumped to Open incidents.
+// 0.7.5 (owner, final mockup): one block. The incident IS the row: its pill ("Incident · Warning"), Acknowledge (or
+// "✓ Acknowledged") and Resolve right on it; no chip, no "Not acknowledged" anywhere, no badge on Home health's tile.
+// Keyboard and screen reader: the row's words are a button with what, its pill, where from and since when in its name;
+// Enter opens its details (no ring from a click).
 import { chromium } from "@playwright/test";
 import { statusId } from "./real-shapes.js";
 import { serve } from "./serve.mjs";
+import { heroVsBlock } from "./hero-075.mjs";
 
 const server = await serve(0);
 const base = `http://127.0.0.1:${server.address().port}/harness/index.html`;
@@ -22,29 +24,36 @@ const open = async (q, width = 1440, height = 900) => {
   await pg.waitForTimeout(700);
   return pg;
 };
-const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 incidents, 2 attention+health, 3 monitors
+const card = (pg, n) => pg.locator("watchfor-panel-card").nth(n); // 0 hero, 1 Needs attention, 2 Home health, 3 monitors
 const text = async (loc) => ((await loc.first().textContent()) ?? "").replace(/\s+/g, " ").trim();
-const devRow = (pg, name = "Device health") => card(pg, 2).locator(".att-panel li.att-row", { hasText: name }).first();
-// The focused element through the shadow roots, and whether it is the incident row shown.
+const block = (pg) => card(pg, 1).locator("section.na-panel");
+const incRow = (pg, name = "Device health") => block(pg).locator("li.na-row.inc", { hasText: name }).first();
+// The focused element through the shadow roots.
 const focused = (pg) =>
   pg.evaluate(() => {
     let a = document.activeElement;
     while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
     if (!a) return null;
-    const r = a.getBoundingClientRect();
-    return {
-      tag: a.tagName.toLowerCase(),
-      cls: String(a.className),
-      inc: a.getAttribute("data-inc"),
-      title: a.querySelector?.(".inc-title")?.textContent?.trim() ?? "",
-      visible: a.matches(":focus-visible"),
-      inView: r.top >= 0 && r.bottom <= window.innerHeight,
+    return { tag: a.tagName.toLowerCase(), cls: String(a.className), visible: a.matches(":focus-visible") };
+  });
+// Every text, title and aria-label on the page (through the shadow roots).
+const pageText = (pg) =>
+  pg.evaluate(() => {
+    const out = [];
+    const walk = (root) => {
+      for (const el of root.querySelectorAll("*")) {
+        for (const a of ["title", "aria-label"]) if (el.getAttribute(a)) out.push(el.getAttribute(a));
+        for (const n of el.childNodes) if (n.nodeType === 3) out.push(n.textContent ?? "");
+        if (el.shadowRoot) walk(el.shadowRoot);
+      }
     };
+    walk(document);
+    return out.join(" ").replace(/\s+/g, " ");
   });
 
 const WORDS = {
-  en: { dev: "Device health", show: "Show in Open incidents", acked: "Acknowledged", not: "Not acknowledged", open: "Incident open", ack: /^Acknowledge/, res: /^Resolve/ },
-  lt: { dev: "Prietaisų būklė", show: "Rodyti skiltyje „Atviri incidentai“", acked: "Perimtas", not: "Neperimtas", open: "Atviras incidentas", ack: /^Perimti/, res: /^Išspręsti/ },
+  en: { dev: "Device health", acked: "Acknowledged", not: "Not acknowledged", pill: "Incident · Warning", ack: /^Acknowledge/, res: /^Resolve/ },
+  lt: { dev: "Prietaisų būklė", acked: "Perimtas", not: "Neperimtas", pill: "Incidentas · Įspėjimas", ack: /^Perimti/, res: /^Išspręsti/ },
 };
 
 for (const [lang, w] of Object.entries(WORDS)) {
@@ -53,69 +62,69 @@ for (const [lang, w] of Object.entries(WORDS)) {
     ["homeinc-open", false],
   ]) {
     const tag = `${lang}/${variant}`;
-    // A short window, so the incident has to be scrolled to.
     const pg = await open(`variant=${variant}&lang=${lang}`, 1440, 700);
-    const row = devRow(pg, w.dev);
-    const chip = row.locator("button.chip.go-inc");
-    check(`${tag}: the row's incident is one chip, a button`, (await chip.count()) === 1, (await chip.count()) ? await text(chip) : "none");
-    const label = (await chip.getAttribute("aria-label")) ?? "";
-    check(`${tag}: …its name says the state and what it does ('${acked ? w.acked : w.not}', '${w.show}')`, label.startsWith(`${w.open} · ${acked ? w.acked : w.not}`) && label.endsWith(w.show), label);
-    check(`${tag}: …reachable from the keyboard (a button, in the tab order)`, (await chip.evaluate((el) => el.tabIndex)) >= 0);
-    const att = card(pg, 2).locator(".att-panel");
-    check(`${tag}: no Acknowledge or Resolve anywhere in Needs attention`, (await att.getByRole("button", { name: w.ack }).count()) === 0 && (await att.getByRole("button", { name: w.res }).count()) === 0);
-    const incs = card(pg, 1).locator("li.inc-row");
-    check(`${tag}: Open incidents keeps them (Resolve${acked ? "" : ", Acknowledge"})`, (await incs.first().getByRole("button", { name: w.res }).count()) === 1 && (await incs.first().getByRole("button", { name: w.ack }).count()) === (acked ? 0 : 1));
-    // The mouse: scrolled to, focused (no ring from a click), flashed once.
-    await card(pg, 0).scrollIntoViewIfNeeded();
-    await chip.click();
-    await pg.waitForTimeout(150);
-    const flashing = await incs.first().evaluate((el) => el.classList.contains("flash"));
-    await pg.waitForTimeout(800);
+    const row = incRow(pg, w.dev);
+    check(`${tag}: the incident is a row of the block (its incident's key on it)`, (await row.count()) === 1 && !!(await row.getAttribute("data-inc")), (await row.count()) ? await text(row.locator(".na-text")) : "none");
+    check(`${tag}: …no chip anywhere, no badge on Home health's tiles`, (await pg.locator("button.chip, .go-inc").count()) === 0 && (await card(pg, 2).locator(".wtile .wi, .wtile .chip").count()) === 0);
+    const all = await pageText(pg);
+    check(`${tag}: …never '${w.not}' on the page`, !all.includes(w.not), all.match(new RegExp(`.{0,40}${w.not}.{0,20}`))?.[0] ?? "");
+    const pill = row.locator(".na-ctx .pill");
+    check(`${tag}: …its pill says '${w.pill}', ${acked ? "outlined" : "filled"}`, (await text(pill)) === w.pill && (await pill.evaluate((e) => e.classList.contains("fill"))) === !acked, `${await text(pill)} | ${await pill.getAttribute("class")}`);
+    const acts = row.locator(".na-acts");
+    if (acked) check(`${tag}: …'✓ ${w.acked}' instead of Acknowledge, the row calm (acked)`, (await acts.locator(".done").count()) === 1 && (await text(acts.locator(".done"))) === w.acked && (await acts.getByRole("button", { name: w.ack }).count()) === 0 && /\backed\b/.test((await row.getAttribute("class")) ?? ""));
+    else check(`${tag}: …Acknowledge on the row`, (await acts.getByRole("button", { name: w.ack }).count()) === 1 && (await acts.locator(".done").count()) === 0);
+    check(`${tag}: …Resolve on the row`, (await acts.getByRole("button", { name: w.res }).count()) === 1);
+    const hit = row.locator("button.na-hit");
+    const label = (await hit.getAttribute("aria-label")) ?? "";
+    check(`${tag}: …its words are a button named with what, its pill, where from and since when`, label.includes(` · ${w.pill} · `) && label.includes(w.dev) && (await hit.evaluate((el) => el.tabIndex)) >= 0, label);
+    // The mouse: its details open, no ring from the click.
+    await hit.click();
+    await pg.waitForTimeout(700);
+    const dlg = pg.locator("watchfor-detail dialog[open]");
     const f = await focused(pg);
-    check(`${tag}: a click shows the incident: focused, in view`, f?.tag === "li" && /inc-row/.test(f.cls) && !!f.inc && f.inView, JSON.stringify(f));
-    check(`${tag}: …flashed once`, flashing);
-    check(`${tag}: …no focus ring from the mouse`, f?.visible === false, JSON.stringify(f));
-    await pg.waitForTimeout(1300);
-    check(`${tag}: …the flash goes`, !(await incs.first().evaluate((el) => el.classList.contains("flash"))));
-    // The keyboard: Tab to the chip, Enter: the incident focused with its ring.
-    await card(pg, 0).scrollIntoViewIfNeeded();
-    await chip.focus();
+    check(`${tag}: a click on its words opens its details`, (await dlg.count()) === 1, String(await dlg.count()));
+    check(`${tag}: …no focus ring from the mouse`, f?.visible !== true, JSON.stringify(f));
+    await pg.keyboard.press("Escape");
+    await pg.waitForTimeout(400);
+    // The keyboard: Tab to its words, Enter: the details.
+    await hit.focus();
     await pg.keyboard.press("Shift+Tab");
     await pg.keyboard.press("Tab");
-    await pg.keyboard.press("Enter");
-    await pg.waitForTimeout(900);
     const k = await focused(pg);
-    check(`${tag}: Enter on the chip: the incident focused, with its ring, in view`, k?.tag === "li" && !!k.inc && k.visible === true && k.inView, JSON.stringify(k));
+    check(`${tag}: Tab reaches its words, with the ring`, k?.tag === "button" && /na-hit/.test(k.cls) && k.visible === true, JSON.stringify(k));
+    await pg.keyboard.press("Enter");
+    await pg.waitForTimeout(700);
+    check(`${tag}: …Enter opens its details`, (await dlg.count()) === 1);
+    await pg.keyboard.press("Escape");
     await pg.close();
   }
 }
 
-// One card (the panel card on its own, every part in it): the same chip finds its incident in the same card.
+// One card (the panel card on its own, every part in it): the incident listed once (Needs attention lists it; the
+// Open incidents part steps aside).
 {
   const pg = await open("variant=homeinc&layout=single", 1440, 700);
-  const chip = pg.locator("watchfor-panel-card").locator("button.chip.go-inc").first();
-  if (await chip.count()) {
-    await chip.click();
-    await pg.waitForTimeout(900);
-    const f = await focused(pg);
-    check("one card: the chip shows its incident there", f?.tag === "li" && !!f.inc, JSON.stringify(f));
+  if ((await pg.locator("watchfor-panel-card").count()) === 1) {
+    const rows = pg.locator("watchfor-panel-card").locator("li.na-row[data-inc]");
+    const keys = await rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-inc")));
+    check("one card: each incident listed once", keys.length >= 1 && new Set(keys).size === keys.length, keys.join(" | "));
   } else check("one card: (layout=single not in the harness: skipped)", true);
   await pg.close();
 }
 
-// Not listed in Open incidents (a tile filter that shows Needs attention without it): the chip opens its details.
+// Under the Home health tile's filter: the block keeps the incidents on what it shows; its words open the details.
 {
   const pg = await open("variant=homeinc");
   await card(pg, 0).locator(".kpis > .kpi", { hasText: "Home health" }).first().click();
   await pg.waitForTimeout(500);
-  const listed = await card(pg, 1).locator("li.inc-row").count();
-  const chip = devRow(pg).locator("button.chip.go-inc");
-  if (!listed && (await chip.count())) {
-    await chip.click();
+  const row = incRow(pg);
+  check("Home health filter: the Device health incident is still a row", (await row.count()) === 1, String(await row.count()));
+  if (await row.count()) {
+    await row.locator("button.na-hit").click();
     await pg.waitForTimeout(700);
-    const dlg = card(pg, 2).locator("watchfor-detail dialog[open]");
-    check("filtered away from Open incidents: the chip opens its details (Recent incidents there)", (await dlg.count()) === 1, String(await dlg.count()));
-  } else check(`filtered: (Open incidents still listed: ${listed}, chip: ${await chip.count()}) — the click is the plain case above`, true);
+    check("…its words open its details", (await pg.locator("watchfor-detail dialog[open]").count()) === 1);
+    await pg.keyboard.press("Escape");
+  }
   await pg.close();
 }
 
@@ -127,10 +136,12 @@ for (const [lang, w] of Object.entries(WORDS)) {
   const RULE = /Door or window left open/;
   const LEAD = "Durų kontaktas: atidaryta";
   const pg = await open("variant=door-open&lang=lt&winc=1");
-  const incRow = card(pg, 1).locator("li.inc-row").first();
-  check("lt: the Open incidents row leads with what happened", (await text(incRow.locator(".inc-title"))) === LEAD, await text(incRow.locator(".inc-title")));
-  check("…never the same words twice under it", (await incRow.locator(".inc-why").count()) === 0, await text(incRow));
-  const goTip = (await incRow.locator("a.go-wf").getAttribute("title")) ?? "";
+  const row = card(pg, 1).locator("li.na-row.inc").first();
+  // 0.7.5: the row names the watch and what happened ("<watch> — <what happened>"), in the card's words.
+  check("lt: the incident's row says what happened", (await text(row.locator(".na-status"))) === LEAD, await text(row.locator(".na-title")));
+  check("…after its watch's name, in Lithuanian", (await text(row.locator(".na-thing"))) === "Paliktos atviros durys ar langas", await text(row.locator(".na-thing")));
+  check("…never the same words twice on it", ((await text(row.locator(".na-text"))).match(new RegExp(LEAD, "g")) ?? []).length === 1, await text(row));
+  const goTip = (await row.locator("a.go-wf").getAttribute("title")) ?? "";
   check("…WatchFor's title kept in its Open in WatchFor tooltip", goTip === "Atidaryti WatchFor: Door or window left open", goTip);
   const hh = card(pg, 2);
   await hh.locator("button.wtile", { hasText: "Paliktos atviros durys ar langas" }).first().click();
@@ -171,9 +182,10 @@ for (const [lang, w] of Object.entries(WORDS)) {
 {
   const pg = await open("variant=dh-checks&lang=lt");
   const titles = [];
-  const incRows = card(pg, 1).locator("li.inc-row");
-  for (let n = 0; n < (await incRows.count()); n++) titles.push(await text(incRows.nth(n).locator(".inc-title")));
-  check("lt: Device health's incidents lead with its checks' Lithuanian labels", titles.includes("Prietaisai be ryšio") && titles.includes("Senkančios baterijos") && !titles.some((x) => /Devices offline|Low batteries/.test(x)), titles.join(" | "));
+  const incRows = card(pg, 1).locator("li.na-row.inc");
+  for (let n = 0; n < (await incRows.count()); n++) titles.push(await text(incRows.nth(n).locator(".na-text")));
+  // 0.7.5: one device each: the device and what is wrong lead, in Lithuanian; the battery check's label is its source.
+  check("lt: Device health's incidents in the card's words (one device each: the device leads)", titles.some((x) => x.startsWith("Coffee plug be ryšio") && x.includes("Prietaisų būklė")) && titles.some((x) => x.startsWith("Hallway motion baterija senka") && x.includes("Senkančios baterijos")) && !titles.some((x) => /Devices offline|Low batteries/.test(x)), titles.join(" | "));
   const hh = card(pg, 2);
   await hh.locator("button.wtile", { hasText: "Prietaisų būklė" }).first().click();
   await pg.waitForTimeout(900);
@@ -194,9 +206,10 @@ for (const [lang, w] of Object.entries(WORDS)) {
 // The same incident on an English card: what happened leads, WatchFor's title in the tooltip only.
 {
   const pg = await open("variant=door-open&lang=en&winc=1");
-  const incRow = card(pg, 1).locator("li.inc-row").first();
-  check("en: the Open incidents row leads with what happened", (await text(incRow.locator(".inc-title"))) === "Hall door Contact: open", await text(incRow));
-  check("…the watch still named in its source line", (await text(incRow.locator(".inc-src"))).endsWith("Door or window left open"), await text(incRow.locator(".inc-src")));
+  const row = card(pg, 1).locator("li.na-row.inc").first();
+  check("en: the incident's row says what happened", (await text(row.locator(".na-status"))) === "Hall door Contact: open", await text(row));
+  check("…after its watch's name", (await text(row.locator(".na-thing"))) === "Door or window left open", await text(row.locator(".na-thing")));
+  check("…from Home health", (await text(row.locator(".na-src"))).startsWith("Home health"), await text(row.locator(".na-src")));
   await pg.close();
 }
 
@@ -257,6 +270,7 @@ for (const [lang, sched, both] of [
 
 // 0.7.3 review: a watch OK again with its critical incident still open: the hero counts it a problem, so does Home
 // health ("1 problem", never "1 needs attention" under it), red as the hero while nobody is on it; its sub says why.
+// 0.7.5 (owner): the hero says "Needs attention" with the block's badge, red (the critical incident nobody is on).
 for (const [lang, prob, inc] of [
   ["en", "1 problem", "1 incident open"],
   ["lt", "1 problema", "1 atviras incidentas"],
@@ -267,7 +281,8 @@ for (const [lang, prob, inc] of [
   const kv = await text(kpi.locator(".k-value"));
   const ks = await text(kpi.locator(".k-sub"));
   const cls = (await kpi.getAttribute("class")) ?? "";
-  check(`${lang}: OK again, incident open: hero '${prob}'`, hero.includes(prob), hero);
+  const hv = await heroVsBlock(pg);
+  check(`${lang}: OK again, incident open: the hero 'Needs attention' with the block's red badge`, hv.same && hv.tone === "error" && !hero.includes("Water"), hv.text);
   check(`…Home health the same, '${prob}', red`, kv === prob && /tone-error/.test(cls), `${kv} | ${cls}`);
   check(`…its sub: the count and '${inc}'`, /\d+ (of|iš) \d+/.test(ks) && ks.includes(inc), ks);
   await pg.close();
@@ -291,8 +306,8 @@ for (const [lang, h12, line] of [
   check(`${lang}: the missed watch's tile says '${line.source}'`, said !== null, tileText);
   if (lang === "lt") {
     // Its incident leads with the card's own words for the miss, under the watch's name, never the integration's English.
-    const incCard = (await card(pg, 1).locator("li.inc-row").allTextContents()).join(" | ").replace(/\s+/g, " ");
-    check("lt: Open incidents leads with 'Neįvyko iki', the watch's name under it, never the integration's English", /Neįvyko iki/.test(incCard) && incCard.includes("Bins out by 7") && !/Did not happen/.test(incCard), incCard.slice(0, 200));
+    const incCard = (await card(pg, 1).locator("li.na-row.inc").allTextContents()).join(" | ").replace(/\s+/g, " ");
+    check("lt: the incident's row says 'neįvyko iki' after the watch's name, never the integration's English", /Bins out by 7 — neįvyko iki/.test(incCard) && !/Did not happen/.test(incCard), incCard.slice(0, 200));
   }
   await tile.click();
   await pg.waitForTimeout(900);
@@ -310,15 +325,17 @@ for (const [lang, h12, line] of [
   await pg.close();
 }
 
-// 0.7.3 stage QA: a title ending in a full stop ("antes de las 7:00 a. m.") gets no second one in the chip's tooltip.
+// 0.7.3 stage QA: a title ending in a full stop ("antes de las 7:00 a. m.") gets no second one. 0.7.5: no chip; the
+// row's words and their accessible name.
 {
   const pg = await open("variant=allok&missed=today&lang=es");
   await pg.evaluate(() => window.__hassChanged({ locale: { language: "es", number_format: "language", time_format: "12" } }));
   await pg.waitForTimeout(500);
-  const chip = card(pg, 2).locator(".att-panel li.att-row", { hasText: "Bins out by 7" }).locator("button.go-inc").first();
-  const tip = (await chip.getAttribute("title").catch(() => null)) ?? "";
-  check("es 12 h: the chip's tooltip says 'a. m.' with one full stop, never 'a. m..'", /a\. m\. Mostrar en Incidentes abiertos$/.test(tip) && !/\.\./.test(tip), tip);
-  check("…and its accessible name the same", (await chip.getAttribute("aria-label").catch(() => null)) === tip);
+  const row = card(pg, 1).locator("li.na-row", { hasText: "Bins out by 7" }).first();
+  const title = await text(row.locator(".na-title"));
+  const label = (await row.locator("button.na-hit").getAttribute("aria-label").catch(() => null)) ?? "";
+  check("es 12 h: the row says 'a. m.' with one full stop, never 'a. m..'", /a\. m\.$/.test(title) && !/\.\./.test(title), title);
+  check("…and its accessible name the same", label.startsWith(`${title} · `) && !/\.\./.test(label), label);
   await pg.close();
 }
 
@@ -326,8 +343,9 @@ for (const [lang, h12, line] of [
 // words, never the integration's sentence once the watch's own missed row is gone.
 {
   const pg = await open("variant=allok&missed=today&happened=1&lang=lt");
-  const incCard = (await card(pg, 1).locator("li.inc-row").allTextContents()).join(" | ").replace(/\s+/g, " ");
-  check("lt, happened since: Open incidents still 'Neįvyko iki 07:00', never English", /Neįvyko iki (\d\d-\d\d )?07:00/.test(incCard) && !/Did not happen/.test(incCard), incCard.slice(0, 200));
+  const incCard = (await card(pg, 1).locator("li.na-row.inc").allTextContents()).join(" | ").replace(/\s+/g, " ");
+  // 0.7.5: the row says the watch is OK again and its incident closing (what it was about: its details, below).
+  check("lt, happened since: its incident's row says 'vėl gerai — incidentas uždaromas', in Lithuanian, never English", /Bins out by 7 — vėl gerai — incidentas uždaromas/.test(incCard) && !/Did not happen|ok again/i.test(incCard), incCard.slice(0, 200));
   const tile = card(pg, 2).locator(`button.wtile[data-watch="${statusId("watch_bins")}"]`);
   const tileNow = await text(tile);
   check("…its tile no longer says the miss (OK again, the incident closing)", !/Neįvyko/.test(tileNow), tileNow);

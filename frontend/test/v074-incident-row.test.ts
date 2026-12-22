@@ -8,6 +8,7 @@ import { incidentWhen } from "../src/incident-when";
 
 // 0.7.4 (owner, item 4: B): an Open incidents row says how long its incident has been open ("open for 52 min"), as
 // its watch's dialog says it (0.7.3, B1), never when it opened ("opened 17:18"); when it opened is on hover.
+// 0.7.5: the incidents are rows of Needs attention; the same words there.
 const now = Date.parse("2026-12-21T19:00:00Z");
 const ago = (min: number) => new Date(now - min * 60_000).toISOString();
 const plain = (s: string) => s.replace(/\u00a0/g, " ");
@@ -15,12 +16,12 @@ const plain = (s: string) => s.replace(/\u00a0/g, " ");
 describe("0.7.4: an Open incidents row, how long it has been open", () => {
   it("the row uses the dialog's words (incidentWhen, open), never 'opened …'", () => {
     const src = readFileSync(fileURLToPath(new URL("../src/panel-card.ts", import.meta.url)), "utf8");
-    const panel = src.slice(src.indexOf('aria-labelledby="wf-inc"'), src.indexOf("/* ----- needs attention ----- */"));
+    const panel = src.slice(src.indexOf("private _naRow("), src.indexOf("private _problemSince("));
     expect(panel.length).toBeGreaterThan(1000);
-    expect(panel).toContain("incidentWhen(r.startedAt, null, this._now, this._lang, true)");
+    expect(panel).toContain("incidentWhen(inc.startedAt, null, this._now, this._lang, true)");
     expect(panel).not.toMatch(/\.opened\(/);
     // When it opened stays on hover.
-    expect(panel).toMatch(/class="since" title=\$\{absoluteTime\(/);
+    expect(panel).toMatch(/class="since" title=\$\{sinceAt !== null \? \(absoluteTime\(/);
   });
 
   it("English and Lithuanian, short and long", () => {

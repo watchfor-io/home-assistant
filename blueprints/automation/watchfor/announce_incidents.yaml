@@ -8,7 +8,7 @@ blueprint:
     ask "Acknowledge?" and acknowledge the incident when you say yes.
   domain: automation
   author: WatchFor
-  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.7.4/blueprints/automation/watchfor/announce_incidents.yaml
+  source_url: https://github.com/watchfor-io/home-assistant/blob/v0.7.5/blueprints/automation/watchfor/announce_incidents.yaml
   homeassistant:
     min_version: "2026.12.0"
   input:

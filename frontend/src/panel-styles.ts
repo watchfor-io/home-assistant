@@ -444,6 +444,10 @@ export const panelStyles = css`
     color: #fff;
     background: color-mix(in srgb, var(--tone) 85%, #000);
   }
+  /* 0.7.5: the blue a little deeper, as the filled buttons, for its white figure (WCAG AA). */
+  .count.tone-acked {
+    background: color-mix(in srgb, var(--tone) 80%, #000);
+  }
 
   /* empty + loading */
   .empty {
@@ -770,6 +774,10 @@ export const panelStyles = css`
     font-size: 20px;
     font-weight: var(--wf-fw-medium);
     line-height: 1.25;
+  }
+  /* 0.7.5 (owner): "Needs attention" and the block's own badge. */
+  .headline > .count {
+    vertical-align: 0.12em;
   }
   .subline {
     margin-top: 2px;
@@ -1939,7 +1947,8 @@ export const panelStyles = css`
   }
   .pulse.s-problem { --p: #ef4444; }
   .pulse.s-warning { --p: #fbbf24; }
-  .pulse.s-acked { --p: #3b82f6; }
+  /* 0.7.5 (owner): all acknowledged: the badge's blue, WatchFor's primary. */
+  .pulse.s-acked { --p: var(--wf-primary); }
   .pulse.s-ok { --p: #10b981; }
   .pulse.s-none { --p: color-mix(in srgb, var(--wf-text2) 55%, transparent); }
   .pulse::before,
