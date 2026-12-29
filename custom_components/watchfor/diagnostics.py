@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant
 
 from .addons import CONF_IGNORED_ADDONS, CONF_SNOOZED_ADDONS
 from .api import Summary
+from .cant_check import CONF_IGNORED_SENSORS, CONF_SNOOZED_SENSORS
 from .const import (
     CONF_CLIENT_ID,
     CONF_COORDINATORS_EXCLUDED,
@@ -65,6 +66,8 @@ TO_REDACT = {
     CONF_EXCLUDE_DEVICES,
     CONF_SNOOZED_DEVICES,
     CONF_SNOOZED_BATTERIES,
+    CONF_SNOOZED_SENSORS,
+    CONF_IGNORED_SENSORS,
     CONF_MEDIA_COUNTED,
     CONF_COORDINATORS_EXCLUDED,
     # 0.7.2: apps' slugs (a local app's can be personal: "local_grandma").

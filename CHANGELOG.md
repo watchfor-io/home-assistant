@@ -4,6 +4,19 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.7 — 2026-12-29
+
+### Fixed
+
+- **A diagnostics file no longer names the sensors you ignored or paused.**
+  0.7.6 already left out the devices and batteries; the same two lists of
+  sensors under "Can't check" still showed their entity ids.
+
+### Changed
+
+- **WatchFor is in the Marketplace catalog.** Search for WatchFor under
+  Settings › Marketplace; adding it from a link is no longer needed.
+
 ## 0.7.6 — 2026-12-29
 
 ### Fixed
