@@ -148,6 +148,8 @@ async def test_diagnostics_never_say_whose_home_it_is(
         exclude_devices=["device_bedroom"],
         snoozed_devices={"device_kitchen": "until_online"},
         snoozed_batteries={"sensor.kitchen_battery": "until_replaced"},
+        snoozed_sensors={"binary_sensor.nursery_door": "until_online"},
+        ignored_sensors=["sensor.grandpas_scale"],
         media_counted_devices=["device_tv"],
         coordinators_excluded=["zha_00:12:4b:00:aa"],
     )
