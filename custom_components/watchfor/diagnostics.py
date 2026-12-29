@@ -1,4 +1,9 @@
-"""Diagnostics (keys, tokens and ping URLs redacted)."""
+"""Diagnostics: counts and states, never whose account or home it is.
+
+People attach this file to public issues. Keys, tokens and URLs are redacted,
+and so is everything that says who they are: organization, home and monitor
+ids, and the names, sensors and tags the person chose.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +15,21 @@ from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 
 from .addons import CONF_IGNORED_ADDONS, CONF_SNOOZED_ADDONS
+from .api import Summary
+from .const import (
+    CONF_CLIENT_ID,
+    CONF_COORDINATORS_EXCLUDED,
+    CONF_EXCLUDE_DEVICES,
+    CONF_EXCLUDE_ENTITIES,
+    CONF_EXTRA_TAGS,
+    CONF_MEDIA_COUNTED,
+    CONF_MONITOR_TAGS,
+    CONF_ORGANIZATION_ID,
+    CONF_ORGANIZATION_NAME,
+    CONF_OUTSIDE_MONITORS,
+    CONF_SNOOZED_BATTERIES,
+    CONF_SNOOZED_DEVICES,
+)
 from .coordinator import WatchForConfigEntry
 from .home import async_get_home_pinger
 
@@ -21,14 +41,45 @@ TO_REDACT = {
     "access_token",
     "refresh_token",
     "ping_url",
-    "client_id",
+    CONF_CLIENT_ID,
+    # Whose account it is: the organization, its home and its monitors.
+    CONF_ORGANIZATION_ID,
+    CONF_ORGANIZATION_NAME,
+    "id",
+    "monitor_id",
+    "dashboard_url",
+    CONF_OUTSIDE_MONITORS,
+    # WatchFor's own words when it refused the home (may name the account).
+    "blocked_reason",
+    # 0.6.x's monitors, kept for a downgrade.
+    "removed_monitors",
+    "sensor_groups",
+    # What the person watches or left out, and what they called it.
+    "name",
     "target",
     "entity_id",
     "url",
+    CONF_MONITOR_TAGS,
+    CONF_EXTRA_TAGS,
+    CONF_EXCLUDE_ENTITIES,
+    CONF_EXCLUDE_DEVICES,
+    CONF_SNOOZED_DEVICES,
+    CONF_SNOOZED_BATTERIES,
+    CONF_MEDIA_COUNTED,
+    CONF_COORDINATORS_EXCLUDED,
     # 0.7.2: apps' slugs (a local app's can be personal: "local_grandma").
     CONF_IGNORED_ADDONS,
     CONF_SNOOZED_ADDONS,
 }
+
+
+def _summary(summary: Summary) -> dict[str, Any]:
+    """The organization's counts; of what expires only how many.
+
+    The expiring items name monitors and their addresses, in a tuple
+    ``async_redact_data`` doesn't look into.
+    """
+    return {**asdict(summary), "expiring": len(summary.expiring)}
 
 
 def _online(hass: HomeAssistant, entry_id: str) -> dict[str, Any] | None:
@@ -69,7 +120,7 @@ async def async_get_config_entry_diagnostics(
             "rate_limit_remaining": runtime.client.rate_limit_remaining,
         },
         "snapshot": {
-            "summary": asdict(data.summary) if data else None,
+            "summary": _summary(data.summary) if data else None,
             "monitors": len(data.monitors) if data else 0,
             "problem_monitors": len(data.problem_monitors) if data else 0,
             "hosts": len(data.hosts) if data else 0,

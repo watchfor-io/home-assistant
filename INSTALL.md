@@ -177,7 +177,8 @@ itself, and Home Assistant shows "Timeout waiting for strategy element" on it.
 - **"This flow is already being configured"**: a setup window was closed
   halfway. Restart Home Assistant and add the integration again.
 - **Diagnostics**: *Settings › Devices & services › WatchFor › ⋮ › Download
-  diagnostics*. Keys and ping addresses are removed from the file.
+  diagnostics*. Keys, ping addresses, and the ids and names of your
+  organization, home, monitors and watches are removed from the file.
 - **Problems or questions**: open an issue at
   <https://github.com/watchfor-io/home-assistant/issues> (leave API keys and
   ping URLs out).

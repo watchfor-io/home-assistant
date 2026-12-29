@@ -36,8 +36,12 @@ is never replaced: tags are immutable, and a fix ships as a new version.
 - Ping URLs work without the key, so the "online" heartbeat keeps going during
   API outages. They are removed from everything the integration exposes:
   entity states and attributes, the card's websocket payload, Assist tool
-  results, events and diagnostics (keys, tokens, client ids, targets and URLs
-  are redacted there too).
+  results, events and diagnostics.
+- A diagnostics file is made to be attached to a public issue: it holds counts,
+  states and settings. Keys, tokens, client ids, targets, URLs and tags are
+  redacted, and so are the ids and names of the organization, the home, its
+  monitors and the watches. Home Assistant itself adds the ids of open Repairs
+  notes; one that suggests a new safety sensor has that sensor's entity id.
 - Actions that change WatchFor (acknowledge, resolve, pause, resume, check now,
   maintenance) are for Home Assistant administrators, automations and scripts
   only. Assist changes WatchFor only after an administrator turned on *Assist

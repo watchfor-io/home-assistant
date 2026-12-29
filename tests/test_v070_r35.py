@@ -377,7 +377,8 @@ async def test_removed_home_after_restart(
         DOMAIN, f"{ISSUE_UNMERGED}_{entry.entry_id}"
     )
     assert issue is not None
-    assert issue.is_persistent
+    # Its words name the organization: never stored, never in diagnostics.
+    assert not issue.is_persistent
     assert issue.is_fixable
     assert build_payload(hass, entry.entry_id)["entries"][0]["home_removed"] is True
     mock_client.create_home.assert_not_awaited()
@@ -401,7 +402,7 @@ async def test_removed_home_reads_as_gone_to_0_6(
         DOMAIN, f"{ISSUE_UNMERGED}_{entry.entry_id}"
     )
     assert issue is not None
-    assert issue.is_persistent
+    assert not issue.is_persistent
 
 
 # ------------------------------------------------ M2 the upgrade re-POST
