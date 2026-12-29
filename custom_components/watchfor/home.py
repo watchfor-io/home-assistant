@@ -1712,13 +1712,17 @@ class HomeChannel:
 
     @callback
     def _removed_issue(self) -> None:
-        """Repairs: "Add this home to WatchFor again?" (kept across restarts)."""
+        """Repairs: "Add this home to WatchFor again?" (made again on every start).
+
+        Not persistent: Home Assistant writes a persistent note's words into
+        the diagnostics file, and these name the organization.
+        """
         ir.async_create_issue(
             self.hass,
             DOMAIN,
             f"{ISSUE_UNMERGED}_{self.entry.entry_id}",
             is_fixable=True,
-            is_persistent=True,
+            is_persistent=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_UNMERGED,
             translation_placeholders={"organization": markdown_text(self.entry.title)},

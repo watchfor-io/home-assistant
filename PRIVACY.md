@@ -155,7 +155,8 @@ WatchFor and is fetched on demand for the card.
 
 - In Home Assistant: your WatchFor sign-in or API key and the ping URL of
   your WatchFor home, in the config entry (`.storage/core.config_entries`).
-  Diagnostics downloads redact them.
+  Diagnostics downloads redact them, and the ids and names of your
+  organization, home, monitors and watches.
 - In WatchFor: the home, its reports (up to 10 KB each), the from-outside
   checks and incidents, kept for your plan's history period. WatchFor is
   operated by Innospike, UAB, Lithuania (EU) and hosted in the EU; the ping and API

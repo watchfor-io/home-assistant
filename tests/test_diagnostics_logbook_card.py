@@ -22,10 +22,19 @@ from custom_components.watchfor.logbook import async_describe_events
 
 from .conftest import (
     API_KEY,
+    HOME_DASHBOARD,
+    HOME_ID,
+    HOME_MONITOR,
     HOME_URL,
+    NOW,
+    ORG_ID,
+    ORG_NAME,
     MockClient,
     entry_data,
+    entry_options,
+    home_data,
     make_config_entry,
+    make_summary,
     setup_entry,
 )
 
@@ -50,7 +59,7 @@ async def test_diagnostics_api_key(
     assert "heartbeats" not in result["entry"]["data"]
     home = result["entry"]["data"]["home"]
     assert home["ping_url"] == "**REDACTED**"
-    assert home["monitor_id"] == "hb_home"
+    assert home["monitor_id"] == "**REDACTED**"
     assert result["entry"]["options"]["watches"][0]["target"] == "**REDACTED**"
     assert result["can_write"] is True
     assert result["access"] == "write"
@@ -85,6 +94,97 @@ async def test_diagnostics_api_key(
     assert (diag["legacy_removed"], diag["legacy_paused"]) == (0, 0)
     assert diag["over_limit"] == 0
     assert diag["checks"] > 0
+
+
+async def test_diagnostics_never_say_whose_home_it_is(
+    hass: HomeAssistant,
+    mock_client: MockClient,
+    mock_send_ping: AsyncMock,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """The file goes into public issues: nothing in it says whose it is.
+
+    Everything the entry can keep, with the fields 0.6.x left behind, and a
+    summary whose expiring items name monitors and their addresses.
+    """
+    mock_client.get_summary.return_value = make_summary(
+        expiring={
+            "soonest": [
+                {
+                    "monitor_id": "mon_private_cert",
+                    "name": "Grandma's photo album",
+                    "kind": "ssl",
+                    "target": "https://album.grandma.example",
+                    "days_left": 9,
+                    "expires_at": NOW.isoformat(),
+                },
+                {
+                    "monitor_id": "mon_private_domain",
+                    "name": "Family domain",
+                    "kind": "domain",
+                    "target": "family.example",
+                    "days_left": 20,
+                    "expires_at": NOW.isoformat(),
+                },
+            ]
+        }
+    )
+    data = entry_data(
+        outside_monitors=["mon_outside_1"],
+        removed_monitors=["mon_removed_1"],
+        sensor_groups={"grp_1": {"monitor_id": "mon_group_1", "name": "Bedroom"}},
+        heartbeats={
+            "backups": {
+                "monitor_id": "mon_legacy_1",
+                "ping_url": "https://ingest.watchfor.io/p/legacy-token",
+            }
+        },
+        home=home_data(blocked_reason="Acme Home may not add another home"),
+    )
+    options = entry_options(
+        monitor_tags=["grandmas-house"],
+        extra_tags=["elm-street-12"],
+        exclude_entities=["sensor.bedroom_window"],
+        exclude_devices=["device_bedroom"],
+        snoozed_devices={"device_kitchen": "until_online"},
+        snoozed_batteries={"sensor.kitchen_battery": "until_replaced"},
+        media_counted_devices=["device_tv"],
+        coordinators_excluded=["zha_00:12:4b:00:aa"],
+    )
+    entry = await setup_entry(hass, make_config_entry(data=data, options=options))
+    result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+
+    # How many expire helps us; which ones doesn't.
+    assert result["snapshot"]["summary"]["expiring"] == 2
+    dumped = json.dumps(result)
+    for private in (
+        ORG_ID,
+        ORG_NAME,
+        API_KEY,
+        HOME_ID,
+        HOME_MONITOR,
+        HOME_URL,
+        HOME_DASHBOARD,
+        "Freezer",
+        "sensor.",
+        "device_bedroom",
+        "device_kitchen",
+        "device_tv",
+        "grandma",
+        "Grandma",
+        "amily",
+        "elm-street",
+        "zha_00",
+        "Bedroom",
+        "legacy-token",
+        "mon_",
+    ):
+        assert private not in dumped, private
+    # What helps with a problem stays readable.
+    home = result["entry"]["data"]["home"]
+    assert (home["state"], home["alive_seconds"]) == ("active", 60)
+    watch = result["entry"]["options"]["watches"][0]
+    assert (watch["condition"], watch["value"]) == ("above", "-12")
 
 
 async def test_diagnostics_oauth_without_data(

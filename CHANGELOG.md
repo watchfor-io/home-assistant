@@ -4,6 +4,19 @@ All notable changes to WatchFor for Home Assistant. Versions follow
 [Semantic Versioning](https://semver.org/); the version in
 `custom_components/watchfor/manifest.json` always equals the release tag.
 
+## 0.7.6 — 2026-12-29
+
+### Fixed
+
+- **A diagnostics file no longer says whose home it is.** It is made to be
+  attached to a public issue, but it still showed the organization's id and
+  name, the ids of the home and its monitors, the home's address in WatchFor,
+  the names of your watches, tags and left-out devices, and the monitors
+  whose certificate or domain expires soon with their addresses. All of that
+  is redacted now; of what expires soon only the number is left. If you
+  attached a file from an earlier version to a public issue, you may want to
+  remove it there.
+
 ## 0.7.5 — 2026-12-22
 
 ### Changed
